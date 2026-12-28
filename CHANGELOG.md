@@ -10,6 +10,7 @@
 - Manual ilustrado da impressora em HTML ([docs/manual/impressora.html](docs/manual/impressora.html)): LX-310, JX-80, papéis, PDF e um cartão do Print Shop passo a passo.
 
 ### Corrigido
+- O título automático do Trabalho de impressão usava a hora UTC (3 horas à frente em Brasília). Agora usa a hora local; o manifesto do Arquivo continua em UTC, e os títulos já gravados não mudam.
 - Trocar modelo, papel, fita, cor, tabela ou país da impressora virtual nas opções da Carta pedia para reiniciar o Apple II. Agora vale na hora, a partir do próximo Trabalho; destino, Transporte e prazos continuam pedindo reinício (#111).
 - Um cartão do Print Shop podia sair fatiado em vários Trabalhos, porque a impressora virtual fechava o Trabalho com o mesmo tempo ocioso do `Printer.txt`, cerca de 7 s (#110). Ela agora tem prazo próprio, de 120 segundos emulados (`virtual_idle_limit`, nas opções da Carta). Dois documentos impressos com menos de 120 s emulados entre si caem no mesmo Trabalho; **Concluir trabalho** fecha na hora. O `Printer.txt` continua fechando depois de 10, como no AppleWin.
 - Com a janela aberta, o renderizador de vídeo contornava `Machine::run_frame` e nenhuma Carta recebia `update`: a Super Serial Card, as Uthernet e o limite de inatividade da impressora (que fecha o Trabalho) ficavam parados. A atualização das Cartas passa a ocorrer uma vez por quadro, também no passo a passo do depurador (commit c205910).

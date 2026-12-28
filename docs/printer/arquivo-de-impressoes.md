@@ -43,7 +43,7 @@ O nome do diretório é `AAAAMMDD-HHMMSS` (UTC) + 6 hex de um id curto. Nunca de
 | `confirmed_offset` | último offset confirmado por checkpoint (fsync) |
 | `sha256` | SHA-256 (hex) dos `total_bytes` de `raw.bin`, preenchido ao fechar ou recuperar |
 | `pages`, `diagnostics_total`, `diagnostics` | páginas e resumo (até 100) dos diagnósticos do motor |
-| `title`, `title_edited` | título (padrão: primeira linha de texto não vazia + data); editável |
+| `title`, `title_edited` | título (padrão: primeira linha de texto não vazia + data e hora locais); editável |
 | `note` | nota pessoal |
 | `cancelled` | `true` se o usuário cancelou o Trabalho na Central (fechado com `User`; os bytes continuam aqui) |
 | `state` | `active`, `completed` ou `interrupted` |

@@ -253,9 +253,18 @@ fn first_text_line(doc: &PageDocument) -> Option<String> {
     None
 }
 
+/// Automatic title: first printed line + start time on the user's clock (the manifest keeps UTC).
 fn auto_title(doc: &PageDocument, started_at: &str) -> String {
+    auto_title_in(doc, started_at, &chrono::Local)
+}
+
+fn auto_title_in<Tz>(doc: &PageDocument, started_at: &str, tz: &Tz) -> String
+where
+    Tz: chrono::TimeZone,
+    Tz::Offset: std::fmt::Display,
+{
     let date = chrono::DateTime::parse_from_rfc3339(started_at)
-        .map(|d| d.format("%Y-%m-%d %H:%M").to_string())
+        .map(|d| d.with_timezone(tz).format("%Y-%m-%d %H:%M").to_string())
         .unwrap_or_else(|_| started_at.to_string());
     match first_text_line(doc) {
         Some(l) => format!("{l} — {date}"),
@@ -988,5 +997,25 @@ impl SpoolService {
     /// Waits for the thread to stop (send `Shutdown` or drop the event sender first).
     pub fn join(self) -> Option<Spool> {
         self.join.join().ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_title_uses_the_local_clock_not_utc() {
+        let doc = PageDocument::default();
+        let brt = chrono::FixedOffset::west_opt(3 * 3600).unwrap();
+        // 01:30 UTC is still the evening before in Brasília.
+        assert_eq!(
+            auto_title_in(&doc, "2026-12-28T01:30:00Z", &brt),
+            "Impressão sem texto — 2026-12-27 22:30"
+        );
+        assert_eq!(
+            auto_title_in(&doc, "sem data", &brt),
+            "Impressão sem texto — sem data"
+        );
     }
 }
