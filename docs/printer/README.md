@@ -29,7 +29,8 @@ Pela linha de comando ou pelo `settings.toml` também funciona; o slot 1 é o co
 | **Send output to** | **Virtual printer + file** (padrão), **File only** (como o AppleWin) ou **Virtual printer only**. |
 | **Transport** | **Automático** (padrão), **8 bits** ou **7 bits (AppleWin)**; veja a seção 4. |
 | **Open the printer window at the first byte printed** | A Central abre sozinha no primeiro byte, sem roubar o foco do Apple II. Desligue se preferir abri-la pelo botão. |
-| Opções avançadas | Conversão para clones, filtro de não imprimíveis, tempo ocioso: valem **só para o Printer.txt**. |
+| **Virtual printer: finish the job after idle** | Segundos emulados sem impressão até a impressora virtual fechar o Trabalho (padrão **120**, mínimo 1). |
+| Opções avançadas | Conversão para clones, filtro de não imprimíveis, **Printer.txt: close the file after idle** (padrão 10): valem **só para o Printer.txt**. |
 
 O Printer.txt continua exatamente como no AppleWin: texto de 7 bits, filtrado. Quem usava só ele não percebe diferença.
 
@@ -47,7 +48,7 @@ Ou, dentro de um programa, `PR#1` antes dos `PRINT` e `PR#0` no fim. Programas c
 
 O firmware da Carta (Apple Parallel Interface) formata a linha: se o programa não for o Applesoft ou o Integer BASIC (por exemplo uma rotina em linguagem de máquina que chama a saída direto), ele **insere espaços** para igualar a coluna do cursor do monitor, o que corrompe comandos e gráficos. Para enviar bytes exatos, mande antes `PRINT CHR$(9);"255N"` (Ctrl-I 255 N): isso desliga a formatação do firmware, e os próprios bytes `Ctrl-I...N` não chegam à impressora. Programas comerciais fazem isso sozinhos.
 
-Um **Trabalho de impressão** começa no primeiro byte e termina quando passam 10 "segundos" da Carta sem imprimir (regra do AppleWin), no reset, ao carregar um estado, ao retirar a Carta ou quando você o conclui na Central. Cada Trabalho vira uma entrada própria no Arquivo. Um **FF** (form feed) só muda de Página; não separa Trabalhos.
+Um **Trabalho de impressão** começa no primeiro byte e termina quando passam 120 segundos emulados sem acesso à Carta (opção da seção 2), no reset, ao carregar um estado, ao retirar a Carta ou quando você o conclui na Central. O prazo é longo porque programas como o Print Shop param vários segundos para calcular no meio de um cartão. Por isso, dois documentos impressos com menos de 120 s emulados entre si caem no **mesmo Trabalho**; para separá-los, use **Concluir trabalho**, que fecha na hora. O `Printer.txt` tem o próprio prazo, de 10 "segundos" da Carta, como no AppleWin. Cada Trabalho vira uma entrada própria no Arquivo. Um **FF** (form feed) só muda de Página; não separa Trabalhos.
 
 ## 4. Transporte: Automático, 8 bits ou 7 bits
 

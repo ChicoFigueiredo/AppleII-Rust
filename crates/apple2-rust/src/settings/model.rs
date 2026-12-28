@@ -668,10 +668,12 @@ pub fn validate(s: &Settings) -> Vec<Problem> {
                 &mut v,
                 format!("Slot {slot}: Saturn size must be 1-8 banks"),
             ),
-            SlotCardSpec::GenericPrinter(p) if p.idle_limit == 0 => bad(
-                &mut v,
-                format!("Slot {slot}: printer idle time must be at least 1 second"),
-            ),
+            SlotCardSpec::GenericPrinter(p) if p.idle_limit == 0 || p.virtual_idle_limit == 0 => {
+                bad(
+                    &mut v,
+                    format!("Slot {slot}: printer idle time must be at least 1 second"),
+                )
+            }
             _ => {}
         }
     }
@@ -1219,6 +1221,13 @@ mod tests {
         let mut s = base();
         s.slots.0[1] = SlotCardSpec::GenericPrinter(PrinterSpec {
             idle_limit: 0,
+            ..Default::default()
+        });
+        assert!(!validate(&s).is_empty());
+
+        let mut s = base();
+        s.slots.0[1] = SlotCardSpec::GenericPrinter(PrinterSpec {
+            virtual_idle_limit: 0,
             ..Default::default()
         });
         assert!(!validate(&s).is_empty());

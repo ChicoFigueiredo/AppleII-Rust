@@ -4,9 +4,11 @@
 //! page with `$FF`. Like AppleWin, the output file is opened lazily at the first access and closed
 //! after the printer has been idle for [`PrinterOptions::idle_limit`] "seconds" (710000 cycles
 //! each, :105); output goes to a [`PrinterSink`] so tests and frontends need no file.
+//! The virtual printer's job has its own, longer limit, in emulated seconds of the CPU clock
+//! ([`ParallelPrinterCard::with_virtual_idle_limit`], ADR 0008).
 
 use apple2_core::card::CardCtx;
-use apple2_core::Card;
+use apple2_core::{Card, VideoStandard};
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -18,6 +20,9 @@ use apple2_printer::capture::{CloseReason, JobOrigin, Transport};
 pub const VIRTUAL_FLUSH_CYCLES: u64 = 17_030;
 /// Accumulated bytes that force a delivery before the cycle count does.
 pub const VIRTUAL_FLUSH_BYTES: usize = 4096;
+
+/// Default idle limit of the virtual printer's job, in emulated seconds.
+pub const DEFAULT_VIRTUAL_IDLE_LIMIT: u32 = 120;
 
 /// Cycles AppleWin counts per idle-limit second (ParallelPrinter.cpp:105; not the real clock).
 pub const CYCLES_PER_IDLE_SECOND: u64 = 710_000;
@@ -338,6 +343,8 @@ struct VirtualOutput {
     tx: CaptureSender,
     origin: JobOrigin,
     transport: Transport,
+    /// Emulated seconds; host configuration, not part of [`PrinterOptions`] or the save-state.
+    idle_limit: u32,
     job: Option<VirtualJob>,
 }
 
@@ -403,7 +410,8 @@ impl VirtualOutput {
         }
     }
 
-    fn update(&mut self, cycles: u64, idle_cycles: u64) {
+    fn update(&mut self, cycles: u64, clock_hz: f64) {
+        let idle_cycles = (f64::from(self.idle_limit) * clock_hz) as u64;
         let Some(j) = &mut self.job else { return };
         if self.tx.take_close_request(j.id) {
             self.close(CloseReason::User);
@@ -460,8 +468,18 @@ impl ParallelPrinterCard {
             tx,
             origin,
             transport,
+            idle_limit: DEFAULT_VIRTUAL_IDLE_LIMIT,
             job: None,
         });
+        self
+    }
+
+    /// Emulated seconds without a byte before the virtual job is closed by `Idle`. Call it after
+    /// [`Self::with_virtual`]. It is host configuration: save-states do not carry it.
+    pub fn with_virtual_idle_limit(mut self, seconds: u32) -> Self {
+        if let Some(v) = &mut self.virtual_out {
+            v.idle_limit = seconds;
+        }
         self
     }
 
@@ -630,10 +648,15 @@ impl Card for ParallelPrinterCard {
         self.close_virtual(CloseReason::Reset);
     }
 
-    fn update(&mut self, cycles: u64, _ctx: &mut CardCtx) {
-        let idle_cycles = self.options.idle_limit as u64 * CYCLES_PER_IDLE_SECOND;
+    fn update(&mut self, cycles: u64, ctx: &mut CardCtx) {
         if let Some(v) = &mut self.virtual_out {
-            v.update(cycles, idle_cycles);
+            // The frame length tells the video standard, and so the CPU clock.
+            let standard = if ctx.cycles_per_frame == VideoStandard::Pal.cycles_per_frame() {
+                VideoStandard::Pal
+            } else {
+                VideoStandard::Ntsc
+            };
+            v.update(cycles, standard.cpu_clock_hz());
         }
         if !self.is_open {
             return;

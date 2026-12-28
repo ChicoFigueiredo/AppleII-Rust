@@ -22,6 +22,10 @@ PR#0
 
 Os programas (AppleWorks, Print Shop, dBase II no CP/M) escolhem a impressora e o slot 1 nos próprios menus. Escolha uma impressora **Epson** (FX/MX) com interface **paralela Apple** no slot 1.
 
+## Quando um Trabalho termina
+
+O Trabalho fecha depois de **120 segundos emulados** sem impressão (mude nas opções da Carta), no reset, ao carregar um estado, ao retirar a Carta ou em **Concluir trabalho**. Dois documentos impressos com menos de 120 s emulados entre si caem no mesmo Trabalho; **Concluir trabalho** fecha na hora, sem esperar. Esse prazo não vale para o `Printer.txt`, que fecha depois de 10, como no AppleWin.
+
 ## Central de Impressoras
 
 - Abre sozinha no primeiro byte impresso, sem tirar o foco do Apple II. A opção pode ser desligada nas opções da Carta, e o botão **Printer** da barra de ferramentas abre (ou traz para a frente) a janela.

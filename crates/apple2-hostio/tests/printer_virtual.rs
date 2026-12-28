@@ -1,7 +1,7 @@
 //! Virtual printer capture path (fase A): bytes reach the CaptureEvent queue independently of the
 //! legacy `Printer.txt` sink.
 
-use apple2_core::{Machine, MachineConfig, Model};
+use apple2_core::{Machine, MachineConfig, Model, VideoStandard};
 use apple2_cpu::Bus;
 use apple2_hostio::printer::{PrinterEncoding, CYCLES_PER_IDLE_SECOND};
 use apple2_hostio::{
@@ -205,17 +205,11 @@ fn ca02_reading_the_card_never_opens_a_virtual_job() {
 
 #[test]
 fn ca06_reset_idle_and_load_close_with_the_right_reason_without_duplicates() {
-    let (mut m, _sink, rx) = machine(
-        PrinterOptions {
-            idle_limit: 1,
-            ..Default::default()
-        },
-        Transport::EightBit,
-    );
+    let (mut m, _sink, rx) = machine(PrinterOptions::default(), Transport::EightBit);
     // Job 1: closed by idle.
     m.board_mut().write(IO, b'a');
     m.board_mut().write(IO, b'b');
-    m.run_cycles(CYCLES_PER_IDLE_SECOND + 1000);
+    m.update_cards(121 * SECOND);
     // Job 2: closed by reset.
     m.board_mut().write(IO, b'c');
     m.reset();
@@ -449,4 +443,67 @@ fn two_close_requests_before_the_next_tick_both_reach_their_jobs() {
         "the oldest stale request was forgotten"
     );
     assert!(tx.take_close_request(999));
+}
+
+/// One emulated second of the NTSC CPU clock, rounded up.
+const SECOND: u64 = 1_020_485;
+
+fn closes(evs: &[CaptureEvent]) -> Vec<CloseReason> {
+    evs.iter()
+        .filter_map(|e| match e {
+            CaptureEvent::Close { reason, .. } => Some(*reason),
+            _ => None,
+        })
+        .collect()
+}
+
+/// #110: a program that "thinks" for a minute between two bytes keeps a single virtual job, while
+/// `Printer.txt` still closes at AppleWin's limit of 10.
+#[test]
+fn a_long_pause_keeps_one_virtual_job_and_the_file_closes_at_its_own_limit() {
+    let (mut m, sink, rx) = machine(PrinterOptions::default(), Transport::EightBit);
+    m.board_mut().write(IO, b'a');
+    m.update_cards(10 * CYCLES_PER_IDLE_SECOND);
+    assert!(sink.is_open());
+    m.update_cards(1);
+    assert!(!sink.is_open(), "Printer.txt closes at 10");
+    m.update_cards(60 * SECOND - 10 * CYCLES_PER_IDLE_SECOND);
+    m.board_mut().write(IO, b'b');
+    m.reset();
+    let evs = rx.drain();
+    assert_eq!(closes(&evs), [CloseReason::Reset]);
+    assert_eq!(flatten(&evs), b"ab");
+    assert_eq!(sink.jobs(), 2);
+}
+
+/// The virtual job closes by `Idle` after 120 emulated seconds of the real CPU clock.
+#[test]
+fn the_virtual_job_closes_by_idle_after_its_own_limit() {
+    let (mut m, _sink, rx) = machine(PrinterOptions::default(), Transport::EightBit);
+    m.board_mut().write(IO, b'a');
+    m.update_cards(119 * SECOND);
+    assert!(closes(&rx.drain()).is_empty());
+    m.update_cards(2 * SECOND);
+    assert_eq!(closes(&rx.drain()), [CloseReason::Idle]);
+}
+
+/// The limit counts real seconds: NTSC or PAL clock, not AppleWin's 710000-cycle unit.
+#[test]
+fn the_virtual_limit_counts_seconds_of_the_cpu_clock() {
+    for std in [VideoStandard::Ntsc, VideoStandard::Pal] {
+        let mut config = MachineConfig::for_model(Model::Apple2eEnhanced);
+        config.video_standard = std;
+        let mut m = Machine::new(config);
+        let (tx, rx) = capture_channel();
+        let card = ParallelPrinterCard::virtual_only(PrinterOptions::default())
+            .with_virtual(tx, origin(), Transport::EightBit)
+            .with_virtual_idle_limit(2);
+        assert!(m.insert_card(1, Box::new(card)));
+        m.board_mut().write(IO, b'a');
+        let two = (2.0 * std.cpu_clock_hz()) as u64;
+        m.update_cards(two);
+        assert!(closes(&rx.drain()).is_empty(), "{std:?}");
+        m.update_cards(1);
+        assert_eq!(closes(&rx.drain()), [CloseReason::Idle], "{std:?}");
+    }
 }

@@ -8,6 +8,7 @@
 //! - `disk <drive 1|2> <path>`: inserts a disk image (no reboot);
 //! - `writable on`: mounts later disks writable (use copies of the images, never the originals);
 //! - `transport auto|8|7`: Transporte of the printer; must come before `boot`;
+//! - `idle <s>`: idle limit of the Virtual printer (default: the factory one); before `boot`;
 //! - `boot`: power cycle;
 //! - `run <frames>`: runs frames; `key <name>`: one key (a character, `RET`, `ESC`, `SPACE`,
 //!   `TAB`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `DEL`, `CTRL-x`), then 6 frames;
@@ -19,6 +20,7 @@
 //! - `shot <name>`: PNG of the screen in `<outdir>`; `text`: 40/80-column text screen on stdout;
 //! - `save <name>`: writes the raw bytes captured so far to `<outdir>/<name>`.
 //!
+//! Each job closed (with its reason and size) is reported on stdout.
 //! The raw stream is also written to `<outdir>/raw.bin` at the end. Disks are third-party
 //! software and are never part of the repository.
 
@@ -48,6 +50,8 @@ fn main() -> Result<(), String> {
     set_thread_capture(Some(tx));
     let mut raw: Vec<u8> = Vec::new();
     let mut read_only = true;
+    let mut idle_limit = PrinterSpec::default().virtual_idle_limit;
+    let mut job_bytes = 0usize;
 
     for (n, line) in script.lines().enumerate() {
         let line = line.trim();
@@ -69,6 +73,10 @@ fn main() -> Result<(), String> {
             };
             continue;
         }
+        if cmd == "idle" {
+            idle_limit = arg.parse().map_err(|_| at("idle <seconds>"))?;
+            continue;
+        }
         if cmd == "writable" {
             read_only = arg != "on";
             continue;
@@ -78,6 +86,7 @@ fn main() -> Result<(), String> {
             s.slots.0[1] = SlotCardSpec::GenericPrinter(PrinterSpec {
                 destination: PrinterDestination::VirtualOnly,
                 transport,
+                virtual_idle_limit: idle_limit,
                 ..PrinterSpec::default()
             });
             let mut e = Emulator::new(s, Box::new(DefaultBackend), 48_000)?;
@@ -97,8 +106,15 @@ fn main() -> Result<(), String> {
             for _ in 0..k {
                 e.run_frame();
                 for ev in rx.drain() {
-                    if let CaptureEvent::Bytes { data, .. } = ev {
-                        raw.extend(data);
+                    match ev {
+                        CaptureEvent::Open { .. } => job_bytes = 0,
+                        CaptureEvent::Bytes { data, .. } => {
+                            job_bytes += data.len();
+                            raw.extend(data);
+                        }
+                        CaptureEvent::Close { reason, .. } => {
+                            println!("job closed: {reason:?}, {job_bytes} bytes");
+                        }
                     }
                 }
             }

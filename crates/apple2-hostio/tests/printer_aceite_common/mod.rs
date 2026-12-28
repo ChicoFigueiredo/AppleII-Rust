@@ -45,7 +45,9 @@ impl Rig {
                     slot: 1,
                 },
                 transport,
-            );
+            )
+            // Short limit so that `run_until_closed` does not emulate the 120 s default.
+            .with_virtual_idle_limit(7);
         assert!(machine.insert_card(1, Box::new(card)));
         setup(&mut machine);
         machine.reset();

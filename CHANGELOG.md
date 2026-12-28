@@ -8,6 +8,7 @@
 - Testes de aceite sem interface gráfica (`crates/apple2-hostio/tests/printer_aceite_*.rs`) e roteiro com AppleWorks, Print Shop e dBase II ([docs/printer/aceite.md](docs/printer/aceite.md)). Capítulo "Impressora virtual" no manual (F1).
 
 ### Corrigido
+- Um cartão do Print Shop podia sair fatiado em vários Trabalhos, porque a impressora virtual fechava o Trabalho com o mesmo tempo ocioso do `Printer.txt`, cerca de 7 s (#110). Ela agora tem prazo próprio, de 120 segundos emulados (`virtual_idle_limit`, nas opções da Carta). Dois documentos impressos com menos de 120 s emulados entre si caem no mesmo Trabalho; **Concluir trabalho** fecha na hora. O `Printer.txt` continua fechando depois de 10, como no AppleWin.
 - Com a janela aberta, o renderizador de vídeo contornava `Machine::run_frame` e nenhuma Carta recebia `update`: a Super Serial Card, as Uthernet e o limite de inatividade da impressora (que fecha o Trabalho) ficavam parados. A atualização das Cartas passa a ocorrer uma vez por quadro, também no passo a passo do depurador (commit c205910).
 
 ### Alterado

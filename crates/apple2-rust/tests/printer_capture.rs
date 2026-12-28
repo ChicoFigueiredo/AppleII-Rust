@@ -270,3 +270,34 @@ fn two_cards_printing_alternately_never_mix_their_jobs() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// #110: the virtual printer's limit is host configuration: the `.aws.yaml` does not carry it, and
+/// loading a state keeps the configured value.
+#[test]
+fn loading_a_state_keeps_the_configured_virtual_idle_limit() {
+    // One emulated second of the NTSC CPU clock, rounded up.
+    const SECOND: u64 = 1_020_485;
+    let dir = temp_dir("idle");
+    let spec = PrinterSpec {
+        virtual_idle_limit: 300,
+        ..spec_in(&dir, PrinterDestination::VirtualAndFile)
+    };
+    let (tx, rx) = capture_channel();
+    set_thread_capture(Some(tx));
+    let mut emu = Emulator::new(settings(spec), Box::new(DefaultBackend), 48_000).unwrap();
+    let state = dir.join("S.aws.yaml");
+    emu.apply(Command::SaveState(state.clone()));
+    let saved = std::fs::read_to_string(&state).unwrap();
+    assert!(saved.contains("Printer Idle Limit: 10"), "{saved}");
+    assert!(!saved.to_lowercase().contains("virtual"), "{saved}");
+
+    emu.apply(Command::LoadState(state));
+    print(&mut emu, b"a");
+    emu.machine.update_cards(299 * SECOND);
+    assert_eq!(summary(&rx.drain()), ["open1", "bytes1@0:a"]);
+    emu.machine.update_cards(2 * SECOND);
+    assert_eq!(summary(&rx.drain()), ["close1:Idle"]);
+    drop(emu);
+    set_thread_capture(None);
+    let _ = std::fs::remove_dir_all(dir);
+}

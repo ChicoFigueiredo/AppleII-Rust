@@ -175,18 +175,20 @@ pub fn printer_card_for(
         ParallelPrinterCard::virtual_only(options)
     };
     match virtual_tx {
-        Some(tx) => card.with_virtual(
-            tx.clone(),
-            JobOrigin {
-                machine: machine_label(model),
-                slot,
-            },
-            match spec.transport {
-                PrinterTransport::Auto => Transport::Auto,
-                PrinterTransport::EightBit => Transport::EightBit,
-                PrinterTransport::SevenBitAppleWin => Transport::SevenBitAppleWin,
-            },
-        ),
+        Some(tx) => card
+            .with_virtual(
+                tx.clone(),
+                JobOrigin {
+                    machine: machine_label(model),
+                    slot,
+                },
+                match spec.transport {
+                    PrinterTransport::Auto => Transport::Auto,
+                    PrinterTransport::EightBit => Transport::EightBit,
+                    PrinterTransport::SevenBitAppleWin => Transport::SevenBitAppleWin,
+                },
+            )
+            .with_virtual_idle_limit(spec.virtual_idle_limit),
         None => card,
     }
 }
