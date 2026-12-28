@@ -9,7 +9,7 @@ use std::sync::Arc;
 pub struct Dot {
     pub x: u32,
     pub y: u32,
-    /// Ribbon colour index (0 = black). Kept for colour profiles; the LX-310 uses 0 only.
+    /// Colour index of ESC r (0 = black, see `color`). The LX-310 uses 0 only.
     pub ink: u8,
 }
 

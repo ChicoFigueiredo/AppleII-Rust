@@ -392,7 +392,7 @@ impl Spool {
                     capture_job: job,
                     origin,
                     transport,
-                    profile: crate::archive::PROFILE_LX310.to_string(),
+                    profile: self.options.model.name().to_string(),
                     options: self.options,
                 });
                 self.publish(true);

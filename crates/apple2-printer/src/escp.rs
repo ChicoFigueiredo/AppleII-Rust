@@ -211,6 +211,7 @@ fn build(cmd: u8, p: &[u8]) -> Result<Option<Command>, &'static str> {
             Command::ExtraSpace(p0)
         }
         b'U' => Command::Unidirectional(onoff(p0)?),
+        b'r' => Command::Color(p0),
         b'6' => Command::UpperControlCodes(true),
         b'7' => Command::UpperControlCodes(false),
         _ => return Ok(None),

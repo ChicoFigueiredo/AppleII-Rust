@@ -29,13 +29,37 @@ pub enum Ribbon {
     Worn,
 }
 
-/// Ribbon colour. Colour profiles may also offer `Black` as "preto e branco".
+/// Ribbon colour of a monochrome profile (colour profiles take the colour from the program).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InkColor {
     #[default]
     Black,
     Blue,
     Purple,
+}
+
+/// Perfil de impressora (GLOSSARY): which printer is emulated. Both profiles share the 9-pin
+/// ESC/P layout; only the JX-80 obeys the colour command (ESC r).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PrinterModel {
+    #[default]
+    Lx310,
+    Jx80,
+}
+
+impl PrinterModel {
+    /// Name stored in the Arquivo and in the PDF properties.
+    pub fn name(self) -> &'static str {
+        match self {
+            PrinterModel::Lx310 => "Epson LX-310",
+            PrinterModel::Jx80 => "Epson JX-80",
+        }
+    }
+
+    /// True when the profile prints in colour (the ribbon colour of the options is then ignored).
+    pub fn is_colour(self) -> bool {
+        self == PrinterModel::Jx80
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,4 +113,7 @@ pub struct RenderOptions {
     /// International set (ESC R, 0..=12) after power-on and after ESC @.
     #[serde(default)]
     pub country: u8,
+    /// Manifests written before this field existed are LX-310 jobs.
+    #[serde(default)]
+    pub model: PrinterModel,
 }

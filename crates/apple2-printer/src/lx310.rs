@@ -1,4 +1,5 @@
 //! Epson LX-310 layout: turns `Command`s from the ESC/P parser into the physical `PageDocument`.
+//! The same engine lays out the JX-80 profile (`options.model`), which differs only in ESC r.
 //!
 //! Geometry conventions (all integers, unit = 1/2160", no accumulation, R01/T-016):
 //! - `x_pos` is measured from the printable origin (`x0`, the left edge of the 8" printable area
@@ -16,6 +17,7 @@
 //! placeholder cell (a hollow box) and is reported, so positions, advances and attributes stay
 //! testable; `Glyphs::PlaceholderOnly` forces the box so goldens survive font retouching.
 
+use crate::color;
 use crate::command::{Command, Parsed, Pitch};
 use crate::document::{Diagnostic, Dot, Page, PageDocument, TextRun};
 use crate::engine::PrinterEngine;
@@ -123,6 +125,8 @@ struct Format {
     slot: usize,
     country: u8,
     upper_print: bool,
+    /// Colour index of the next dots (ESC r, colour profiles only).
+    color: u8,
 }
 
 impl Format {
@@ -154,6 +158,7 @@ impl Format {
             // Graphic tables (PC437...) print codes 128..159 as characters; ESC 7 makes them
             // control codes (ignored), ESC 6 prints them again.
             upper_print: true,
+            color: 0,
         }
     }
 
@@ -201,9 +206,10 @@ struct LineGlyph {
     glyph: Glyph,
     cell: u32,
     mult: u32,
+    color: u8,
 }
 
-/// The Epson LX-310 virtual printer engine.
+/// The 9-pin virtual printer engine (Epson LX-310, or JX-80 when `options.model` says so).
 pub struct Lx310 {
     config: Lx310Config,
     options: RenderOptions,
@@ -451,13 +457,13 @@ impl Lx310 {
             out.push(Dot {
                 x: x as u32,
                 y: y as u32,
-                ink: 0,
+                ink: self.fmt.color,
             });
         } else if self.options.paper.is_continuous() && y < 2 * h {
             self.spill.push(Dot {
                 x: x as u32,
                 y: (y - h) as u32,
-                ink: 0,
+                ink: self.fmt.color,
             });
         } else {
             *dropped += 1;
@@ -704,6 +710,8 @@ impl Lx310 {
             let same = up.page == page
                 && up.cell == cell
                 && up.mult == mult
+                // A frame stroke is one ink: never join glyphs of different colours.
+                && up.color == self.fmt.color
                 && up.glyph.quality == g.quality
                 && up.glyph.columns.len() == g.columns.len();
             let last_row = font::cell_rows(g.quality) as u32 - 1;
@@ -736,6 +744,7 @@ impl Lx310 {
                 glyph: g.clone(),
                 cell,
                 mult,
+                color: self.fmt.color,
             },
         );
     }
@@ -984,6 +993,24 @@ impl Lx310 {
             Command::International(n) => self.fmt.country = n,
             Command::Nlq(b) => self.fmt.nlq = b,
             Command::Typeface(_) | Command::Unidirectional(_) => {}
+            Command::Color(n) => {
+                if !self.options.model.is_colour() {
+                    // Same note the parser gave when ESC r was not a typed command.
+                    self.note(
+                        off,
+                        vec![0x1B, b'r', n],
+                        "comando ESC/P reconhecido, sem suporte neste perfil",
+                    );
+                } else if n <= color::MAX_INK {
+                    self.fmt.color = n;
+                } else {
+                    self.note(
+                        off,
+                        vec![0x1B, b'r', n],
+                        "ESC r: cor deve estar entre 0 e 6; cor atual mantida",
+                    );
+                }
+            }
             Command::ExtraSpace(n) => self.fmt.extra_space = u32::from(n) * 18,
             Command::UpperControlCodes(b) => self.fmt.upper_print = b,
             Command::Graphics {

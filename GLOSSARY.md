@@ -173,7 +173,7 @@ Uma impressora emulada, ligada à Carta de impressora, que recebe os bytes que o
 _Avoid_: spooler, impressora PDF, Printer.txt
 
 **Perfil de impressora**:
-O modelo de impressora emulado (Epson LX-310, FX-80…), que decide quais comandos existem e como cada byte vira pontos no papel.
+O modelo de impressora emulado (Epson LX-310, Epson JX-80…), que decide quais comandos existem e como cada byte vira pontos no papel.
 _Avoid_: driver, tipo de impressora
 
 **Transporte**:
@@ -193,7 +193,7 @@ O suporte em que o Trabalho é impresso: formulário contínuo zebrado com furos
 _Avoid_: formato de página
 
 **Fita**:
-A aparência da tinta escolhida para a Impressora virtual: nova (pontos nítidos e uniformes) ou usada (intensidade irregular, sempre igual para o mesmo Trabalho), e a cor, com opção de preto e branco nos Perfis coloridos.
+A aparência da tinta escolhida para a Impressora virtual: nova (pontos nítidos e uniformes) ou usada (intensidade irregular, sempre igual para o mesmo Trabalho), e a cor. Nos Perfis coloridos a cor não se escolhe: vem do programa.
 _Avoid_: tinta (sozinho), estilo
 
 **Arquivo de impressões**:

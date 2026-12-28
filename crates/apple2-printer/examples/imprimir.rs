@@ -1,11 +1,11 @@
-//! Prints raw printer bytes on a virtual Epson LX-310 and saves the pages as PDF.
+//! Prints raw printer bytes on a virtual Epson LX-310 (or JX-80) and saves the pages as PDF.
 //!
 //! `cargo run -p apple2-printer --example imprimir -- <saida.pdf> [bytes.raw]`
 //! Without `bytes.raw`, prints a built-in demonstration page (text modes and a bit-image band).
 
 use apple2_printer::engine::PrinterEngine;
 use apple2_printer::lx310::{Lx310, Lx310Config};
-use apple2_printer::paper::RenderOptions;
+use apple2_printer::paper::{PrinterModel, RenderOptions};
 use apple2_printer::pdf::{self, PageSelection, PdfMeta};
 
 /// A three-row frame (`[top-left, horizontal, top-right, vertical, bottom-left, bottom-right]`)
@@ -73,9 +73,16 @@ fn demo() -> Vec<u8> {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let model = match args.iter().position(|a| a == "--jx80") {
+        Some(i) => {
+            args.remove(i);
+            PrinterModel::Jx80
+        }
+        None => PrinterModel::Lx310,
+    };
     let Some(out) = args.first().filter(|a| !a.starts_with('-')) else {
-        eprintln!("uso: imprimir <saida.pdf> [bytes.raw]");
+        eprintln!("uso: imprimir <saida.pdf> [bytes.raw] [--jx80]");
         std::process::exit(2);
     };
     let bytes = match args.get(1) {
@@ -85,7 +92,10 @@ fn main() {
         }),
         None => demo(),
     };
-    let opts = RenderOptions::default();
+    let opts = RenderOptions {
+        model,
+        ..RenderOptions::default()
+    };
     let mut lx = Lx310::new(Lx310Config::default());
     lx.begin(opts);
     lx.feed(0, &bytes);
@@ -95,7 +105,8 @@ fn main() {
         eprintln!("diagnóstico @{}: {} {:02X?}", d.offset, d.message, d.bytes);
     }
     let meta = PdfMeta {
-        title: "Demonstração da Epson LX-310".into(),
+        title: format!("Demonstração da {}", model.name()),
+        printer_profile: model.name().into(),
         ..PdfMeta::default()
     };
     match pdf::export_to_path(out.as_ref(), doc, &opts, &meta, &PageSelection::All, true) {

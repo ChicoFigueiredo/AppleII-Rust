@@ -231,6 +231,17 @@ impl PrinterPaper {
     ];
 }
 
+/// Perfil de impressora of the virtual printer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterProfile {
+    /// Epson LX-310, monochrome.
+    #[default]
+    Lx310,
+    /// Epson JX-80, colour (ESC r).
+    Jx80,
+}
+
 /// Fita (ribbon wear) of the virtual printer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -295,6 +306,8 @@ pub struct PrinterSpec {
     pub transport: PrinterTransport,
     /// Open the Central de Impressoras window at the first byte written.
     pub auto_open_window: bool,
+    /// Perfil of the next jobs (configs without the key are LX-310).
+    pub model: PrinterProfile,
     /// Papel of the next jobs (R05: a running job keeps the one it started with).
     pub paper: PrinterPaper,
     /// Fita of the next jobs.
@@ -320,6 +333,7 @@ impl Default for PrinterSpec {
             destination: PrinterDestination::default(),
             transport: PrinterTransport::default(),
             auto_open_window: true,
+            model: PrinterProfile::default(),
             paper: PrinterPaper::default(),
             ribbon: PrinterRibbon::default(),
             ink: PrinterInk::default(),
@@ -662,6 +676,7 @@ idle_limit = 3
         assert_eq!(p.destination, PrinterDestination::VirtualAndFile);
         assert_eq!(p.transport, PrinterTransport::Auto);
         assert!(p.auto_open_window);
+        assert_eq!(p.model, PrinterProfile::Lx310);
     }
 
     #[test]
@@ -670,6 +685,7 @@ idle_limit = 3
             destination: PrinterDestination::VirtualOnly,
             transport: PrinterTransport::SevenBitAppleWin,
             auto_open_window: false,
+            model: PrinterProfile::Jx80,
             paper: PrinterPaper::A4,
             ribbon: PrinterRibbon::Worn,
             ink: PrinterInk::Purple,

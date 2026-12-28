@@ -57,6 +57,13 @@ byte entre duas exportações.
   entrada, mesmos bytes.
 - **Cor** (`InkColor`): preto (0,0,0), azul (0,05; 0,12; 0,55), roxo (0,35; 0,10; 0,50). O campo
   `Dot.ink` é ignorado: a LX-310 só usa o índice 0 e a cor vem das opções.
+- **Perfil colorido (JX-80)**: a Cor das opções é ignorada e cada ponto usa o índice `Dot.ink`,
+  decomposto nas tintas primárias (`color.rs`). O conteúdo da Página é desenhado em uma passagem por
+  primária, na ordem amarelo, magenta, ciano, preto, com o `ExtGState` `/Mul << /BM /Multiply >>`
+  (mistura subtrativa: amarelo sobre ciano dá verde) e um grupo de transparência `DeviceRGB` na
+  Página. RGB aproximado das primárias: amarelo (255, 220, 0), magenta (220, 20, 130), ciano
+  (0, 150, 220), preto (20, 20, 32). A Fita nova ou usada vale igual, por passagem. O arquivo da
+  LX-310 não tem nada disso e continua byte a byte o mesmo de antes (teste `lx310_pdf_identity`).
 
 ## Papel
 

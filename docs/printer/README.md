@@ -1,10 +1,11 @@
-# Impressora virtual Epson LX-310: guia do usuário
+# Impressora virtual (Epson LX-310 e JX-80): guia do usuário
 
-A **Impressora virtual** recebe o que o Apple II imprime pela Carta de impressora (Generic Printer) e transforma em **Páginas** de pontos, como faria uma Epson LX-310 de 9 agulhas. Você acompanha a impressão na **Central de Impressoras**, salva em **PDF** e guarda tudo no **Arquivo de impressões**. O vocabulário segue o GLOSSARY.md (seção "Impressão"); a decisão de projeto está em [ADR 0008](../adr/0008-impressora-virtual-lx310.md).
+A **Impressora virtual** recebe o que o Apple II imprime pela Carta de impressora (Generic Printer) e transforma em **Páginas** de pontos, como faria uma Epson de 9 agulhas: a **LX-310** (monocromática, padrão) ou a **JX-80** (colorida). Você acompanha a impressão na **Central de Impressoras**, salva em **PDF** e guarda tudo no **Arquivo de impressões**. O vocabulário segue o GLOSSARY.md (seção "Impressão"); a decisão de projeto está em [ADR 0008](../adr/0008-impressora-virtual-lx310.md).
 
 Documentos irmãos:
 
 - [protocols/lx310.md](protocols/lx310.md): matriz de comandos ESC/P (estado de cada comando).
+- [protocols/jx80.md](protocols/jx80.md): o que o perfil colorido JX-80 acrescenta.
 - [fonte-matricial.md](fonte-matricial.md): fonte e tabelas de caracteres.
 - [pdf.md](pdf.md): o que o PDF contém.
 - [arquivo-de-impressoes.md](arquivo-de-impressoes.md): pasta, manifesto, recuperação.
@@ -25,6 +26,7 @@ Pela linha de comando ou pelo `settings.toml` também funciona; o slot 1 é o co
 
 | Opção | Efeito |
 |---|---|
+| **Printer profile** | **Epson LX-310** (padrão) ou **Epson JX-80 (colour)**; veja a seção 6. |
 | **Printer dump filename** | Arquivo de texto do AppleWin (`Printer.txt`). |
 | **Send output to** | **Virtual printer + file** (padrão), **File only** (como o AppleWin) ou **Virtual printer only**. |
 | **Transport** | **Automático** (padrão), **8 bits** ou **7 bits (AppleWin)**; veja a seção 4. |
@@ -65,23 +67,25 @@ Se uma impressão sair estranha, mude o Transporte e imprima de novo: o Arquivo 
 - O botão **Printer** da barra de ferramentas existe enquanto houver uma Generic Printer que envia à impressora virtual e abre (ou traz para a frente) a Central; para fechá-la use o botão de fechar da própria janela. Ela também abre sozinha no primeiro byte (opção da seção 2).
 - Fechar a Central **não interrompe nada**: o serviço de impressão continua rodando e as Páginas ficam no Arquivo. Ao reabrir, tudo está lá.
 - A prévia mostra a Página como o papel físico: pontos, furos de trator, picote. Há zoom, ajuste à largura e navegação entre Páginas, e a impressão aparece à medida que chega.
-- No alto ficam o **estado** (online, recebendo, aguardando, concluído, erro), o Modelo do Apple II e o slot, o Perfil (Epson LX-310) e o Transporte do Trabalho. Os botões **Salvar PDF…**, **Salvar RAW…**, **Concluir trabalho** e **Cancelar trabalho** (pede confirmação; fecha o Trabalho e o marca como cancelado, sem apagar nada) ficam desabilitados, com uma dica, quando não se aplicam. As abas são **Visualização** e **Arquivo de impressões**.
+- No alto ficam o **estado** (online, recebendo, aguardando, concluído, erro), o Modelo do Apple II e o slot, o Perfil (Epson LX-310 ou Epson JX-80) e o Transporte do Trabalho. Os botões **Salvar PDF…**, **Salvar RAW…**, **Concluir trabalho** e **Cancelar trabalho** (pede confirmação; fecha o Trabalho e o marca como cancelado, sem apagar nada) ficam desabilitados, com uma dica, quando não se aplicam. As abas são **Visualização** e **Arquivo de impressões**.
 - Mostra também os **diagnósticos** (seção "Diagnósticos" sob a barra da prévia): sequências que a LX-310 não entende ou que o projeto não implementa aparecem com o offset e os bytes, nunca em silêncio.
 
-## 6. Papel e Fita
+## 6. Impressora, Papel e Fita
 
-Mudam só o **visual**: nunca a posição dos pontos.
+A **Impressora** (Perfil) é **Epson LX-310** (padrão) ou **Epson JX-80 (colorida)**. As duas têm o mesmo layout ESC/P de 9 agulhas; só a JX-80 obedece ao comando de cor `ESC r` ([protocols/jx80.md](protocols/jx80.md)). No **The New Print Shop**, para imprimir em cores, escolha **Epson JX 80 (C)** no menu Setup, com a placa paralela no slot 1, e a JX-80 aqui.
+
+Papel e Fita mudam só o **visual**: nunca a posição dos pontos.
 
 | | Opções |
 |---|---|
 | **Papel** | Formulário contínuo zebrado verde (padrão, 9,5" x 11", furos e picote), zebrado azul, contínuo liso, **A4**, **Carta** |
 | **Fita** | **Nova** (pontos nítidos e uniformes, padrão) ou **usada** (intensidade irregular, sempre igual para o mesmo Trabalho) |
-| **Cor** | Preto (a LX-310 é monocromática); azul e roxo como estilo |
+| **Cor** | Na LX-310 (monocromática): preto, e azul ou roxo como estilo. Na JX-80 a escolha fica desabilitada: as cores vêm do programa |
 | **Tabela** e **País** | Tabela de caracteres (PC437 padrão, PC850, PC860, BRASCII, ABICOMP, itálico) e conjunto internacional (ESC R) com que cada Trabalho começa; são as chaves DIP da impressora, gravadas nas opções do Trabalho. O programa ainda pode trocá-los, e ESC @ volta a essa tabela e a esse país (não ao padrão de fábrica) |
 
-Papel, Fita, Cor e Tabela se escolhem na Central (linha sob o estado) ou nas opções da Carta, e **valem para o próximo Trabalho**: o Trabalho em andamento continua com o que tinha ao começar. A prévia desenha o Papel e a Cor do próprio Trabalho.
+Impressora, Papel, Fita, Cor e Tabela se escolhem na Central (linha sob o estado) ou nas opções da Carta, e **valem para o próximo Trabalho**: o Trabalho em andamento continua com o que tinha ao começar. A prévia desenha o Papel e a Cor do próprio Trabalho; na JX-80 as tintas sobrepostas se misturam (amarelo sobre ciano dá verde).
 
-Para ver um Trabalho já impresso com outro Papel, Fita ou Cor use **Reimprimir** na aba **Arquivo de impressões**: gera uma nova **versão** (veja a seção 8). A reimpressão também oferece **Tabela** e **País**; a prévia e a reimpressão de um Trabalho antigo usam as opções gravadas nele, não as atuais da Carta.
+Para ver um Trabalho já impresso com outra Impressora, Papel, Fita ou Cor use **Reimprimir** na aba **Arquivo de impressões**: gera uma nova **versão** (veja a seção 8). A reimpressão também oferece **Tabela** e **País**; a prévia e a reimpressão de um Trabalho antigo usam as opções gravadas nele, não as atuais da Carta.
 
 ## 7. Salvar PDF
 
@@ -112,7 +116,7 @@ Todo Trabalho fica guardado, na pasta de dados do usuário (`apple2-rust/impress
 - **Concluir trabalho** fecha o Trabalho na própria Carta (motivo `User`): o próximo byte abre um Trabalho novo. Se a emulação estiver pausada e a Carta não responder em 1,5 s, o serviço fecha o Trabalho sozinho. **Cancelar trabalho** faz o mesmo e marca o Trabalho como *cancelado*; os bytes, o título e as versões continuam no Arquivo (só **Apagar trabalho…** remove).
 - Cada PDF ou cópia RAW exportada é registrada no manifesto na hora.
 - Na aba **Arquivo de impressões**: lista (título, data, máquina, Transporte, Páginas, estado), edição de título e nota, versões (**Ver**, **Exportar PDF…**), **Reimprimir** e **Apagar trabalho…** (com confirmação; o Trabalho em andamento não pode ser apagado).
-- **Reimprimir** com outro Papel, Fita, Cor, Tabela ou País gera uma **nova versão**; os bytes originais nunca mudam.
+- **Reimprimir** com outra Impressora, Papel, Fita, Cor, Tabela ou País gera uma **nova versão**; os bytes originais nunca mudam. Um Trabalho capturado na LX-310 pode ser reimpresso na JX-80: só sai colorido se o programa tiver enviado `ESC r`.
 
 Estrutura e manifesto em [arquivo-de-impressoes.md](arquivo-de-impressoes.md).
 
@@ -131,7 +135,7 @@ Estrutura e manifesto em [arquivo-de-impressoes.md](arquivo-de-impressoes.md).
 
 ## 10. Limites
 
-- Só o Perfil **Epson LX-310** (9 agulhas, monocromática). FX-80, MX-80 e ImageWriter II são trabalho futuro ([printer-model-capabilities.md](printer-model-capabilities.md)).
+- Perfis **Epson LX-310** (monocromática) e **Epson JX-80** (colorida; os tons das fitas são aproximados e as diferenças para a LX-310 fora da cor não são modeladas). FX-80, MX-80 e ImageWriter II são trabalho futuro ([printer-model-capabilities.md](printer-model-capabilities.md)).
 - Comandos reconhecidos mas não implementados (por exemplo código de barras e alguns `ESC (`) geram diagnóstico; nada é impresso por eles.
 - Por Trabalho: até 5.000 Páginas, 64.000.000 pontos (2.000.000 por Página) e 10.000 diagnósticos (acima disso o motor avisa uma vez e para de acumular aquilo, mas os bytes brutos continuam sendo gravados e as outras Páginas imprimem). Uma listagem de centenas de Páginas imprime inteira.
 - **Memória e fila**: a Página guarda pontos vetoriais, não raster; o pior caso adversarial por Trabalho é ~768 MiB de pontos no motor, e o pico de RSS medido é 769 MiB porque a prévia e o fechamento compartilham as Páginas (`Arc<Page>`, ver [desempenho.md](desempenho.md)); uma listagem de 100 Páginas usa ~60 MB. A fila entre a Carta e o Spool aceita 256 MiB não consumidos; acima disso os bytes excedentes são descartados, contados e avisados (nunca em silêncio) e a CPU do Apple II não espera. "Salvar bytes brutos" recusa Trabalhos acima de 512 MiB.
