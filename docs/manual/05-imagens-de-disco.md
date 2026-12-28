@@ -50,8 +50,9 @@ O que vale na hora e o que pede reinício segue o AppleWin (`ApplyConfigAfterClo
 | Imagem de um Disk II (F3/F4, menu do drive, arrastar, página Slots) | Na hora, a Máquina continua rodando |
 | Ejetar, proteção contra gravação, trocar drives | Na hora |
 | Imagem de uma unidade de disco rígido de um controlador já no slot (menu do drive, seção "Hard disks") | Na hora (as unidades são ligadas e desligadas a quente) |
-| Vídeo, entrada, som, velocidade, preferências, opções de mouse e impressora | Na hora |
-| Modelo, CPU, taxa de atualização, uma Carta num slot, opções que montam a Carta (soquetes do Mockingboard, porta do SSC, Uthernet, tamanho da RamWorks, firmware) | Reinício |
+| Vídeo, entrada, som, velocidade, preferências, opções de mouse | Na hora |
+| Impressora virtual: modelo, papel, fita, cor, tabela, país e abrir a janela | Na hora, a partir do próximo Trabalho |
+| Modelo, CPU, taxa de atualização, uma Carta num slot, opções que montam a Carta (soquetes do Mockingboard, porta do SSC, Uthernet, tamanho da RamWorks, destino, Transporte e prazos da impressora, firmware) | Reinício |
 
 O reinício nunca é silencioso: a janela de configuração mostra a lista do que mudou e avisa "Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work". **Cancel** deixa a Máquina como estava. Só F2 e Ctrl+F2 reiniciam por ação direta sua.
 

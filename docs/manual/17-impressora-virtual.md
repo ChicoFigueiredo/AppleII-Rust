@@ -1,6 +1,6 @@
 # Impressora virtual
 
-O AppleII-Rust imprime como uma **Epson LX-310** de 9 agulhas (padrão) ou como uma **Epson JX-80**, colorida. O que o Apple II imprime vira Páginas na **Central de Impressoras**, pode ser salvo em **PDF** e fica guardado no **Arquivo de impressões**. O guia completo está em `docs/printer/README.md`.
+O AppleII-Rust imprime como uma **Epson LX-310** de 9 agulhas (padrão) ou como uma **Epson JX-80**, colorida. O que o Apple II imprime vira Páginas na **Central de Impressoras**, pode ser salvo em **PDF** e fica guardado no **Arquivo de impressões**. O passo a passo ilustrado, com um cartão do Print Shop em preto e em cores, está em `docs/manual/impressora.html` (abra no navegador). O guia completo está em `docs/printer/README.md`.
 
 ## Ligar a impressora
 

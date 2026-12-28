@@ -25,9 +25,9 @@ impl Primary {
     /// Approximate colour of the ink on white paper (sRGB).
     pub fn rgb(self) -> [u8; 3] {
         match self {
-            Primary::Yellow => [255, 220, 0],
-            Primary::Magenta => [220, 20, 130],
-            Primary::Cyan => [0, 150, 220],
+            Primary::Yellow => [255, 222, 30],
+            Primary::Magenta => [215, 50, 140],
+            Primary::Cyan => [70, 165, 220],
             Primary::Black => [20, 20, 32],
         }
     }

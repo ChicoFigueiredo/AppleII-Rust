@@ -4,6 +4,7 @@ A **Impressora virtual** recebe o que o Apple II imprime pela Carta de impressor
 
 Documentos irmãos:
 
+- [../manual/impressora.html](../manual/impressora.html): manual ilustrado, com o Print Shop como exemplo (abra no navegador).
 - [protocols/lx310.md](protocols/lx310.md): matriz de comandos ESC/P (estado de cada comando).
 - [protocols/jx80.md](protocols/jx80.md): o que o perfil colorido JX-80 acrescenta.
 - [fonte-matricial.md](fonte-matricial.md): fonte e tabelas de caracteres.

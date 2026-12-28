@@ -1167,6 +1167,26 @@ mod tests {
         assert!(needs_restart(&old, &n));
     }
 
+    /// Choosing the printer or the paper must not throw away the card being drawn (#111).
+    #[test]
+    fn printer_look_applies_live_and_card_transport_restarts() {
+        use apple2_config::card::{PrinterPaper, PrinterProfile, PrinterSpec, PrinterTransport};
+        let mut old = base();
+        old.slots.0[1] = SlotCardSpec::GenericPrinter(PrinterSpec::default());
+        let restarts = |f: fn(&mut PrinterSpec)| {
+            let mut n = old.clone();
+            if let SlotCardSpec::GenericPrinter(p) = &mut n.slots.0[1] {
+                f(p);
+            }
+            needs_restart(&old, &n)
+        };
+        assert!(!restarts(|p| p.model = PrinterProfile::Jx80));
+        assert!(!restarts(|p| p.paper = PrinterPaper::Letter));
+        assert!(!restarts(|p| p.auto_open_window = !p.auto_open_window));
+        assert!(restarts(|p| p.transport = PrinterTransport::EightBit));
+        assert!(restarts(|p| p.virtual_idle_limit = 30));
+    }
+
     /// GH#27 / GH#478: the Slot Aux page offers the RamWorks III and its size reaches 256 banks
     /// (16 MB); 0 and more than 256 are refused (PageSlots.cpp IDD_RAMWORKS3, kMaxExMemoryBanks).
     #[test]

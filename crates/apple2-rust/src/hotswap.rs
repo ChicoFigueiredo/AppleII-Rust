@@ -8,8 +8,9 @@
 //! | Disk II image (F3/F4, drive menu, drop, settings) | at once, the machine keeps running | `Disk2InterfaceCard::InsertDisk` |
 //! | Disk II eject / write protect | at once | `EjectDisk` / `SetProtect` |
 //! | Hard disk image of a controller already in the slot | at once | `HarddiskInterfaceCard::Insert` / `Unplug` |
-//! | Video, input, sound, speed, preferences, mouse and printer card options | at once | `ApplyConfigAfterClose` |
-//! | Computer model, CPU, refresh rate, card in a slot, card options that build the card (Mockingboard sockets, SSC port, Uthernet, RamWorks size, firmware...) | restart, only after a prompt that warns about the lost RAM | `WM_USER_RESTART`, `IsOkToRestart` |
+//! | Video, input, sound, speed, preferences, mouse card options | at once | `ApplyConfigAfterClose` |
+//! | Virtual printer: model, paper, ribbon, colour, table, country, open window | at once, from the next job | (not in AppleWin) |
+//! | Computer model, CPU, refresh rate, card in a slot, card options that build the card (Mockingboard sockets, SSC port, Uthernet, RamWorks size, printer destination / transport / idle limits, firmware...) | restart, only after a prompt that warns about the lost RAM | `WM_USER_RESTART`, `IsOkToRestart` |
 //!
 //! The restart is never silent: the settings dialog shows "Restarting the emulator will reset
 //! the state of the emulated machine, causing you to lose any unsaved work" and `Cancel` leaves
@@ -17,6 +18,7 @@
 //! ways to reset, and they are the user's explicit act.
 
 use crate::emu::Command;
+use apple2_config::card::PrinterSpec;
 use apple2_config::{Settings, SlotCardSpec};
 
 /// The commands that bring a running machine from `old` to `new` without a restart: image
@@ -81,8 +83,8 @@ pub fn remember_media(settings: &mut Settings, c: &Command) -> bool {
     true
 }
 
-/// `spec` with the parts that are hot-swappable (images, write protect) cleared, so that two
-/// specs compare equal when only those differ.
+/// `spec` with the parts that take effect at once (images, write protect, how the virtual printer
+/// draws the next job) cleared, so that two specs compare equal when only those differ.
 pub fn without_media(spec: &SlotCardSpec) -> SlotCardSpec {
     let mut s = spec.clone();
     match &mut s {
@@ -96,6 +98,18 @@ pub fn without_media(spec: &SlotCardSpec) -> SlotCardSpec {
             for i in images.iter_mut() {
                 *i = None;
             }
+        }
+        // Read by the printer hub (`PrinterConfig`), never by the card. Destination, transport
+        // and idle limits build the card, so they still need a restart.
+        SlotCardSpec::GenericPrinter(p) => {
+            let d = PrinterSpec::default();
+            p.auto_open_window = d.auto_open_window;
+            p.model = d.model;
+            p.paper = d.paper;
+            p.ribbon = d.ribbon;
+            p.ink = d.ink;
+            p.table = d.table;
+            p.country = d.country;
         }
         _ => {}
     }
