@@ -325,8 +325,12 @@ fn card_ui(ui: &mut Ui, spec: &mut SlotCardSpec, ssc: &mut Option<SscForm>, host
                 ui.checkbox(&mut p.filter_unprintable, "Filter unprintable characters");
                 ui.checkbox(&mut p.append, "Append to print file");
                 ui.horizontal(|ui| {
-                    ui.label("Terminate printing after idle (in seconds):");
+                    ui.label("Printer.txt: close the file after idle (seconds):");
                     ui.add(egui::DragValue::new(&mut p.idle_limit).range(1..=3600));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Virtual printer: finish the job after idle (seconds):");
+                    ui.add(egui::DragValue::new(&mut p.virtual_idle_limit).range(1..=3600));
                 });
             });
         }

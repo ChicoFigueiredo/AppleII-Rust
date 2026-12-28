@@ -287,6 +287,8 @@ pub struct PrinterSpec {
     pub filename: Option<PathBuf>,
     /// Seconds of idle before the file is closed (AppleWin default 10).
     pub idle_limit: u32,
+    /// Emulated seconds of idle before the virtual printer's job is closed.
+    pub virtual_idle_limit: u32,
     /// Where the output goes (older configs without the key get the default).
     pub destination: PrinterDestination,
     /// Byte transport for the virtual printer (the legacy file is always 7-bit).
@@ -314,6 +316,7 @@ impl Default for PrinterSpec {
             append: false,
             filename: None,
             idle_limit: 10,
+            virtual_idle_limit: 120,
             destination: PrinterDestination::default(),
             transport: PrinterTransport::default(),
             auto_open_window: true,
@@ -655,6 +658,7 @@ idle_limit = 3
         };
         assert!(!p.convert_encoding);
         assert_eq!(p.idle_limit, 3);
+        assert_eq!(p.virtual_idle_limit, 120);
         assert_eq!(p.destination, PrinterDestination::VirtualAndFile);
         assert_eq!(p.transport, PrinterTransport::Auto);
         assert!(p.auto_open_window);

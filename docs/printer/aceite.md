@@ -96,6 +96,8 @@ Use o **Automático** (padrão). ESC @, ESC J (avanço) e CR passam pelo mesmo c
 
 **Automatizado:** `cargo test --release -p apple2-rust --test printer_aceite_printshop` (em debug ele é pulado: ~10 min; só com os discos em `target/conformance-cache/printer-apps/printshop/`; sem eles termina como BLOCKED). Ele copia os discos para uma pasta temporária, repete os passos acima, e afirma: um Trabalho, ESC @ e ESC L, bit 7 inteiro em Automático, pontos > 0, zero diagnósticos, PDF válido e menos pontos no mesmo fluxo em 7 bits. Para inspecionar, a ferramenta `cargo run --release -p apple2-rust --example printshop_drive -- <roteiro> <pasta>` roda um roteiro de teclas (`key`, `run`, `shot` PNG, `peek`...), útil para ver as telas do programa.
 
+**Cartão completo (28/12/2026, #110):** Greeting Card, Side Fold, com borda, gráfico e texto na frente e três linhas dentro, impressora "Epson JX 80 (C)" e opções de fábrica da Carta: **1 Trabalho, 109.672 bytes**. Com o prazo antigo (7 s emulados), os mesmos bytes saíam em 8 Trabalhos. Rodado sem janela com `examples/printshop_drive.rs`, que informa cada Trabalho fechado e aceita `idle <s>` para comparar prazos. A LX-310 ainda ignora a cor (`ESC r`).
+
 ### dBase II (CP/M, Z80 SoftCard)
 
 **Estado: PASS, automatizado** em `crates/apple2-hostio/tests/printer_aceite_dbase2.rs` (roda só com o disco em `target/conformance-cache/printer-apps/dbase2/*.dsk`; sem ele, BLOCKED sem falhar). Disco do dono: `CPM_DBase2.dsk` (SoftCard CP/M 60K 2.23, dBase II 2.3B de 22/02/82; SHA-256 `8b0b2b63...80a3`). O teste lê o disco para a memória, não grava de volta e confere o SHA-256 antes e depois.
