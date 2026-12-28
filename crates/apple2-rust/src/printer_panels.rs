@@ -6,7 +6,7 @@ use crate::printer_model::{
     CenterEvent, JobEntry, JobState, PageRange, PdfRequest, PrintSetup, PrinterViewModel, Status,
 };
 use apple2_printer::font::CharTable;
-use apple2_printer::paper::{InkColor, Paper, PaperKind, RenderOptions, Ribbon};
+use apple2_printer::paper::{InkColor, Paper, PaperKind, PrinterModel, RenderOptions, Ribbon};
 use egui::{Color32, Ui};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,6 +64,17 @@ pub fn paper_label(k: PaperKind) -> &'static str {
         PaperKind::Letter => "Carta",
     }
 }
+
+pub fn model_label(m: PrinterModel) -> &'static str {
+    match m {
+        PrinterModel::Lx310 => "Epson LX-310",
+        PrinterModel::Jx80 => "Epson JX-80 (colorida)",
+    }
+}
+
+/// Why the ribbon colour cannot be chosen on a colour profile.
+const INK_IGNORED: &str =
+    "Na Epson JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica.";
 
 pub fn ribbon_label(r: Ribbon) -> &'static str {
     match r {
@@ -125,6 +136,22 @@ pub const ALL_PAPERS: [PaperKind; 5] = [
 ];
 const ALL_INKS: [InkColor; 3] = [InkColor::Black, InkColor::Blue, InkColor::Purple];
 const ALL_RIBBONS: [Ribbon; 2] = [Ribbon::New, Ribbon::Worn];
+const ALL_MODELS: [PrinterModel; 2] = [PrinterModel::Lx310, PrinterModel::Jx80];
+
+/// Ribbon colour selector; disabled on a colour profile.
+fn ink_combo(ui: &mut Ui, id: &str, o: &mut RenderOptions) {
+    ui.add_enabled_ui(!o.model.is_colour(), |ui| {
+        egui::ComboBox::from_id_salt(id)
+            .selected_text(ink_label(o.ink))
+            .show_ui(ui, |ui| {
+                for i in ALL_INKS {
+                    ui.selectable_value(&mut o.ink, i, ink_label(i));
+                }
+            });
+    })
+    .response
+    .on_disabled_hover_text(INK_IGNORED);
+}
 
 fn status_color(s: Status) -> Color32 {
     match s {
@@ -168,19 +195,27 @@ pub fn status_bar(ui: &mut Ui, vm: &PrinterViewModel) {
 impl PrinterViewModel {
     fn profile_or_default(&self) -> &str {
         if self.profile.is_empty() {
-            "Epson LX-310"
+            PrinterModel::default().name()
         } else {
             &self.profile
         }
     }
 }
 
-/// Paper, ribbon, colour and table for the next job. Returns the new setup when it changed.
+/// Printer, paper, ribbon, colour and table for the next job. Returns the new setup when it changed.
 pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
     let mut s = vm.setup;
     let enabled = vm.slot.is_some();
     ui.add_enabled_ui(enabled, |ui| {
         ui.horizontal_wrapped(|ui| {
+            ui.label("Impressora:");
+            egui::ComboBox::from_id_salt("printer-model")
+                .selected_text(model_label(s.options.model))
+                .show_ui(ui, |ui| {
+                    for m in ALL_MODELS {
+                        ui.selectable_value(&mut s.options.model, m, model_label(m));
+                    }
+                });
             ui.label("Papel:");
             egui::ComboBox::from_id_salt("printer-paper")
                 .selected_text(paper_label(s.options.paper.kind))
@@ -203,13 +238,7 @@ pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
                     }
                 });
             ui.label("Cor:");
-            egui::ComboBox::from_id_salt("printer-ink")
-                .selected_text(ink_label(s.options.ink))
-                .show_ui(ui, |ui| {
-                    for i in ALL_INKS {
-                        ui.selectable_value(&mut s.options.ink, i, ink_label(i));
-                    }
-                });
+            ink_combo(ui, "printer-ink", &mut s.options);
             ui.label("Tabela:");
             egui::ComboBox::from_id_salt("printer-table")
                 .selected_text(table_label(s.options.table))
@@ -231,8 +260,8 @@ pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
     .response
     .on_disabled_hover_text("Insira uma placa Generic Printer (impressora virtual) num slot.");
     ui.weak(
-        "Papel, fita, cor e tabela valem para o próximo trabalho; o trabalho em andamento \
-         continua com os que tinha ao começar.",
+        "Impressora, papel, fita, cor e tabela valem para o próximo trabalho; o trabalho em \
+         andamento continua com os que tinha ao começar.",
     );
     (s != vm.setup).then_some(s)
 }
@@ -320,11 +349,17 @@ pub fn job_list(ui: &mut Ui, vm: &PrinterViewModel, events: &mut Vec<CenterEvent
 }
 
 fn options_text(o: &RenderOptions) -> String {
+    let ink = if o.model.is_colour() {
+        "colorida".to_string()
+    } else {
+        ink_label(o.ink).to_lowercase()
+    };
     format!(
-        "{}, fita {}, {}, {}/{}",
+        "{}, {}, fita {}, {}, {}/{}",
+        o.model.name(),
         paper_label(o.paper.kind),
         ribbon_label(o.ribbon).to_lowercase(),
-        ink_label(o.ink).to_lowercase(),
+        ink,
         table_label(o.table),
         COUNTRIES[usize::from(o.country.min(12))]
     )
@@ -520,7 +555,9 @@ fn archive_detail(
         }
     }
     ui.separator();
-    ui.strong("Reimprimir com outro papel, fita, cor, tabela ou país (gera uma nova versão)");
+    ui.strong(
+        "Reimprimir com outra impressora, papel, fita, cor, tabela ou país (gera uma nova versão)",
+    );
     let base = vm.shown.options.paper.kind;
     let opts = ui_state.reprint.get_or_insert_with(|| {
         let mut o = vm.shown.options;
@@ -528,6 +565,13 @@ fn archive_detail(
         o
     });
     ui.horizontal_wrapped(|ui| {
+        egui::ComboBox::from_id_salt("reprint-model")
+            .selected_text(model_label(opts.model))
+            .show_ui(ui, |ui| {
+                for m in ALL_MODELS {
+                    ui.selectable_value(&mut opts.model, m, model_label(m));
+                }
+            });
         egui::ComboBox::from_id_salt("reprint-paper")
             .selected_text(paper_label(opts.paper.kind))
             .show_ui(ui, |ui| {
@@ -547,13 +591,7 @@ fn archive_detail(
                     ui.selectable_value(&mut opts.ribbon, r, ribbon_label(r));
                 }
             });
-        egui::ComboBox::from_id_salt("reprint-ink")
-            .selected_text(ink_label(opts.ink))
-            .show_ui(ui, |ui| {
-                for i in ALL_INKS {
-                    ui.selectable_value(&mut opts.ink, i, ink_label(i));
-                }
-            });
+        ink_combo(ui, "reprint-ink", opts);
         egui::ComboBox::from_id_salt("reprint-table")
             .selected_text(format!("Tabela {}", table_label(opts.table)))
             .show_ui(ui, |ui| {
@@ -730,5 +768,72 @@ pub fn message_bar(ui: &mut Ui, vm: &PrinterViewModel) {
         } else {
             ui.label(&m.text);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::printer_window::demo_view_model;
+
+    /// Every text egui painted in one frame of `add`.
+    fn texts(add: impl FnMut(&mut Ui)) -> Vec<String> {
+        fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        let mut add = add;
+        let mut out = Vec::new();
+        // Two frames: the first one only measures some widgets.
+        for _ in 0..2 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1600.0, 900.0),
+                )),
+                ..Default::default()
+            };
+            let full = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| add(ui));
+            });
+            out.clear();
+            for c in &full.shapes {
+                walk(&c.shape, &mut out);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_setup_bar_and_status_bar_name_the_chosen_printer() {
+        for model in ALL_MODELS {
+            let mut vm = demo_view_model(1);
+            vm.setup.options.model = model;
+            vm.profile = model.name().into();
+            let t = texts(|ui| {
+                status_bar(ui, &vm);
+                assert_eq!(setup_bar(ui, &vm), None);
+            });
+            assert!(t.iter().any(|s| s == "Impressora:"), "{t:?}");
+            assert!(t.iter().any(|s| s == model_label(model)), "{t:?}");
+            assert!(t.contains(&format!("Perfil: {}", model.name())), "{t:?}");
+        }
+    }
+
+    #[test]
+    fn a_version_is_described_with_its_printer() {
+        let mut o = RenderOptions {
+            ink: InkColor::Blue,
+            ..RenderOptions::default()
+        };
+        assert!(options_text(&o).starts_with("Epson LX-310, "));
+        assert!(options_text(&o).contains(", azul, "));
+        o.model = PrinterModel::Jx80;
+        assert!(options_text(&o).starts_with("Epson JX-80, "));
+        assert!(options_text(&o).contains(", colorida, "));
     }
 }

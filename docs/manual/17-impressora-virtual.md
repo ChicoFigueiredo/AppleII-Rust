@@ -1,6 +1,6 @@
 # Impressora virtual
 
-O AppleII-Rust imprime como uma **Epson LX-310** de 9 agulhas. O que o Apple II imprime vira Páginas na **Central de Impressoras**, pode ser salvo em **PDF** e fica guardado no **Arquivo de impressões**. O guia completo está em `docs/printer/README.md`.
+O AppleII-Rust imprime como uma **Epson LX-310** de 9 agulhas (padrão) ou como uma **Epson JX-80**, colorida. O que o Apple II imprime vira Páginas na **Central de Impressoras**, pode ser salvo em **PDF** e fica guardado no **Arquivo de impressões**. O passo a passo ilustrado, com um cartão do Print Shop em preto e em cores, está em `docs/manual/impressora.html` (abra no navegador). O guia completo está em `docs/printer/README.md`.
 
 ## Ligar a impressora
 
@@ -22,6 +22,13 @@ PR#0
 
 Os programas (AppleWorks, Print Shop, dBase II no CP/M) escolhem a impressora e o slot 1 nos próprios menus. Escolha uma impressora **Epson** (FX/MX) com interface **paralela Apple** no slot 1.
 
+## Imprimir em cores
+
+1. No emulador, escolha a impressora **Epson JX-80 (colorida)** na lista **Impressora** da Central, ou **Printer profile: Epson JX-80 (colour)** nas opções da Carta. Vale para o próximo Trabalho.
+2. No programa, escolha uma impressora colorida compatível; no **The New Print Shop** é **Epson JX 80 (C)** no menu Setup, com a interface paralela no slot 1.
+
+A prévia e o PDF saem em cores, com as tintas sobrepostas misturadas (amarelo sobre ciano dá verde). Um Trabalho já capturado na LX-310 pode ser reimpresso como JX-80; só fica colorido se o programa tiver enviado os comandos de cor.
+
 ## Quando um Trabalho termina
 
 O Trabalho fecha depois de **120 segundos emulados** sem impressão (mude nas opções da Carta), no reset, ao carregar um estado, ao retirar a Carta ou em **Concluir trabalho**. Dois documentos impressos com menos de 120 s emulados entre si caem no mesmo Trabalho; **Concluir trabalho** fecha na hora, sem esperar. Esse prazo não vale para o `Printer.txt`, que fecha depois de 10, como no AppleWin.
@@ -41,16 +48,16 @@ O Trabalho fecha depois de **120 segundos emulados** sem impressão (mude nas op
 
 O `Printer.txt` é sempre de 7 bits.
 
-## Papel, Fita e PDF
+## Impressora, Papel, Fita e PDF
 
-- **Papel**: formulário contínuo zebrado verde (padrão) ou azul, contínuo liso, A4 ou Carta. Papel, Fita, Cor, Tabela e País valem para o próximo Trabalho; a Tabela e o País são o que a impressora usa ao ligar e ao receber ESC @.
-- **Fita**: nova (padrão) ou usada; muda só o visual.
+- **Papel**: formulário contínuo zebrado verde (padrão) ou azul, contínuo liso, A4 ou Carta. Impressora, Papel, Fita, Cor, Tabela e País valem para o próximo Trabalho; a Tabela e o País são o que a impressora usa ao ligar e ao receber ESC @.
+- **Fita**: nova (padrão) ou usada; muda só o visual. A **Cor** da fita só existe na LX-310.
 - **Salvar PDF**: pontos vetoriais mais texto invisível para busca e cópia, com metadados; folha de rosto opcional.
 
 ## Arquivo de impressões
 
-Cada impressão fica guardada na pasta de dados (`apple2-rust/impressoes`) com os bytes originais, título e nota. **Nada é apagado sozinho.** Reimprimir (aba Arquivo de impressões) com outro Papel, Fita, Cor, Tabela ou País cria uma nova versão sem mexer no original.
+Cada impressão fica guardada na pasta de dados (`apple2-rust/impressoes`) com os bytes originais, título e nota. **Nada é apagado sozinho.** Reimprimir (aba Arquivo de impressões) com outra Impressora, Papel, Fita, Cor, Tabela ou País cria uma nova versão sem mexer no original.
 
 ## O que é aproximação
 
-A fonte matricial é desenho próprio e pode diferir da Epson real; o tamanho do ponto e o visual do papel são estimados. Posições, passos, margens e os comandos marcados como suportados seguem o manual da LX-310. Só o Perfil LX-310 existe por enquanto.
+A fonte matricial é desenho próprio e pode diferir da Epson real; o tamanho do ponto e o visual do papel são estimados. Posições, passos, margens e os comandos marcados como suportados seguem o manual da LX-310. Os Perfis são LX-310 e JX-80; os tons das fitas coloridas são aproximados e a JX-80 difere da LX-310 só na cor.

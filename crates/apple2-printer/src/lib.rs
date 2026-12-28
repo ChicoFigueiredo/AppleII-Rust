@@ -6,7 +6,7 @@
 //! -> preview (frontend) / `pdf` / `archive`.
 //!
 //! Contract owners (one owner per file; others read only):
-//! - `units`, `document`, `paper`, `capture`, `command`: shared contract (supervisor).
+//! - `units`, `document`, `paper`, `color`, `capture`, `command`: shared contract (supervisor).
 //! - `escp`, `lx310`: ESC/P parser and LX-310 layout.
 //! - `font`: dot-matrix glyphs and character tables.
 //! - `pdf`: PDF export.
@@ -15,6 +15,7 @@
 #[cfg(feature = "fs")]
 pub mod archive;
 pub mod capture;
+pub mod color;
 pub mod command;
 pub mod document;
 pub mod engine;

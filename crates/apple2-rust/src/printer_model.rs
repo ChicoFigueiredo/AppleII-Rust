@@ -3,7 +3,7 @@
 //! draws it and turns clicks into [`CenterEvent`]s.
 
 use apple2_printer::document::PageDocument;
-use apple2_printer::paper::{InkColor, PaperKind, RenderOptions, Ribbon};
+use apple2_printer::paper::{InkColor, PaperKind, PrinterModel, RenderOptions, Ribbon};
 use std::sync::Arc;
 
 /// What the printer is doing now (HU-IMP-031).
@@ -184,6 +184,7 @@ pub struct Look {
     pub paper: PaperKind,
     pub ink: InkColor,
     pub ribbon: Ribbon,
+    pub model: PrinterModel,
 }
 
 impl From<RenderOptions> for Look {
@@ -192,6 +193,7 @@ impl From<RenderOptions> for Look {
             paper: o.paper.kind,
             ink: o.ink,
             ribbon: o.ribbon,
+            model: o.model,
         }
     }
 }

@@ -15,7 +15,8 @@ use crate::printer_model::{
     Shown, Status, VersionEntry,
 };
 use apple2_config::card::{
-    PrinterInk, PrinterPaper, PrinterRibbon, PrinterSpec, PrinterTable, SlotCardSpec,
+    PrinterInk, PrinterPaper, PrinterProfile, PrinterRibbon, PrinterSpec, PrinterTable,
+    SlotCardSpec,
 };
 use apple2_config::Settings;
 use apple2_hostio::CaptureReceiver;
@@ -25,7 +26,7 @@ use apple2_printer::document::PageDocument;
 use apple2_printer::engine::PrinterEngine;
 use apple2_printer::font::CharTable;
 use apple2_printer::lx310::{Lx310, Lx310Config};
-use apple2_printer::paper::{InkColor, Paper, PaperKind, RenderOptions, Ribbon};
+use apple2_printer::paper::{InkColor, Paper, PaperKind, PrinterModel, RenderOptions, Ribbon};
 use apple2_printer::pdf::{self, PageSelection, PdfDate, PdfMeta};
 use apple2_printer::spool::{JobSummary, Snapshot, Spool, SpoolCommand, SpoolHandle, SpoolService};
 use std::collections::{HashMap, VecDeque};
@@ -88,6 +89,10 @@ pub fn render_options(spec: &PrinterSpec) -> RenderOptions {
         },
         table: char_table(spec.table),
         country: spec.country.min(12),
+        model: match spec.model {
+            PrinterProfile::Lx310 => PrinterModel::Lx310,
+            PrinterProfile::Jx80 => PrinterModel::Jx80,
+        },
     }
 }
 
@@ -127,6 +132,10 @@ pub fn store_setup(spec: &mut PrinterSpec, s: &PrintSetup) {
     };
     spec.table = printer_table(s.options.table);
     spec.country = s.options.country.min(12);
+    spec.model = match s.options.model {
+        PrinterModel::Lx310 => PrinterProfile::Lx310,
+        PrinterModel::Jx80 => PrinterProfile::Jx80,
+    };
 }
 
 /// What the hub needs from the settings: the printer card, its look and its behaviour.
@@ -793,6 +802,12 @@ impl PrinterHub {
                 .unwrap_or_else(|| "trabalho interrompido".into()),
             _ => String::new(),
         };
+        // The printer is what the job being printed froze; idle, what the next one will get.
+        let model = snap
+            .active
+            .as_ref()
+            .and_then(|a| snap.jobs.iter().find(|j| j.id == a.job_id))
+            .map_or(setup.options.model, |j| j.options.model);
         PrinterViewModel {
             status,
             detail,
@@ -802,7 +817,7 @@ impl PrinterHub {
                 .map(|c| c.machine.clone())
                 .unwrap_or_default(),
             slot: self.config.as_ref().map(|c| c.slot),
-            profile: "Epson LX-310".into(),
+            profile: model.name().into(),
             setup,
             jobs,
             active_job,
@@ -1123,7 +1138,7 @@ impl PrinterHub {
                 .as_ref()
                 .and_then(|m| m.origin.as_ref().map(|o| o.machine.clone()))
                 .unwrap_or_default(),
-            printer_profile: "Epson LX-310".into(),
+            printer_profile: options.model.name().into(),
             note: req.note.clone(),
             app_version: env!("CARGO_PKG_VERSION").into(),
             cover: req.cover,

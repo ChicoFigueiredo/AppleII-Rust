@@ -6,8 +6,8 @@ use super::model::{self, SscForm};
 use super::pages::{browse_save, combo, group, path_row};
 use super::{HostLists, SettingsDialog, AUX};
 use apple2_config::card::{
-    AyChip, HdcFirmware, PrinterDestination, PrinterInk, PrinterPaper, PrinterRibbon, PrinterTable,
-    PrinterTransport, SlotCardSpec, SoundSockets, Ssi263Chip,
+    AyChip, HdcFirmware, PrinterDestination, PrinterInk, PrinterPaper, PrinterProfile,
+    PrinterRibbon, PrinterTable, PrinterTransport, SlotCardSpec, SoundSockets, Ssi263Chip,
 };
 use egui::{Context, Ui};
 
@@ -282,8 +282,13 @@ fn card_ui(ui: &mut Ui, spec: &mut SlotCardSpec, ssc: &mut Option<SscForm>, host
                 ui.weak("The file above (Printer.txt) always receives 7-bit, filtered text.");
             });
             group(ui, |ui| {
-                ui.strong("Printer profile: Epson LX-310");
-                ui.weak("Paper and ribbon changes apply from the next print job.");
+                ui.strong("Printer");
+                ui.horizontal(|ui| {
+                    ui.label("Printer profile:");
+                    ui.radio_value(&mut p.model, PrinterProfile::Lx310, "Epson LX-310");
+                    ui.radio_value(&mut p.model, PrinterProfile::Jx80, "Epson JX-80 (colour)");
+                });
+                ui.weak("Profile, paper and ribbon changes apply from the next print job.");
                 egui::ComboBox::from_label("Paper")
                     .selected_text(paper_label(p.paper))
                     .show_ui(ui, |ui| {
@@ -296,12 +301,19 @@ fn card_ui(ui: &mut Ui, spec: &mut SlotCardSpec, ssc: &mut Option<SscForm>, host
                     ui.radio_value(&mut p.ribbon, PrinterRibbon::New, "New");
                     ui.radio_value(&mut p.ribbon, PrinterRibbon::Worn, "Worn");
                 });
-                ui.horizontal(|ui| {
-                    ui.label("Ribbon colour:");
-                    ui.radio_value(&mut p.ink, PrinterInk::Black, "Black");
-                    ui.radio_value(&mut p.ink, PrinterInk::Blue, "Blue");
-                    ui.radio_value(&mut p.ink, PrinterInk::Purple, "Purple");
-                });
+                ui.add_enabled_ui(p.model != PrinterProfile::Jx80, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Ribbon colour:");
+                        ui.radio_value(&mut p.ink, PrinterInk::Black, "Black");
+                        ui.radio_value(&mut p.ink, PrinterInk::Blue, "Blue");
+                        ui.radio_value(&mut p.ink, PrinterInk::Purple, "Purple");
+                    });
+                })
+                .response
+                .on_disabled_hover_text(
+                    "The JX-80 takes its colours from the program (ESC r); the ribbon colour \
+                     does not apply.",
+                );
                 egui::ComboBox::from_label("Character table")
                     .selected_text(table_label(p.table))
                     .show_ui(ui, |ui| {

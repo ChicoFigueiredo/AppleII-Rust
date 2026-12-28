@@ -87,6 +87,8 @@ pub enum Command {
     Typeface(u8),
     /// ESC SP n: extra intercharacter space of n/120".
     ExtraSpace(u8),
+    /// ESC r n: printing colour, any `n` (the layout validates it: only colour profiles obey).
+    Color(u8),
     /// ESC U: unidirectional printing (no effect on dot positions).
     Unidirectional(bool),
     /// ESC 6 (true) / ESC 7 (false): codes 128..=159 print as characters / are control codes.

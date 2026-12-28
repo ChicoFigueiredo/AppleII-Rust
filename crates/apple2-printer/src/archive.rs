@@ -32,8 +32,6 @@ use std::time::{Duration, Instant};
 pub const SCHEMA_VERSION: u32 = 3;
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const RAW_FILE: &str = "raw.bin";
-/// Printer profile name stored in every manifest of this crate's LX-310 engine.
-pub const PROFILE_LX310: &str = "Epson LX-310";
 
 /// A manifest bigger than this is hostile or corrupt: it is not even read.
 pub const MAX_MANIFEST_BYTES: u64 = 4 * 1024 * 1024;
@@ -238,7 +236,7 @@ impl NewJob {
                 capture_job: *job,
                 origin: origin.clone(),
                 transport: *transport,
-                profile: PROFILE_LX310.to_string(),
+                profile: options.model.name().to_string(),
                 options,
             }),
             _ => None,

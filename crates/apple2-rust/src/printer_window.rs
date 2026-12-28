@@ -15,6 +15,7 @@
 //! web. Where it is unsupported [`NO_ACTIVE_FLAG`] is true and the app hands focus back to the main
 //! window right after an automatic opening (best effort: the compositor may still refuse).
 
+use apple2_printer::color::{self, Primary};
 use apple2_printer::document::{Page, PageDocument};
 use apple2_printer::paper::{InkColor, PaperKind, Ribbon};
 use apple2_printer::units::PER_INCH;
@@ -289,14 +290,25 @@ fn noise(x: u32, y: u32) -> u32 {
 }
 
 /// Draws one page: paper (white, green/blue-bar zebra with tractor holes for continuous forms)
-/// plus the dots in the ribbon's colour. Repeated dots darken (double strike), like the ribbon; a
-/// worn ribbon gives each dot a deterministic, slightly different strength.
+/// plus the dots in the ribbon's colour, or, on the colour profile, in each dot's own colour with
+/// the inks multiplied where they overlap. Repeated dots darken (double strike), like the ribbon;
+/// a worn ribbon gives each dot a deterministic, slightly different strength.
 pub fn rasterize_page_look(page: &Page, ppi: u32, look: &Look) -> ColorImage {
     let ppi = ppi as f32;
     let to_px = |u: u32| u as f32 / PER_INCH as f32 * ppi;
     let w = (to_px(page.width).ceil() as usize).max(1);
     let h = (to_px(page.height).ceil() as usize).max(1);
-    let mut ink = vec![0u8; w * h];
+    let colour = look.model.is_colour();
+    // One coverage plane per ink: the ribbon's, or each primary of the colour ribbon.
+    let inks: Vec<[u32; 3]> = if colour {
+        Primary::ALL
+            .iter()
+            .map(|p| p.rgb().map(u32::from))
+            .collect()
+    } else {
+        vec![ink_rgb(look.ink)]
+    };
+    let mut ink = vec![0u8; w * h * inks.len()];
     // LX-310 dot diameter is roughly 0.28 mm; never thinner than one pixel.
     // Same diameter as the PDF's dots (`pdf::DOT_DIAMETER`), so preview and file agree.
     let r = (apple2_printer::pdf::DOT_DIAMETER as f32 / 2.0 / PER_INCH as f32 * ppi).max(0.75);
@@ -309,6 +321,8 @@ pub fn rasterize_page_look(page: &Page, ppi: u32, look: &Look) -> ColorImage {
         let y0 = (cy - r).floor().max(0.0) as usize;
         let y1 = ((cy + r).ceil() as usize).min(h - 1);
         let (px, py) = (cx.floor() as usize, cy.floor() as usize);
+        // Planes this dot inks.
+        let planes: &[Primary] = if colour { color::primaries(d.ink) } else { &[] };
         let strength = if worn {
             (80 + noise(d.x, d.y) * 70 / 255) as u8
         } else {
@@ -319,8 +333,16 @@ pub fn rasterize_page_look(page: &Page, ppi: u32, look: &Look) -> ColorImage {
                 let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
                 let inside = dx * dx + dy * dy <= r2 || (x == px && y == py);
                 if inside && x < w && y < h {
-                    let p = &mut ink[y * w + x];
-                    *p = p.saturating_add(strength);
+                    let mut add = |plane: usize| {
+                        let p = &mut ink[plane * w * h + y * w + x];
+                        *p = p.saturating_add(strength);
+                    };
+                    if colour {
+                        // `Primary` is declared in the order of `Primary::ALL`.
+                        planes.iter().for_each(|&p| add(p as usize));
+                    } else {
+                        add(0);
+                    }
                 }
             }
         }
@@ -335,7 +357,6 @@ pub fn rasterize_page_look(page: &Page, ppi: u32, look: &Look) -> ColorImage {
         _ => None,
     };
     let band_h = (ppi / 2.0).max(1.0); // bars: half an inch (3 lines)
-    let ink_c = ink_rgb(look.ink);
     let mut pixels = Vec::with_capacity(w * h);
     for y in 0..h {
         let paper = match bar {
@@ -343,13 +364,21 @@ pub fn rasterize_page_look(page: &Page, ppi: u32, look: &Look) -> ColorImage {
             _ => [255u32, 255, 255],
         };
         for x in 0..w {
-            let a = u32::from(ink[y * w + x]);
-            let mix = |p: u32, i: u32| ((p * (255 - a) + i * a) / 255) as u8;
-            pixels.push(Color32::from_rgb(
-                mix(paper[0], ink_c[0]),
-                mix(paper[1], ink_c[1]),
-                mix(paper[2], ink_c[2]),
-            ));
+            let i = y * w + x;
+            let mut px = paper;
+            for (plane, ink_c) in inks.iter().enumerate() {
+                let a = u32::from(ink[plane * w * h + i]);
+                for (p, &c) in px.iter_mut().zip(ink_c) {
+                    *p = if colour {
+                        // Subtractive: the ink filters what is under it.
+                        *p * (255 * 255 - a * (255 - c)) / (255 * 255)
+                    } else {
+                        (*p * (255 - a) + c * a) / 255
+                    };
+                }
+            }
+            let [r, g, b] = px.map(|v| v as u8);
+            pixels.push(Color32::from_rgb(r, g, b));
         }
     }
     if continuous {
@@ -1013,6 +1042,7 @@ pub fn demo_view_model(pages: usize) -> PrinterViewModel {
 mod tests {
     use super::*;
     use apple2_printer::document::Dot;
+    use apple2_printer::paper::PrinterModel;
 
     fn at(ms: u64, base: Instant) -> Instant {
         base + Duration::from_millis(ms)
@@ -1262,6 +1292,48 @@ mod tests {
     }
 
     #[test]
+    fn the_colour_preview_mixes_the_inks_subtractively() {
+        let dot = |x, ink| Dot { x, y: 1080, ink };
+        let page = Page {
+            width: PER_INCH,
+            height: PER_INCH,
+            // yellow over cyan; green (ESC r 6); yellow; cyan
+            dots: vec![
+                dot(360, 4),
+                dot(360, 2),
+                dot(900, 6),
+                dot(1440, 4),
+                dot(1980, 2),
+            ],
+            ..Default::default()
+        };
+        let look = Look {
+            paper: PaperKind::A4,
+            ink: InkColor::Purple,
+            ribbon: Ribbon::New,
+            model: PrinterModel::Jx80,
+        };
+        let img = rasterize_page_look(&page, 96, &look);
+        let at = |x: u32| img.pixels[48 * 96 + (x * 96 / PER_INCH) as usize];
+        let (both, green, yellow, cyan) = (at(360), at(900), at(1440), at(1980));
+        assert_eq!(both, green);
+        assert!(green.g() > green.r() && green.g() > green.b(), "{green:?}");
+        assert!(yellow.r() > yellow.b() && yellow.g() > yellow.b());
+        assert!(cyan.b() > cyan.r() && cyan.g() > cyan.r());
+        assert_eq!(img.pixels[0], Color32::WHITE);
+        // The same document on the LX-310 profile uses the ribbon colour only.
+        let mono = rasterize_page_look(
+            &page,
+            96,
+            &Look {
+                model: PrinterModel::Lx310,
+                ..look
+            },
+        );
+        assert_eq!(mono.pixels[48 * 96 + 64], mono.pixels[48 * 96 + 88]);
+    }
+
+    #[test]
     fn the_preview_look_follows_the_jobs_paper_and_ink() {
         let page = Page {
             width: PER_INCH * 19 / 2,
@@ -1277,6 +1349,7 @@ mod tests {
             paper,
             ink,
             ribbon: Ribbon::New,
+            model: PrinterModel::Lx310,
         };
         let green = rasterize_page_look(&page, 48, &look(PaperKind::GreenBar, InkColor::Black));
         let blue = rasterize_page_look(&page, 48, &look(PaperKind::BlueBar, InkColor::Black));

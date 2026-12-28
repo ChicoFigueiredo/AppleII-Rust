@@ -8,13 +8,15 @@
 //! - the Papel decoration (bars, tractor holes, perforations), drawn *under* the ink;
 //! - every [`Dot`](crate::document::Dot) as a vector circle (a zero-length stroke with round caps,
 //!   one path per ribbon-intensity bucket);
+//!   on the colour profile (JX-80) one pass per primary ink instead, blended with `/BM /Multiply`;
 //! - an invisible text layer (render mode 3) from `Page.text`, for search and copy.
 //!
 //! Everything is drawn in a coordinate system where one user unit is 1/2160", y pointing down, so
 //! the dot coordinates are written as the exact integers of the document.
 
-use crate::document::{Page, PageDocument};
-use crate::paper::{InkColor, PaperKind, RenderOptions, Ribbon};
+use crate::color::{self, Primary};
+use crate::document::{Dot, Page, PageDocument};
+use crate::paper::{InkColor, PaperKind, PrinterModel, RenderOptions, Ribbon};
 use crate::units::PER_POINT;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -104,7 +106,7 @@ impl Default for PdfMeta {
             author: String::new(),
             date: None,
             apple2_model: String::new(),
-            printer_profile: "Epson LX-310".into(),
+            printer_profile: PrinterModel::default().name().into(),
             note: String::new(),
             app_version: env!("CARGO_PKG_VERSION").into(),
             cover: false,
@@ -252,6 +254,16 @@ pub fn export_with_report(
             num(worn_alpha(k))
         );
     }
+    // The colour profile adds the blend state of its ink passes; the LX-310 file has none.
+    let colour = opts.model.is_colour();
+    if colour {
+        gs.push_str("/Mul << /BM /Multiply >> ");
+    }
+    let group = if colour {
+        " /Group << /S /Transparency /CS /DeviceRGB >>"
+    } else {
+        ""
+    };
     let extra_ref = if extra.chars.is_empty() {
         String::new()
     } else {
@@ -295,7 +307,7 @@ pub fn export_with_report(
             pid,
             format!(
                 "<< /Type /Page /Parent {PAGES} 0 R /MediaBox [0 0 {} {}] /Resources {RES} 0 R \
-                 /Contents {} 0 R >>",
+                 /Contents {} 0 R{group} >>",
                 pt(*pw),
                 pt(*ph),
                 pid + 1
@@ -632,7 +644,36 @@ fn dots(c: &mut String, page: &Page, opts: &RenderOptions, meta: &PdfMeta) {
     if page.dots.is_empty() {
         return;
     }
-    let (r, g, b) = ink_rgb(opts.ink);
+    if !opts.model.is_colour() {
+        let (r, g, b) = ink_rgb(opts.ink);
+        ink_pass(c, page, (r, g, b), page.dots.iter(), opts.ribbon, meta);
+        return;
+    }
+    // One pass per primary, yellow first; inks on the same spot multiply.
+    c.push_str("/Mul gs\n");
+    for primary in Primary::ALL {
+        let mut dots = page
+            .dots
+            .iter()
+            .filter(|d| color::primaries(d.ink).contains(&primary))
+            .peekable();
+        if dots.peek().is_none() {
+            continue;
+        }
+        let [r, g, b] = primary.rgb().map(|v| f64::from(v) / 255.0);
+        ink_pass(c, page, (r, g, b), dots, opts.ribbon, meta);
+    }
+}
+
+/// Strokes `dots` in one colour, with the look of the ribbon's wear.
+fn ink_pass<'a>(
+    c: &mut String,
+    page: &Page,
+    (r, g, b): (f64, f64, f64),
+    dots: impl Iterator<Item = &'a Dot>,
+    ribbon: Ribbon,
+    meta: &PdfMeta,
+) {
     let _ = writeln!(
         c,
         "{} {} {} RG 1 J {DOT_DIAMETER} w",
@@ -643,11 +684,11 @@ fn dots(c: &mut String, page: &Page, opts: &RenderOptions, meta: &PdfMeta) {
 
     // Hits per position (BTreeMap: sorted, deterministic output).
     let mut hits: BTreeMap<(u32, u32), u32> = BTreeMap::new();
-    for d in &page.dots {
+    for d in dots {
         *hits.entry((d.y, d.x)).or_insert(0) += 1;
     }
 
-    match opts.ribbon {
+    match ribbon {
         Ribbon::New => {
             // Opaque ink: a repeated hit on the same spot changes nothing visible.
             let pts: Vec<(u32, u32)> = hits.keys().copied().collect();

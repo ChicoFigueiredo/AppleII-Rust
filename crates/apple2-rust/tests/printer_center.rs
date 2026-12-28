@@ -466,3 +466,51 @@ fn the_printer_crate_and_the_app_share_the_version_written_in_the_pdf() {
         env!("CARGO_PKG_VERSION")
     );
 }
+
+#[test]
+fn settings_model_becomes_render_options_and_back() {
+    use apple2_config::card::PrinterProfile;
+    use apple2_printer::paper::PrinterModel;
+    use apple2_rust_shell::printer_hub::{render_options, store_setup};
+    for (model, expected) in [
+        (PrinterProfile::Lx310, PrinterModel::Lx310),
+        (PrinterProfile::Jx80, PrinterModel::Jx80),
+    ] {
+        let spec = PrinterSpec {
+            model,
+            ..PrinterSpec::default()
+        };
+        let o = render_options(&spec);
+        assert_eq!(o.model, expected);
+        let mut back = PrinterSpec::default();
+        store_setup(
+            &mut back,
+            &apple2_rust_shell::printer_model::PrintSetup { options: o },
+        );
+        assert_eq!(back.model, model);
+    }
+}
+
+#[test]
+fn a_job_captured_on_the_lx310_reprints_in_colour_on_the_jx80() {
+    use apple2_printer::paper::{PrinterModel, RenderOptions};
+    use apple2_rust_shell::printer_hub::render_job;
+    let dir = temp_dir("jx80");
+    std::fs::create_dir_all(dir.join("j")).unwrap();
+    let raw = b"\x1br\x01M\x1br\x04Y\r\n";
+    std::fs::write(dir.join("j/raw.bin"), raw).unwrap();
+    let inks = |model| {
+        let o = RenderOptions {
+            model,
+            ..RenderOptions::default()
+        };
+        let d = render_job(&dir, "j", raw.len() as u64, o).unwrap();
+        let mut v: Vec<u8> = d.pages[0].dots.iter().map(|d| d.ink).collect();
+        v.sort_unstable();
+        v.dedup();
+        (v, d.diagnostics.len())
+    };
+    assert_eq!(inks(PrinterModel::Lx310), (vec![0], 2));
+    assert_eq!(inks(PrinterModel::Jx80), (vec![1, 4], 0));
+    let _ = std::fs::remove_dir_all(dir);
+}

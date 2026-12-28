@@ -8,6 +8,7 @@
 //! - `disk <drive 1|2> <path>`: inserts a disk image (no reboot);
 //! - `writable on`: mounts later disks writable (use copies of the images, never the originals);
 //! - `transport auto|8|7`: Transporte of the printer; must come before `boot`;
+//! - `model lx310|jx80`: printer profile (default LX-310); before `boot`;
 //! - `idle <s>`: idle limit of the Virtual printer (default: the factory one); before `boot`;
 //! - `boot`: power cycle;
 //! - `run <frames>`: runs frames; `key <name>`: one key (a character, `RET`, `ESC`, `SPACE`,
@@ -24,7 +25,7 @@
 //! The raw stream is also written to `<outdir>/raw.bin` at the end. Disks are third-party
 //! software and are never part of the repository.
 
-use apple2_config::card::{PrinterDestination, PrinterSpec, PrinterTransport};
+use apple2_config::card::{PrinterDestination, PrinterProfile, PrinterSpec, PrinterTransport};
 use apple2_config::{Settings, SlotCardSpec};
 use apple2_core::keyboard::NavKey;
 use apple2_hostio::capture_channel;
@@ -50,6 +51,7 @@ fn main() -> Result<(), String> {
     set_thread_capture(Some(tx));
     let mut raw: Vec<u8> = Vec::new();
     let mut read_only = true;
+    let mut model = PrinterProfile::default();
     let mut idle_limit = PrinterSpec::default().virtual_idle_limit;
     let mut job_bytes = 0usize;
 
@@ -73,6 +75,14 @@ fn main() -> Result<(), String> {
             };
             continue;
         }
+        if cmd == "model" {
+            model = match arg {
+                "lx310" => PrinterProfile::Lx310,
+                "jx80" => PrinterProfile::Jx80,
+                _ => return Err(at("model lx310|jx80")),
+            };
+            continue;
+        }
         if cmd == "idle" {
             idle_limit = arg.parse().map_err(|_| at("idle <seconds>"))?;
             continue;
@@ -87,6 +97,7 @@ fn main() -> Result<(), String> {
                 destination: PrinterDestination::VirtualOnly,
                 transport,
                 virtual_idle_limit: idle_limit,
+                model,
                 ..PrinterSpec::default()
             });
             let mut e = Emulator::new(s, Box::new(DefaultBackend), 48_000)?;
