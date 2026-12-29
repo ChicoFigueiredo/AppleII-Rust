@@ -5,7 +5,10 @@
 use super::model::{self, SscForm};
 use super::pages::{browse_save, combo, group, path_row};
 use super::{HostLists, SettingsDialog, AUX};
-use apple2_config::card::{AyChip, HdcFirmware, SlotCardSpec, SoundSockets, Ssi263Chip};
+use apple2_config::card::{
+    AyChip, HdcFirmware, PrinterDestination, PrinterInk, PrinterPaper, PrinterProfile,
+    PrinterRibbon, PrinterTable, PrinterTransport, SlotCardSpec, SoundSockets, Ssi263Chip,
+};
 use egui::{Context, Ui};
 
 const AY_CHIPS: [(AyChip, &str); 5] = [
@@ -26,6 +29,35 @@ const HDC_FW: [(HdcFirmware, &str); 4] = [
     (HdcFirmware::BlockMode2Devices, "Block mode (2 devices)"),
     (HdcFirmware::BlockMode4Devices, "Block mode (4 devices)"),
 ];
+
+fn paper_label(k: PrinterPaper) -> &'static str {
+    match k {
+        PrinterPaper::GreenBar => "Green-bar continuous form 9.5\" x 11\"",
+        PrinterPaper::BlueBar => "Blue-bar continuous form 9.5\" x 11\"",
+        PrinterPaper::PlainContinuous => "Plain continuous 9.5\" x 11\"",
+        PrinterPaper::A4 => "A4 sheet",
+        PrinterPaper::Letter => "Letter sheet",
+    }
+}
+
+fn table_label(t: PrinterTable) -> &'static str {
+    match t {
+        PrinterTable::Pc437 => "PC437",
+        PrinterTable::Pc850 => "PC850",
+        PrinterTable::Pc860 => "PC860",
+        PrinterTable::Brascii => "BRASCII",
+        PrinterTable::Abicomp => "ABICOMP",
+        PrinterTable::Italic => "Italic",
+    }
+}
+
+fn destination_label(d: PrinterDestination) -> &'static str {
+    match d {
+        PrinterDestination::VirtualAndFile => "Virtual printer + file",
+        PrinterDestination::FileOnly => "File only",
+        PrinterDestination::VirtualOnly => "Virtual printer only",
+    }
+}
 
 fn title(spec: &SlotCardSpec) -> &'static str {
     match spec {
@@ -222,14 +254,95 @@ fn card_ui(ui: &mut Ui, spec: &mut SlotCardSpec, ssc: &mut Option<SscForm>, host
                 }
             });
             group(ui, |ui| {
+                ui.strong("Virtual printer");
+                ui.horizontal(|ui| {
+                    ui.label("Send output to:");
+                    for d in PrinterDestination::ALL {
+                        ui.radio_value(&mut p.destination, d, destination_label(d));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Transport:");
+                    ui.radio_value(&mut p.transport, PrinterTransport::Auto, "Automatic")
+                        .on_hover_text(
+                            "Text sent through the card's firmware (PR#1, PRINT, LIST) loses bit 7; \
+                             programs writing the port directly (graphics) send all 8 bits",
+                        );
+                    ui.radio_value(&mut p.transport, PrinterTransport::EightBit, "8 bits");
+                    ui.radio_value(
+                        &mut p.transport,
+                        PrinterTransport::SevenBitAppleWin,
+                        "7 bits (AppleWin)",
+                    );
+                });
+                ui.checkbox(
+                    &mut p.auto_open_window,
+                    "Open the printer window at the first byte printed",
+                );
+                ui.weak("The file above (Printer.txt) always receives 7-bit, filtered text.");
+            });
+            group(ui, |ui| {
+                ui.strong("Printer");
+                ui.horizontal(|ui| {
+                    ui.label("Printer profile:");
+                    ui.radio_value(&mut p.model, PrinterProfile::Lx310, "Epson LX-310");
+                    ui.radio_value(&mut p.model, PrinterProfile::Jx80, "Epson JX-80 (colour)");
+                });
+                ui.weak("Profile, paper and ribbon changes apply from the next print job.");
+                egui::ComboBox::from_label("Paper")
+                    .selected_text(paper_label(p.paper))
+                    .show_ui(ui, |ui| {
+                        for k in PrinterPaper::ALL {
+                            ui.selectable_value(&mut p.paper, k, paper_label(k));
+                        }
+                    });
+                ui.horizontal(|ui| {
+                    ui.label("Ribbon:");
+                    ui.radio_value(&mut p.ribbon, PrinterRibbon::New, "New");
+                    ui.radio_value(&mut p.ribbon, PrinterRibbon::Worn, "Worn");
+                });
+                ui.add_enabled_ui(p.model != PrinterProfile::Jx80, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Ribbon colour:");
+                        ui.radio_value(&mut p.ink, PrinterInk::Black, "Black");
+                        ui.radio_value(&mut p.ink, PrinterInk::Blue, "Blue");
+                        ui.radio_value(&mut p.ink, PrinterInk::Purple, "Purple");
+                    });
+                })
+                .response
+                .on_disabled_hover_text(
+                    "The JX-80 takes its colours from the program (ESC r); the ribbon colour \
+                     does not apply.",
+                );
+                egui::ComboBox::from_label("Character table")
+                    .selected_text(table_label(p.table))
+                    .show_ui(ui, |ui| {
+                        for t in PrinterTable::ALL {
+                            ui.selectable_value(&mut p.table, t, table_label(t));
+                        }
+                    });
+                ui.horizontal(|ui| {
+                    ui.label("International set (ESC R):");
+                    let mut c = u32::from(p.country);
+                    if ui.add(egui::DragValue::new(&mut c).range(0..=12)).changed() {
+                        p.country = c as u8;
+                    }
+                });
+                ui.weak("The program can change the table (ESC t, ESC R); ESC @ restores the printer's own.");
+            });
+            group(ui, |ui| {
                 ui.strong("Advanced");
                 ui.checkbox(&mut p.dump_to_printer, "Dump to printer (use with caution)");
                 ui.checkbox(&mut p.convert_encoding, "Encoding conversion for clones");
                 ui.checkbox(&mut p.filter_unprintable, "Filter unprintable characters");
                 ui.checkbox(&mut p.append, "Append to print file");
                 ui.horizontal(|ui| {
-                    ui.label("Terminate printing after idle (in seconds):");
+                    ui.label("Printer.txt: close the file after idle (seconds):");
                     ui.add(egui::DragValue::new(&mut p.idle_limit).range(1..=3600));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Virtual printer: finish the job after idle (seconds):");
+                    ui.add(egui::DragValue::new(&mut p.virtual_idle_limit).range(1..=3600));
                 });
             });
         }

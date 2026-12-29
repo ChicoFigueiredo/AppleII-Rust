@@ -41,7 +41,7 @@ Normalmente no slot 7. Até 8 unidades por Carta, em arquivos `.hdv`, `.po` ou `
 
 ## Impressora paralela
 
-Normalmente no slot 1. Tudo que o Apple imprime vai para um arquivo de texto (o nome é configurável); com `-use-real-printer` também é possível enviar para uma impressora real. Opções da Carta: o arquivo de saída, a conversão de codificação para clones (por exemplo MIK do Pravets 8 para ASCII), o filtro de caracteres não imprimíveis, o modo de acrescentar ao arquivo anterior e o tempo ocioso (10 segundos por padrão) após o qual o arquivo é fechado. Ao imprimir imagens numa impressora real você pode gastar dezenas de páginas; desligue o filtro e a conversão nesse caso.
+Normalmente no slot 1. Tudo que o Apple imprime vai para um arquivo de texto (o nome é configurável); com `-use-real-printer` também é possível enviar para uma impressora real. Opções da Carta: o arquivo de saída, a conversão de codificação para clones (por exemplo MIK do Pravets 8 para ASCII), o filtro de caracteres não imprimíveis, o modo de acrescentar ao arquivo anterior e o tempo ocioso (10 segundos por padrão) após o qual o arquivo é fechado. A [impressora virtual](17-impressora-virtual.md) tem o próprio tempo ocioso (120 segundos por padrão) e o próprio Perfil: Epson LX-310 ou Epson JX-80 (colorida). Ao imprimir imagens numa impressora real você pode gastar dezenas de páginas; desligue o filtro e a conversão nesse caso.
 
 ## Mouse (AppleMouse)
 

@@ -4,13 +4,16 @@ use crate::actions::{action_for_mode_with, Action};
 use crate::audio::AudioOut;
 use crate::backend::BackendFactory;
 use crate::emu::{self, default_state_path, Command, EmuHandle, EmuStatus};
-use crate::gfx::Gfx;
+use crate::gfx::{Gfx, GpuShared};
 use crate::host;
 use crate::input::{InputRouter, KeyCtx, Routed};
 use crate::joy::{mouse_to_paddle, JoyConfig};
 use crate::keymap::Mods;
 use crate::overlay::MouseState;
 use crate::pacing::Speed;
+use crate::printer_hub::{self, PrinterConfig, PrinterHub};
+use crate::printer_model::{CenterEvent, PrinterViewModel};
+use crate::printer_window::{self, PrinterWindow, Route};
 use crate::screenshot::{save_png, ScreenshotNamer};
 use crate::toolbar;
 use crate::ui::{UiEvent, UiState};
@@ -33,6 +36,8 @@ pub enum UserEvent {
     /// A termination signal (SIGINT/SIGTERM/SIGHUP, console close) asked to quit: leave the
     /// event loop so the emulation thread flushes the disks (see [`request_exit`]).
     Exit,
+    /// The virtual printer produced something the UI should look at (first byte, job end).
+    Printer,
 }
 
 static EXIT_PROXY: std::sync::OnceLock<EventLoopProxy<UserEvent>> = std::sync::OnceLock::new();
@@ -80,6 +85,24 @@ struct App {
     _audio: Option<crate::audio::AudioOut>,
     window: Option<Arc<Window>>,
     gfx: Option<Gfx>,
+    /// GPU context shared with the Printer Center window.
+    gpu: Option<Arc<GpuShared>>,
+    /// Second native window (Printer Center); never receives emulator input.
+    printer: PrinterWindow,
+    /// What the Central draws: a copy of the hub's view model (or the demo data).
+    printer_vm: PrinterViewModel,
+    /// Spool, bridge and view model of the virtual printer; started once a Generic Printer that
+    /// feeds it exists. Declared after `emu` so the emulator stops first on drop.
+    hub: Option<PrinterHub>,
+    pending_type: Option<(String, Instant)>,
+    proxy: EventLoopProxy<UserEvent>,
+    /// The main window has keyboard focus (decides whether an automatic opening gives it back).
+    main_focused: bool,
+    /// `APPLE2_RUST_PRINTER_DEMO=script`: scripted close / reopen smoke (stage, start, frames).
+    demo_script: Option<(u8, Instant, u64)>,
+    /// `APPLE2_RUST_PRINTER_T018=close,reopen,exit` (seconds since start): closes the Central while
+    /// a real job is printing, reopens it, and logs the Pages the view model holds at each step.
+    t018: Option<(f32, f32, f32, u8)>,
     quit: bool,
     egui_ctx: egui::Context,
     egui_state: Option<egui_winit::State>,
@@ -142,12 +165,13 @@ impl App {
             Some(a) => (Some(a.ring.clone()), a.sample_rate),
             None => (None, 48_000),
         };
+        let frame_proxy = proxy.clone();
         let emu = emu::spawn(
             settings.clone(),
             factory,
             ring,
             rate,
-            Box::new(move || drop(proxy.send_event(UserEvent::Frame))),
+            Box::new(move || drop(frame_proxy.send_event(UserEvent::Frame))),
         )?;
         if let Some(n) = startup_notice {
             emu.send(Command::Notice(n));
@@ -158,10 +182,9 @@ impl App {
         for p in open {
             emu.send(open_command(&p));
         }
-        if let Some(t) = type_text {
-            emu.send(Command::Paste(t));
-        }
-        Ok(App {
+        // Typed after the Apple II has booted (the keyboard buffer is cleared by the boot).
+        let pending_type = type_text.map(|t| (t, Instant::now() + Duration::from_millis(3000)));
+        let mut app = App {
             dump_window,
             exit_after_capture: false,
             bench_rx: None,
@@ -172,6 +195,15 @@ impl App {
             _audio: audio,
             window: None,
             gfx: None,
+            gpu: None,
+            printer: PrinterWindow::default(),
+            printer_vm: PrinterViewModel::default(),
+            hub: None,
+            pending_type,
+            proxy,
+            main_focused: false,
+            demo_script: None,
+            t018: None,
             quit: false,
             egui_ctx: egui::Context::default(),
             egui_state: None,
@@ -197,7 +229,9 @@ impl App {
             joy_cursor: false,
             last_copied_seq: 0,
             scale_toggle: false,
-        })
+        };
+        app.sync_printer();
+        Ok(app)
     }
 
     fn mods(&self) -> Mods {
@@ -268,6 +302,7 @@ impl App {
             Action::SpeedToggleMax => self.toggle_max_speed(),
             Action::Speed1Mhz => self.emu.send(Command::SetSpeed(Speed::NORMAL)),
             Action::SpeedMax => self.emu.send(Command::SetSpeed(Speed::Max)),
+            Action::PrinterCenter => self.printer.open(false),
         }
     }
 
@@ -645,6 +680,7 @@ impl App {
                         self.ui.message = format!("Could not save settings: {e}");
                     }
                     self.emu.send(Command::ApplySettings(s));
+                    self.sync_printer();
                 }
                 UiEvent::ApplyLive(s) => {
                     // image changes of the Disk II / hard disk cards are applied to the running machine
@@ -656,6 +692,7 @@ impl App {
                         self.ui.message = format!("Could not save settings: {e}");
                     }
                     self.emu.send(Command::UpdateSettings(s));
+                    self.sync_printer();
                 }
                 UiEvent::Volume(v) => self.emu.send(Command::SetVolume(v)),
                 UiEvent::EjectDisk(d) => {
@@ -842,12 +879,292 @@ pub fn window_size(scale: u32, toolbar: bool) -> LogicalSize<f64> {
     )
 }
 
+/// A file name for a job title: letters, digits, space, dash and underscore only.
+pub fn file_stem_for(title: &str) -> String {
+    let s: String = title
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(60)
+        .collect();
+    let s = s.trim().to_string();
+    if s.is_empty() {
+        "impressao".into()
+    } else {
+        s
+    }
+}
+
 impl App {
+    /// Starts the virtual printer pipeline when a Generic Printer feeds it, and tells it about the
+    /// current settings (the toolbar button exists only while one does).
+    fn sync_printer(&mut self) {
+        let config = PrinterConfig::from_settings(&self.settings);
+        if self.hub.is_none() && config.is_some() {
+            let proxy = std::sync::Mutex::new(self.proxy.clone());
+            let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+                if let Ok(p) = proxy.lock() {
+                    let _ = p.send_event(UserEvent::Printer);
+                }
+            });
+            let root = printer_hub::archive_root()
+                .unwrap_or_else(|| std::env::temp_dir().join("apple2-rust-impressoes"));
+            let events = self.emu.printer_events();
+            let started = PrinterHub::start(root, events.clone(), config.clone(), wake.clone())
+                .or_else(|e| {
+                    let fallback = std::env::temp_dir().join("apple2-rust-impressoes");
+                    self.ui.message = format!(
+                        "Arquivo de impressões indisponível ({e}); usando {}",
+                        fallback.display()
+                    );
+                    PrinterHub::start(fallback, events, config.clone(), wake)
+                });
+            match started {
+                Ok(h) => self.hub = Some(h),
+                Err(e) => self.ui.message = format!("Impressora virtual indisponível: {e}"),
+            }
+        } else if let Some(h) = self.hub.as_mut() {
+            h.configure(config.clone());
+        }
+        if std::env::var_os(printer_window::DEMO_ENV).is_none() {
+            self.ui.printer_available = config.is_some();
+        }
+        self.poll_printer();
+    }
+
+    /// Reads the spool's state: view model, automatic opening, activity light.
+    fn poll_printer(&mut self) {
+        let Some(hub) = self.hub.as_mut() else {
+            return;
+        };
+        let p = hub.poll(Instant::now());
+        if p.activity {
+            self.ui.set_printer_activity(true);
+            if let Some(w) = &self.window {
+                w.request_redraw();
+            }
+        }
+        if p.auto_open {
+            self.printer.open(true);
+        }
+        if p.changed {
+            self.printer_vm = hub.view_model().clone();
+            self.printer.invalidate();
+        }
+    }
+
+    /// Requests the Central raised (buttons, forms). Dialogs for file names live here because
+    /// they need the main thread.
+    fn handle_printer_events(&mut self) {
+        for ev in self.printer.take_events() {
+            match ev {
+                CenterEvent::ExportPdf(req) => {
+                    let picked = rfd::FileDialog::new()
+                        .set_title("Salvar PDF")
+                        .set_file_name(format!("{}.pdf", file_stem_for(&req.title)))
+                        .add_filter("PDF", &["pdf"])
+                        .save_file();
+                    if let (Some(path), Some(hub)) = (picked, self.hub.as_mut()) {
+                        let path = if path.extension().is_none() {
+                            path.with_extension("pdf")
+                        } else {
+                            path
+                        };
+                        hub.export_pdf(req, path);
+                    }
+                }
+                CenterEvent::SaveRaw { job } => {
+                    let picked = rfd::FileDialog::new()
+                        .set_title("Salvar bytes brutos")
+                        .set_file_name(format!("{job}.prn"))
+                        .save_file();
+                    if let (Some(path), Some(hub)) = (picked, self.hub.as_mut()) {
+                        hub.save_raw(&job, path);
+                    }
+                }
+                CenterEvent::SetNextSetup(s) => {
+                    for c in self.settings.slots.0.iter_mut() {
+                        if let apple2_config::SlotCardSpec::GenericPrinter(p) = c {
+                            if p.destination.to_virtual() {
+                                printer_hub::store_setup(p, &s);
+                                break;
+                            }
+                        }
+                    }
+                    if let Err(e) = self.settings.save_default() {
+                        self.ui.message = format!("Could not save settings: {e}");
+                    }
+                    if let Some(hub) = self.hub.as_mut() {
+                        hub.handle(CenterEvent::SetNextSetup(s));
+                    }
+                }
+                other => {
+                    if let Some(hub) = self.hub.as_mut() {
+                        hub.handle(other);
+                    }
+                }
+            }
+        }
+        self.poll_printer();
+    }
+
+    /// Creates / focuses the Printer Center when asked, and schedules its (rate-limited) redraws.
+    fn drive_printer(&mut self, el: &ActiveEventLoop) {
+        self.poll_printer();
+        if self.printer.is_open() {
+            if let Some(shared) = self.gpu.clone() {
+                match self
+                    .printer
+                    .realize(el, &shared, crate::icon::window_icon())
+                {
+                    Ok(true) => {
+                        // winit cannot open it unfocused here: give the focus back
+                        if self.main_focused {
+                            if let Some(w) = &self.window {
+                                w.focus_window();
+                            }
+                        }
+                    }
+                    Ok(false) => {}
+                    Err(e) => {
+                        eprintln!("cannot open the Printer Center: {e}");
+                        self.printer.close();
+                    }
+                }
+            }
+        }
+        let now = Instant::now();
+        if self.pending_type.as_ref().is_some_and(|(_, t)| now >= *t) {
+            if let Some((text, _)) = self.pending_type.take() {
+                self.emu.send(Command::Paste(text));
+            }
+        }
+        let hub_wake = self
+            .hub
+            .as_ref()
+            .and_then(|h| h.next_wake(now))
+            .into_iter()
+            .chain(self.pending_type.as_ref().map(|(_, t)| *t))
+            .min();
+        let wake = match (self.printer.drive(now), hub_wake) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        match wake {
+            Some(t) => el.set_control_flow(ControlFlow::WaitUntil(t)),
+            None => el.set_control_flow(ControlFlow::Wait),
+        }
+    }
+
+    /// Smoke script: close the Central at 3 s, check the emulation kept running, reopen at 5 s,
+    /// close the main window (clean exit) at 7 s.
+    fn run_demo_script(&mut self, el: &ActiveEventLoop) {
+        let Some((stage, t0, frames)) = self.demo_script else {
+            return;
+        };
+        let secs = t0.elapsed().as_secs_f32();
+        let seq = self.emu.shared.frame_seq();
+        match stage {
+            0 if secs > 3.0 => {
+                self.printer.close();
+                eprintln!("script: Central closed at frame {seq}, main window alive");
+                self.demo_script = Some((1, t0, seq));
+            }
+            1 if secs > 5.0 => {
+                eprintln!(
+                    "script: emulation advanced {} frames while closed",
+                    seq - frames
+                );
+                self.printer.open(false);
+                self.demo_script = Some((2, t0, seq));
+            }
+            2 if secs > 7.0 => {
+                eprintln!(
+                    "script: Central reopened (page {} kept), closing the main window",
+                    self.printer.preview.page + 1
+                );
+                self.emu.shutdown();
+                self.release_gpu();
+                el.exit();
+                self.demo_script = None;
+            }
+            _ => {}
+        }
+        el.set_control_flow(ControlFlow::WaitUntil(
+            Instant::now() + Duration::from_millis(100),
+        ));
+    }
+
+    /// Development flag `APPLE2_RUST_PRINTER_T018` (native evidence for T-018, no human input).
+    fn run_t018(&mut self, el: &ActiveEventLoop) {
+        let Some((close, reopen, exit, stage)) = self.t018 else {
+            return;
+        };
+        let secs = self.started.elapsed().as_secs_f32();
+        let pages = self.printer_vm.document().pages.len();
+        let dots: usize = self
+            .printer_vm
+            .document()
+            .pages
+            .iter()
+            .map(|p| p.dots.len())
+            .sum();
+        match stage {
+            0 if secs >= close => {
+                self.printer.close();
+                eprintln!("T018: Central closed at {secs:.1} s; {pages} page(s), {dots} dots");
+                self.t018 = Some((close, reopen, exit, 1));
+            }
+            1 if secs >= reopen => {
+                eprintln!("T018: while closed the view model grew to {pages} page(s), {dots} dots");
+                self.printer.open(false);
+                self.t018 = Some((close, reopen, exit, 2));
+            }
+            2 if secs >= exit => {
+                eprintln!(
+                    "T018: Central reopened; {pages} page(s), {dots} dots, window open: {}",
+                    self.printer.is_open()
+                );
+                self.emu.shutdown();
+                self.release_gpu();
+                el.exit();
+                self.t018 = None;
+            }
+            _ => {}
+        }
+        el.set_control_flow(ControlFlow::WaitUntil(
+            Instant::now() + Duration::from_millis(100),
+        ));
+    }
+
+    /// Development flag `APPLE2_RUST_PRINTER_DEMO` (see [`printer_window::DEMO_ENV`]).
+    fn start_printer_demo(&mut self) {
+        let Ok(v) = std::env::var(printer_window::DEMO_ENV) else {
+            return;
+        };
+        self.ui.printer_available = true;
+        self.ui.set_printer_activity(true);
+        self.printer_vm = printer_window::demo_view_model(100);
+        if v == "script" {
+            self.demo_script = Some((0, Instant::now(), 0));
+        }
+        self.printer.open(v == "auto");
+    }
+
     /// Releases GPU and window resources in dependency order: Gfx (renderer, surface, device, queue,
     /// instance), then the egui winit state, then the window. Must run while the event loop (and so
     /// the display connection) is still alive: terminating EGL on Wayland afterwards segfaults.
     fn release_gpu(&mut self) {
+        // The secondary window goes first: its surface was created from the shared instance.
+        self.printer.shutdown();
+        apple2_printer::latency::print_report_once();
         self.gfx = None;
+        self.gpu = None;
         self.egui_state = None;
         self.window = None;
     }
@@ -875,7 +1192,10 @@ impl ApplicationHandler<UserEvent> for App {
             }
         };
         match Gfx::new(window.clone()) {
-            Ok(g) => self.gfx = Some(g),
+            Ok(g) => {
+                self.gpu = Some(g.shared());
+                self.gfx = Some(g);
+            }
             Err(e) => {
                 eprintln!("graphics init failed: {e}");
                 self.release_gpu();
@@ -904,11 +1224,27 @@ impl ApplicationHandler<UserEvent> for App {
             }
         }
         self.window = Some(window);
+        self.main_focused = true;
+        self.printer.dump = std::env::var_os("APPLE2_RUST_PRINTER_DUMP").map(PathBuf::from);
+        if std::env::var_os(apple2_printer::latency::ENV).is_some_and(|v| v != "0") {
+            apple2_printer::latency::enable();
+        }
+        self.t018 = std::env::var("APPLE2_RUST_PRINTER_T018")
+            .ok()
+            .and_then(|v| {
+                let n: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                (n.len() == 3).then(|| (n[0], n[1], n[2], 0))
+            });
+        self.start_printer_demo();
     }
 
     fn user_event(&mut self, el: &ActiveEventLoop, e: UserEvent) {
         if matches!(e, UserEvent::Exit) {
             el.exit();
+            return;
+        }
+        if matches!(e, UserEvent::Printer) {
+            self.drive_printer(el);
             return;
         }
         self.poll_gamepads();
@@ -917,7 +1253,21 @@ impl ApplicationHandler<UserEvent> for App {
         }
     }
 
-    fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        match printer_window::route(
+            id,
+            self.window.as_ref().map(|w| w.id()),
+            self.printer.window_id(),
+        ) {
+            Route::Main => {}
+            Route::Printer => {
+                // Everything typed or clicked in the Printer Center stays there (R08).
+                self.printer.window_event(event, &self.printer_vm);
+                self.handle_printer_events();
+                return;
+            }
+            Route::Unknown => return,
+        }
         let mut egui_wants_keys = false;
         if let (Some(state), Some(window)) = (self.egui_state.as_mut(), self.window.as_ref()) {
             let r = state.on_window_event(window, &event);
@@ -947,6 +1297,10 @@ impl ApplicationHandler<UserEvent> for App {
         match event {
             WindowEvent::CloseRequested => {
                 self.emu.shutdown();
+                // The card's last bytes are queued: the spool takes them, closes the job as
+                // Shutdown and stops, in that order.
+                self.hub = None;
+                self.printer.shutdown();
                 self.release_gpu();
                 el.exit();
             }
@@ -967,7 +1321,11 @@ impl ApplicationHandler<UserEvent> for App {
                 self.input.joy.set_shift(self.mods.shift_key());
                 self.update_joy();
             }
-            WindowEvent::Focused(false) => self.release_inputs(),
+            WindowEvent::Focused(false) => {
+                self.main_focused = false;
+                self.release_inputs();
+            }
+            WindowEvent::Focused(true) => self.main_focused = true,
             WindowEvent::KeyboardInput { event, .. } => self.keyboard(&event, egui_wants_keys),
             WindowEvent::MouseWheel { delta, .. } if self.status.debugger_active => {
                 self.debugger_wheel(delta)
@@ -999,10 +1357,13 @@ impl ApplicationHandler<UserEvent> for App {
         }
     }
 
-    fn about_to_wait(&mut self, _el: &ActiveEventLoop) {
-        // gamepads are polled with every published frame (user_event); nothing else to do
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        // gamepads are polled with every published frame (user_event)
         if self.gilrs.is_some() {
             self.poll_gamepads();
         }
+        self.drive_printer(el);
+        self.run_demo_script(el);
+        self.run_t018(el);
     }
 }

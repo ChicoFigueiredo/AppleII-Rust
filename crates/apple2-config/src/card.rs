@@ -164,6 +164,129 @@ impl Default for DriveSpec {
     }
 }
 
+/// Where the Printer Card sends what the guest prints (ADR 0008: both by default).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterDestination {
+    /// Virtual printer (Central de Impressoras) and the legacy `Printer.txt`.
+    #[default]
+    VirtualAndFile,
+    /// Only the legacy file, as AppleWin.
+    FileOnly,
+    /// Only the virtual printer.
+    VirtualOnly,
+}
+
+impl PrinterDestination {
+    pub const ALL: [PrinterDestination; 3] = [
+        PrinterDestination::VirtualAndFile,
+        PrinterDestination::FileOnly,
+        PrinterDestination::VirtualOnly,
+    ];
+
+    pub fn to_file(self) -> bool {
+        self != PrinterDestination::VirtualOnly
+    }
+
+    pub fn to_virtual(self) -> bool {
+        self != PrinterDestination::FileOnly
+    }
+}
+
+/// Transporte (GLOSSARY) of the virtual printer: what the card does to the byte first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterTransport {
+    /// Bit 7 cleared on text the card's firmware sends, whole bytes from programs that write the
+    /// port directly (graphics), like the 8-bit cards of the time (ADR 0008).
+    #[default]
+    Auto,
+    /// The whole byte from the bus.
+    EightBit,
+    /// AppleWin's rule: bit 7 cleared.
+    SevenBitAppleWin,
+}
+
+/// Papel of the virtual printer (GLOSSARY). Mirrors `apple2_printer::paper::PaperKind`; the
+/// frontend maps one to the other (this crate does not depend on the printer crate).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterPaper {
+    /// Continuous 9.5" x 11" form with green bars (default).
+    #[default]
+    GreenBar,
+    BlueBar,
+    PlainContinuous,
+    A4,
+    Letter,
+}
+
+impl PrinterPaper {
+    pub const ALL: [PrinterPaper; 5] = [
+        PrinterPaper::GreenBar,
+        PrinterPaper::BlueBar,
+        PrinterPaper::PlainContinuous,
+        PrinterPaper::A4,
+        PrinterPaper::Letter,
+    ];
+}
+
+/// Perfil de impressora of the virtual printer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterProfile {
+    /// Epson LX-310, monochrome.
+    #[default]
+    Lx310,
+    /// Epson JX-80, colour (ESC r).
+    Jx80,
+}
+
+/// Fita (ribbon wear) of the virtual printer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterRibbon {
+    #[default]
+    New,
+    Worn,
+}
+
+/// Ribbon colour.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterInk {
+    #[default]
+    Black,
+    Blue,
+    Purple,
+}
+
+/// Character table the virtual printer starts each job with (ESC @ returns to the engine's own).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterTable {
+    /// The LX-310's default table.
+    #[default]
+    Pc437,
+    Pc850,
+    Pc860,
+    Brascii,
+    Abicomp,
+    /// Italic table (ESC t 0).
+    Italic,
+}
+
+impl PrinterTable {
+    pub const ALL: [PrinterTable; 6] = [
+        PrinterTable::Pc437,
+        PrinterTable::Pc850,
+        PrinterTable::Pc860,
+        PrinterTable::Brascii,
+        PrinterTable::Abicomp,
+        PrinterTable::Italic,
+    ];
+}
+
 /// Parallel printer options (ParallelPrinter.cpp:186-213).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -175,6 +298,26 @@ pub struct PrinterSpec {
     pub filename: Option<PathBuf>,
     /// Seconds of idle before the file is closed (AppleWin default 10).
     pub idle_limit: u32,
+    /// Emulated seconds of idle before the virtual printer's job is closed.
+    pub virtual_idle_limit: u32,
+    /// Where the output goes (older configs without the key get the default).
+    pub destination: PrinterDestination,
+    /// Byte transport for the virtual printer (the legacy file is always 7-bit).
+    pub transport: PrinterTransport,
+    /// Open the Central de Impressoras window at the first byte written.
+    pub auto_open_window: bool,
+    /// Perfil of the next jobs (configs without the key are LX-310).
+    pub model: PrinterProfile,
+    /// Papel of the next jobs (R05: a running job keeps the one it started with).
+    pub paper: PrinterPaper,
+    /// Fita of the next jobs.
+    pub ribbon: PrinterRibbon,
+    /// Ribbon colour of the next jobs.
+    pub ink: PrinterInk,
+    /// Character table at the start of each job.
+    pub table: PrinterTable,
+    /// ESC R international character set at the start of each job, 0..=12.
+    pub country: u8,
 }
 
 impl Default for PrinterSpec {
@@ -186,6 +329,16 @@ impl Default for PrinterSpec {
             append: false,
             filename: None,
             idle_limit: 10,
+            virtual_idle_limit: 120,
+            destination: PrinterDestination::default(),
+            transport: PrinterTransport::default(),
+            auto_open_window: true,
+            model: PrinterProfile::default(),
+            paper: PrinterPaper::default(),
+            ribbon: PrinterRibbon::default(),
+            ink: PrinterInk::default(),
+            table: PrinterTable::default(),
+            country: 0,
         }
     }
 }
@@ -505,5 +658,55 @@ mod tests {
                 v
             );
         }
+    }
+
+    #[test]
+    fn printer_spec_old_configs_migrate_to_the_virtual_defaults() {
+        let old = r#"card = "GenericPrinter"
+convert_encoding = false
+idle_limit = 3
+"#;
+        let spec: SlotCardSpec = toml::from_str(old).unwrap();
+        let SlotCardSpec::GenericPrinter(p) = spec else {
+            panic!("not a printer")
+        };
+        assert!(!p.convert_encoding);
+        assert_eq!(p.idle_limit, 3);
+        assert_eq!(p.virtual_idle_limit, 120);
+        assert_eq!(p.destination, PrinterDestination::VirtualAndFile);
+        assert_eq!(p.transport, PrinterTransport::Auto);
+        assert!(p.auto_open_window);
+        assert_eq!(p.model, PrinterProfile::Lx310);
+    }
+
+    #[test]
+    fn printer_spec_round_trips_and_migration_is_idempotent() {
+        let spec = SlotCardSpec::GenericPrinter(PrinterSpec {
+            destination: PrinterDestination::VirtualOnly,
+            transport: PrinterTransport::SevenBitAppleWin,
+            auto_open_window: false,
+            model: PrinterProfile::Jx80,
+            paper: PrinterPaper::A4,
+            ribbon: PrinterRibbon::Worn,
+            ink: PrinterInk::Purple,
+            table: PrinterTable::Brascii,
+            country: 12,
+            ..PrinterSpec::default()
+        });
+        let text = toml::to_string(&spec).unwrap();
+        let back: SlotCardSpec = toml::from_str(&text).unwrap();
+        assert_eq!(back, spec);
+        // Migrating an old file once or twice gives the same text.
+        let once =
+            toml::to_string(&toml::from_str::<SlotCardSpec>("card = \"GenericPrinter\"").unwrap())
+                .unwrap();
+        let twice = toml::to_string(&toml::from_str::<SlotCardSpec>(&once).unwrap()).unwrap();
+        assert_eq!(once, twice);
+        assert!(
+            PrinterDestination::VirtualAndFile.to_file()
+                && PrinterDestination::VirtualAndFile.to_virtual()
+        );
+        assert!(!PrinterDestination::FileOnly.to_virtual());
+        assert!(!PrinterDestination::VirtualOnly.to_file());
     }
 }

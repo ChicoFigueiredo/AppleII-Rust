@@ -151,7 +151,7 @@ Todas as opções de linha de comando estão em [docs/manual/08-linha-de-comando
 | Shift+Insert, Ctrl+Shift+V | Cola o texto da área de transferência (Ctrl+V vai para o Apple, como no AppleWin) |
 | Alt esquerdo, Alt direito | Open Apple e Solid Apple (botões 0 e 1) |
 
-O manual completo está em [docs/manual](docs/manual/00-indice.md) (em português), e também dentro do programa com F1.
+O manual completo está em [docs/manual](docs/manual/00-indice.md) (em português), e também dentro do programa com F1. Para imprimir, veja o manual ilustrado [docs/manual/impressora.html](docs/manual/impressora.html) (baixe e abra no navegador), com um cartão do Print Shop em preto e em cores.
 
 ## Arquitetura
 

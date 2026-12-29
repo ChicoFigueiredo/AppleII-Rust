@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Manual da impressora</title>
+<meta name="claude:search" content="Manual ilustrado da impressora virtual do AppleII-Rust. Mostra, com telas reais, como ligar a Epson LX-310 ou a Epson JX-80 colorida, configurar o The New Print Shop, criar um cartão, imprimir, escolher o papel e salvar em PDF. Guia passo a passo, tutorial de impressão no emulador de Apple II.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15101c);--ink:light-dark(#17111f,#f1ecf7);--soft:light-dark(#5b5266,#b9aeca);
+--line:light-dark(#d9d2e2,#3b3049);--tint:light-dark(#e6f3e6,#1d2a20);--hero:light-dark(#6a1fb8,#34105e);
+--acc:light-dark(#b8400c,#ff9d6b);--key:light-dark(#17111f,#f1ecf7);--keyt:light-dark(#ffffff,#15101c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Pixelify Sans","Atkinson Hyperlegible",monospace;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.4vw,52px)}h2{font-size:clamp(28px,3.6vw,38px)}
+h3{font-size:19px;line-height:1.25;margin:0 0 6px}
+p{margin:0 0 14px;max-width:66ch}a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+.band{padding:clamp(32px,4.5vw,64px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.hero{background:var(--hero);color:#fff}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero p{font-size:18px;margin-top:18px}
+.hero figure{margin:0;box-shadow:14px 14px 0 rgba(0,0,0,.28)}
+nav{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+nav a{flex:none;padding:12px 12px;text-decoration:none;font-size:16px}
+nav a:hover,nav a:focus-visible{background:var(--hero);color:#fff}
+.tint{background:var(--tint)}
+.lead{color:var(--soft);margin-top:12px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px 28px;margin:28px 0 0;padding:0;list-style:none}
+.steps img{width:100%;border:1px solid var(--line);margin-bottom:12px;background:#000}
+.steps p{font-size:16px;margin:0}
+kbd{font:700 14px/1 "Atkinson Hyperlegible",Verdana,sans-serif;background:var(--key);color:var(--keyt);padding:3px 7px;white-space:nowrap}
+.wide{margin:28px 0 0}.wide img{border:1px solid var(--line);width:100%}
+figcaption{font-size:15px;color:var(--soft);margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px;align-items:start;margin-top:28px}
+.papers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:28px;align-items:end}
+.papers img{border:1px solid var(--line);background:#fff}.papers figure{margin:0}
+table{border-collapse:collapse;width:100%;margin-top:24px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}
+.warn{border:2px solid var(--acc);padding:14px 18px;margin:24px 0 0;max-width:none}
+.warn b{color:var(--acc)}
+pre{overflow-x:auto;background:#17111f;color:#e9f7e6;padding:16px;font:16px/1.5 "DejaVu Sans Mono",Consolas,monospace;margin:14px 0}
+.sw{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:1px solid var(--line)}
+dl{margin:24px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px 36px}
+dt{font-weight:700}dd{margin:4px 0 0;font-size:16px}
+ol.fold{padding-left:22px;max-width:60ch}ol.fold li{margin-bottom:8px}
+a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(max-width:760px){.hero .in{grid-template-columns:minmax(0,1fr)}.papers{gap:12px}}
+@media(max-width:600px){.papers{grid-template-columns:minmax(0,1fr)}.papers figure{max-width:320px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l) ": ";font-weight:700}}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="in">
+<div><h1>Manual da impressora</h1>
+<p>Como imprimir do Apple II em papel virtual e salvar em PDF, em preto ou em cores. O exemplo é um cartão feito no The New Print Shop.</p>
+<p>Em resumo: ligue a impressora no slot 1, escolha a mesma impressora dentro do programa, mande imprimir e clique em <b>Salvar PDF…</b></p></div>
+<figure><img src="imagens/impressora/cartao-colorido.png" alt="Cartão impresso em cores pela Epson JX-80 virtual, com a garrafa, a borda e o texto Feliz 2027"></figure>
+</div></header>
+<nav aria-label="Seções"><a href="#escolha">Qual impressora</a><a href="#ligar">Ligar</a><a href="#setup">Print Shop</a><a href="#cartao">Cartão</a><a href="#cores">Cores</a><a href="#imprimir">Imprimir</a><a href="#papel">Papel</a><a href="#outros">Outros programas</a><a href="#problemas">Problemas</a></nav>
+
+<section class="band" id="escolha"><div class="in">
+<h2>Escolha a impressora</h2>
+<p class="lead">As duas usam a mesma placa no slot 1. A escolha no emulador e a escolha no Print Shop precisam combinar.</p>
+<table class="stack"><thead><tr><th></th><th>Epson LX-310</th><th>Epson JX-80</th></tr></thead><tbody>
+<tr><td data-l="Item">Cores</td><td data-l="LX-310">Uma: fita preta, azul ou roxa</td><td data-l="JX-80">Sete: preto, magenta, ciano, violeta, amarelo, vermelho e verde</td></tr>
+<tr><td data-l="Item">No Print Shop, escolha</td><td data-l="LX-310"><b>Epson LX 80/86/90/800</b></td><td data-l="JX-80"><b>Epson JX 80 (C)</b></td></tr>
+<tr><td data-l="Item">Boa para</td><td data-l="LX-310">Listagens, textos, cartões em preto</td><td data-l="JX-80">Cartões, cartazes e faixas coloridos</td></tr>
+</tbody></table>
+<p class="warn"><b>Se não combinar:</b> com a LX-310 no emulador, um cartão colorido sai inteiro na cor da fita. Com a JX-80 no emulador e “Epson LX” no Print Shop, sai tudo em preto.</p>
+</div></section>
+
+<section class="band tint" id="ligar"><div class="in">
+<h2>Ligue a impressora</h2>
+<div class="two"><div>
+<ol class="fold">
+<li>Pressione <kbd>F8</kbd> e abra a aba <b>Slots</b>.</li>
+<li>No <b>slot 1</b>, escolha <b>Printer</b>.</li>
+<li>Clique em <b>…</b> ao lado do slot e, em <b>Printer profile</b>, marque <b>Epson LX-310</b> ou <b>Epson JX-80 (colour)</b>.</li>
+<li>Escolha o papel em <b>Paper</b>.</li>
+<li>Confirme com <b>OK</b>. Se a placa acabou de ser instalada, o Apple II reinicia.</li>
+</ol>
+<p>Depois de instalada, dá para trocar de impressora e de papel também na barra da Central de Impressoras, sem reiniciar o Apple II.</p>
+<p>Deixe o destino em <b>Virtual printer + file</b> e o transporte em <b>Automatic</b>: são os padrões e servem para o Print Shop e para o BASIC.</p>
+</div>
+<figure class="wide" style="margin:0"><img src="imagens/impressora/opcoes-placa.png" alt="Opções da placa de impressora com a escolha do modelo, do papel e da fita"><figcaption>As opções da placa, com a JX-80 escolhida.</figcaption></figure></div>
+</div></section>
+
+<section class="band" id="setup"><div class="in">
+<h2>Configure o Print Shop</h2>
+<p class="lead">É preciso fazer uma vez só: a escolha fica gravada no disquete. Trabalhe com cópias dos seus discos, sem proteção de gravação.</p>
+<p>Insira o disco do programa, lado A, no drive 1 (<kbd>F3</kbd>) e o lado B no drive 2 (<kbd>F4</kbd>). Ligue com <kbd>F2</kbd>.</p>
+<ol class="steps">
+<li><img src="imagens/impressora/menu-setup.png" alt="Menu principal com Setup or Convert marcado"><h3>Abra Setup or Convert</h3><p>Desça com <kbd>↓</kbd> e pressione <kbd>Return</kbd>. Depois entre em <b>Printer Setup</b> e em <b>Printer</b>.</p></li>
+<li><img src="imagens/impressora/setup-epson-lx.png" alt="Lista de impressoras com Epson LX 80/86/90/800 marcada"><h3>Para a LX-310: Epson LX 80/86/90/800</h3><p>Troque de página com <kbd>→</kbd> até chegar às Epson.</p></li>
+<li><img src="imagens/impressora/setup-lista-jx.png" alt="Lista de impressoras com Epson JX 80 (C)"><h3>Para a JX-80: Epson JX 80 (C)</h3><p>O <b>(C)</b> quer dizer colorida. A linha com <b>(M)</b> é a mesma impressora em preto.</p></li>
+<li><img src="imagens/impressora/setup-placa.png" alt="Lista de placas com Apple II Parallel marcada"><h3>Placa: Apple II Parallel</h3><p>Em <b>Interface Card</b>. Não use Apple Super Serial, que é a primeira da lista.</p></li>
+<li><img src="imagens/impressora/setup-jx-pronto.png" alt="Resumo: Epson JX 80 (C), Apple II Parallel, slot 1"><h3>Slot 1 e Done</h3><p>Confira o resumo. <b>Test Printer</b> imprime uma mensagem de boas-vindas, se quiser testar antes.</p></li>
+<li><img src="imagens/impressora/setup-salvar.png" alt="Tela Setup com Save and Exit marcado"><h3>Save and Exit</h3><p>Sem este passo a escolha se perde ao desligar.</p></li>
+</ol></div></section>
+
+<section class="band tint" id="cartao"><div class="in">
+<h2>Crie o cartão</h2>
+<p class="lead">O exemplo tem borda, uma figura grande, um título na frente e três linhas dentro.</p>
+<ol class="steps">
+<li><img src="imagens/impressora/menu-cartao.png" alt="Menu principal com Greeting Card marcado"><h3>Greeting Card</h3><p>Depois escolha <b>Design Your Own</b> para começar um cartão em branco.</p></li>
+<li><img src="imagens/impressora/dobra.png" alt="Escolha entre Side Fold e Top Fold"><h3>A dobra</h3><p><b>Side Fold</b> abre de lado, como um livro. <b>Top Fold</b> abre para cima.</p></li>
+<li><img src="imagens/impressora/pede-disco.png" alt="O programa pede o disco com bordas"><h3>Troque os discos quando ele pedir</h3><p>Programa, lado B, no drive 1 e o disco de dados no drive 2. Depois pressione qualquer tecla.</p></li>
+<li><img src="imagens/impressora/borda.png" alt="Lista de bordas com DOUBLE marcada"><h3>Border: a borda</h3><p>Em <b>Browsing</b>, <kbd>Espaço</kbd> mostra a borda antes de escolher. No exemplo: DOUBLE.</p></li>
+<li><img src="imagens/impressora/layout.png" alt="Disposições com Large Centered marcada"><h3>Graphics: a posição da figura</h3><p><b>Large Centered</b> põe uma figura grande no meio.</p></li>
+<li><img src="imagens/impressora/figura.png" alt="Lista de figuras com BUBBLY marcada e a garrafa na prévia"><h3>A figura</h3><p>No exemplo: BUBBLY. À pergunta sobre personalizar a disposição, responda <kbd>N</kbd>.</p></li>
+<li><img src="imagens/impressora/fonte.png" alt="Lista de letras com AMADOR marcada"><h3>A letra</h3><p>Em <b>Message</b>, escolha a letra. <kbd>Espaço</kbd> mostra uma amostra.</p></li>
+<li><img src="imagens/impressora/mensagem.png" alt="Editor com FELIZ 2027 acima da garrafa"><h3>O texto da frente</h3><p>Digite e saia com <kbd>Esc</kbd>, confirmando com <kbd>Y</kbd>.</p></li>
+<li><img src="imagens/impressora/dentro.png" alt="Editor com o texto de dentro do cartão"><h3>Inside: a parte de dentro</h3><p>Repita para o interior. As setas <kbd>↑</kbd> <kbd>↓</kbd> mudam de linha.</p></li>
+</ol>
+<p class="warn"><b>Acentos:</b> as letras do Print Shop são as do inglês, sem ç nem ã.</p>
+</div></section>
+
+<section class="band" id="cores"><div class="in">
+<h2>Escolha as cores</h2>
+<p class="lead">Só com a JX-80. O item Color aparece no menu quando o Setup tem uma impressora marcada com (C).</p>
+<ol class="steps">
+<li><img src="imagens/impressora/menu-cor.png" alt="Menu da frente do cartão com o item Color"><h3>Entre em Color</h3><p>Faça isso na frente, antes de passar para <b>Inside</b>. O interior tem o seu próprio Color.</p></li>
+<li><img src="imagens/impressora/cores-frente.png" alt="Borda vermelha, texto azul, figura verde"><h3>Espaço troca a cor</h3><p><kbd>↑</kbd> <kbd>↓</kbd> escolhem a parte do cartão, <kbd>Espaço</kbd> muda a cor e <kbd>Return</kbd> confirma.</p></li>
+<li><img src="imagens/impressora/cores-dentro.png" alt="Texto de dentro em roxo"><h3>O interior também</h3><p>No exemplo, o texto de dentro é roxo. <b>Clear</b> deixa o papel aparecer.</p></li>
+</ol>
+<p style="margin-top:26px">O “Red” do Print Shop sai magenta e o “Blue” sai ciano: é a tinta que o programa pede à impressora. No exemplo, dá para ver isso na borda e no FELIZ 2027.</p>
+<p>A impressora tem quatro tintas e faz as outras passando duas vezes no mesmo lugar, como na fita de verdade:</p>
+<p><span class="sw" style="background:#ffde1e"></span>amarelo + <span class="sw" style="background:#46a5dc"></span>ciano = <span class="sw" style="background:#46901a"></span>verde<br><span class="sw" style="background:#ffde1e"></span>amarelo + <span class="sw" style="background:#d7328c"></span>magenta = <span class="sw" style="background:#d72c10"></span>vermelho<br><span class="sw" style="background:#46a5dc"></span>ciano + <span class="sw" style="background:#d7328c"></span>magenta = <span class="sw" style="background:#3b2079"></span>violeta</p>
+</div></section>
+
+<section class="band tint" id="imprimir"><div class="in">
+<h2>Imprima e salve o PDF</h2>
+<ol class="steps">
+<li><img src="imagens/impressora/imprimir.png" alt="Menu Print or Save com PRINT marcado"><h3>Print or Save, depois PRINT</h3><p>Em <b>Give Yourself Credit</b> dá para assinar o verso, se quiser.</p></li>
+<li><img src="imagens/impressora/imprimindo.png" alt="Barra de progresso do Print Shop com a palavra Thinking"><h3>Espere o Thinking</h3><p>O programa demora como na época. <kbd>Ctrl+3</kbd> põe o Apple II na velocidade máxima e <kbd>Ctrl+1</kbd> volta ao normal.</p></li>
+<li><img src="imagens/impressora/central-recorte.png" alt="Botões Salvar PDF, Salvar RAW, Concluir trabalho e Cancelar trabalho"><h3>Clique em Salvar PDF…</h3><p>Dê um título e clique em <b>Escolher arquivo…</b> A Central de Impressoras abre sozinha no primeiro byte. Se não abrir, use o botão <b>Printer</b> da barra.</p></li>
+</ol>
+<figure class="wide" style="max-width:860px"><img src="imagens/impressora/central.png" alt="Central de Impressoras com o cartão colorido na folha"><figcaption>A Central com o cartão em um só Trabalho.</figcaption></figure>
+<div class="two"><div><h3>Quando a impressão termina</h3><p>O Trabalho fecha sozinho depois de 120 segundos do relógio do Apple II sem receber nada. Para fechar na hora, clique em <b>Concluir trabalho</b>. Faça isso entre dois cartões para que cada um tenha o seu PDF.</p></div>
+<div><h3>Nada se perde</h3><p>Toda impressão fica em <b>Arquivo de impressões</b>. De lá você reimprime com outro papel ou outra impressora sem voltar ao Print Shop, e o original continua guardado.</p></div></div>
+<figure class="wide"><img src="imagens/impressora/reimprimir.png" alt="Arquivo de impressões com as versões e os seletores de impressora, papel e fita para reimprimir"><figcaption>Reimprimir cria uma nova versão do mesmo Trabalho.</figcaption></figure>
+</div></section>
+
+<section class="band" id="papel"><div class="in">
+<h2>Escolha o papel</h2>
+<p class="lead">O papel vale para o próximo Trabalho. Para mudar um que já foi impresso, reimprima pelo Arquivo de impressões.</p>
+<div class="papers">
+<figure><img src="imagens/impressora/papel-zebrado.png" alt="Cartão em formulário zebrado verde com furos e picote"><figcaption><b>Formulário zebrado verde</b><br>Contínuo, com furos e picote.</figcaption></figure>
+<figure><img src="imagens/impressora/papel-carta.png" alt="Cartão em papel Carta liso"><figcaption><b>Carta</b><br>Folha lisa, sem picote. É o tamanho para o qual o Print Shop foi feito.</figcaption></figure>
+<figure><img src="imagens/impressora/papel-a4.png" alt="Cartão em folha A4"><figcaption><b>A4</b><br>Como sairia numa folha comum no Brasil.</figcaption></figure>
+</div>
+<div class="two"><div><h3>Do PDF ao cartão de verdade</h3>
+<ol class="fold"><li>Imprima o PDF em <b>tamanho real (100%)</b>, só de um lado.</li><li>Dobre a folha ao meio, levando a metade de cima para trás. O texto que estava de cabeça para baixo fica em pé, do lado de dentro.</li><li>Dobre de novo ao meio, de lado, com a frente para fora.</li></ol></div>
+<figure style="margin:0"><img style="border:1px solid var(--line);max-width:300px;width:100%" src="imagens/impressora/folha-colorida.png" alt="Folha inteira: texto de dentro invertido em cima à esquerda, capa embaixo à direita"><figcaption>A folha antes de dobrar: capa embaixo à direita, interior em cima à esquerda.</figcaption></figure>
+<div><h3>Fita nova ou usada</h3><p>A fita usada deixa os pontos irregulares e mais claros, como numa impressora que já trabalhou muito. Só muda a aparência, nunca a posição.</p></div></div>
+</div></section>
+
+<section class="band tint" id="outros"><div class="in">
+<h2>Outros programas</h2>
+<div class="two"><div><h3>BASIC</h3><p>Ligue a impressora com <b>PR#1</b> e volte para a tela com <b>PR#0</b>.</p>
+<pre>PR#1
+LIST
+PR#0</pre></div>
+<div><h3>Texto colorido no BASIC</h3><p>Com a JX-80 escolhida, mande <b>ESC r</b> e o número da cor. Use <b>CHR$(114)</b> no lugar do “r”: com o Caps Lock ligado, ele viraria “R”, que é outro comando. As cores são 0 preto, 1 magenta, 2 ciano, 3 violeta, 4 amarelo, 5 vermelho, 6 verde.</p>
+<pre>10 PR#1
+20 PRINT CHR$(27);CHR$(114);CHR$(5);
+30 PRINT "FELIZ 2027"
+40 PRINT CHR$(27);CHR$(114);CHR$(0);
+50 PR#0</pre></div>
+<div><h3>AppleWorks e dBase II</h3><p>Escolha uma impressora <b>Epson</b> (FX ou MX), interface <b>paralela Apple</b>, slot 1. Imprimem em preto nas duas impressoras.</p></div>
+<div><h3>Outros programas em cores</h3><p>Procure no menu do programa por <b>Epson JX-80</b>. A Apple ImageWriter II colorida ainda não existe no emulador: ela usa outra placa e outros comandos.</p></div></div>
+</div></section>
+
+<section class="band" id="problemas"><div class="in">
+<h2>Se algo der errado</h2>
+<dl>
+<div><dt>O cartão colorido saiu todo preto</dt><dd>A impressora do emulador está em LX-310. Reimprima o Trabalho pelo Arquivo de impressões com a JX-80; não precisa refazer o cartão.</dd></div>
+<div><dt>O item Color não aparece no Print Shop</dt><dd>O Setup está com uma impressora sem (C). Refaça com Epson JX 80 (C) e termine em Save and Exit.</dd></div>
+<div><dt>Nada chega à Central</dt><dd>Confira se o slot 1 tem Printer e se o Setup diz Apple II Parallel, slot 1.</dd></div>
+<div><dt>Dois cartões no mesmo PDF</dt><dd>Clique em Concluir trabalho entre uma impressão e outra.</dd></div>
+<div><dt>A figura saiu com falhas ou o texto com símbolos</dt><dd>Volte o Transport para Automatic nas opções da placa.</dd></div>
+<div><dt>O programa não grava o Setup</dt><dd>O disco está protegido contra gravação. Use uma cópia sem proteção.</dd></div>
+</dl>
+<p style="margin-top:32px">Os tons das tintas, o tamanho do ponto e a aparência do papel são aproximados. A letra da impressora é um desenho próprio e pode diferir da Epson real. Os discos do Print Shop não acompanham o emulador.</p>
+</div></section>
+</body></html>
