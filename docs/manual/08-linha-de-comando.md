@@ -6,6 +6,8 @@ apple2-rust [opções] [arquivo...]
 
 A linha de comando segue a do AppleWin (`ProcessCmdLine`), com as grafias de um só hífen. As opções sobrepõem a configuração salva apenas naquela execução. Os cartões inseridos com `-sN` valem antes das opções de cada cartão, então `-s6 diskii -s6d1 x.dsk` funciona em qualquer ordem.
 
+O que a linha de comando diz sobre o hardware (Cartas e suas opções, discos, discos rígidos, Modelo, 50 ou 60 Hz, ROMs, Carta AUX) vale só naquela vez: não é gravado no `settings.toml` nem na máquina salva. O que você mudar na tela durante a execução continua sendo gravado. Opções que não são hardware (vídeo, som, janela, controles) não entram nessa regra: se o programa salvar a configuração durante a execução, o valor passado pode ficar gravado.
+
 Argumentos que não começam com `-` são tratados como arquivos a abrir: um arquivo que termina em `.star` ou `.yaml` (como `.aws.yaml`) é carregado como save-state, qualquer outro é inserido no drive 1 (e a Máquina reinicia).
 
 No Windows, a pasta do programa tem dois executáveis. O `apple2-rust.exe` é o do duplo clique: abre só a janela, sem console. O `apple2-rust.com` é o mesmo programa para o terminal. Digitando `apple2-rust` (sem extensão) no `cmd` ou no PowerShell, o Windows escolhe o `.com`: o terminal espera o programa terminar, e a saída de `--help`, `--version` e `--dump-text` pode ir para um arquivo (`> saida.txt`) ou para outro programa (`| more`). Chamando `apple2-rust.exe` direto no terminal, a ajuda aparece no console, mas não pode ser redirecionada.
@@ -23,17 +25,17 @@ Um argumento desconhecido é guardado na lista de "comandos não suportados" e n
 | `-rom arquivo` | ROM de sistema própria: arquivo de exatamente 16K (em $C000-$FFFF) ou 12K (em $D000-$FFFF) |
 | `-f8rom arquivo` | ROM própria de exatamente 2K em $F800-$FFFF |
 | `-videorom arquivo` | ROM de vídeo própria de exatamente 2K, 4K, 8K ou 16K |
+| `-bootsector arquivo` | Setor de boot customizado |
+| `-no-nsc` | Remove o No-Slot Clock |
+| `-alt-cpu-emu` | CPU alternativa (testes) |
 
-Estas três opções são conferidas antes de abrir a janela, com as mesmas regras e mensagens do AppleWin:
+As opções `-rom`, `-f8rom` e `-videorom` são conferidas antes de abrir a janela, com as mesmas regras e mensagens do AppleWin:
 
 - `-f8rom` com arquivo ausente ou que não tem exatamente 2K: `Failed to load custom F8 rom (not found or not exactly 2KiB)`.
 - `-rom` com arquivo ausente ou que não tem exatamente 12K nem 16K: `Failed to load custom rom (not found or not exactly 12KiB or 16KiB)`.
 - `-rom` e `-f8rom` juntos: `Unsupported -rom and -f8rom being used at the same time`.
 
 Nesses três casos o programa imprime a mensagem e termina com código 1, sem abrir a janela. Com `-videorom` inexistente ou de tamanho diferente de 2K, 4K, 8K e 16K o AppleWin só avisa (`Failed to load video rom (not found or not exactly 2/4/8/16KiB)`) e segue com a ROM de vídeo embutida; aqui também. Os arquivos de ROM do `settings.toml` (`[machine]` e `[roms]`) têm regra mais tolerante: se não puderem ser usados, a Máquina inicia com a ROM embutida e mostra um aviso. Veja "Usar ROMs próprias", no capítulo de configuração.
-| `-bootsector arquivo` | Setor de boot customizado |
-| `-no-nsc` | Remove o No-Slot Clock |
-| `-alt-cpu-emu` | CPU alternativa (testes) |
 
 ## Slots e cartas
 
@@ -41,6 +43,7 @@ Nesses três casos o programa imprime a mensagem e termina com código 1, sem ab
 |---|---|
 | `-s0 empty\|lc\|languagecard\|saturn\|saturn128\|saturn64` | Carta do slot 0 |
 | `-sN carta` | Carta do slot N (1 a 7), veja abaixo |
+| `-sN-opt chave=valor` | Opção de uma Carta que é um Módulo de Carta (veja abaixo) |
 | `-aux empty\|std80\|ext80\|rw3` | Carta do slot AUX do //e |
 | `-r N` | RamWorks III com N bancos de 64K (1 a 256) |
 | `-s7-empty-on-exit` | Esvazia o slot 7 ao sair |
@@ -65,6 +68,9 @@ Nomes de carta aceitos por `-sN`:
 | `megaaudio`, `sdmusic` | MegaAudio, SD Music |
 | `breakpointcard` | Breakpoint card |
 | `z80`, `softcard` | Z80 SoftCard, para CP/M (uma só) |
+| `applicard` | PCPI Appli-Card (uma só) |
+| `themill` | The Mill, 6809 (uma só) |
+| `ad8088` | ALF AD8088, 8088 (uma só) |
 | `parallel` | Impressora paralela (uma só) |
 | `ssc` | Super Serial Card (uma só) |
 | `vidhd` | VidHD (uma só) |
@@ -74,6 +80,20 @@ Nomes de carta aceitos por `-sN`:
 | `6522a-bad`, `6522b-bad` | 6522 defeituoso |
 
 As cartas sem nome em `-sN` (mouse, SAM, Uthernet, 4Play, SNES MAX, Mockingboard, Phasor) são escolhidas na configuração; nomes desconhecidos viram um aviso, não um erro.
+
+Se o slot já tem a mesma Carta, `-sN` mantém as opções salvas dela. Outra Carta entra com as opções padrão.
+
+Opções das Cartas com processador próprio, com `-sN-opt`:
+
+| Carta | Opção | Valores |
+|---|---|---|
+| `applicard` | `rom-boot` | arquivo de ROM de 2 KB |
+| `themill` | `mapping` | `original` (padrão), `os9` |
+| `themill` | `rom-socket` | PROM de 2 KB ou 4 KB (o soquete vem vazio) |
+| `ad8088` | `ram` | `plus` (padrão), `2k`, `8k`, `ad128k`, `ad512k` |
+| `ad8088` | `rom-prom` | PROM de 2 KB ou 4 KB |
+
+Veja "Cartas por slot".
 
 ## Discos
 
@@ -133,8 +153,8 @@ As cartas sem nome em `-sN` (mouse, SAM, Uthernet, 4Play, SNES MAX, Mockingboard
 | `-l`, `-log` | Escreve um arquivo de log |
 | `-debugger-auto-run arquivo` | Executa um script do depurador ao entrar nele |
 | `-screenshot-and-exit arquivo` | Com `-load-state`: salva a tela e sai (testes) |
-| `--help`, `-help`, `-?` | Reconhecidos, ainda sem texto de ajuda impresso |
-| `--version`, `-version` | Reconhecidos, ainda sem texto de versão impresso |
+| `--help`, `-help`, `-?`, `-h` | Imprimem a ajuda e saem |
+| `--version`, `-version`, `-V` | Imprimem a versão e saem |
 
 ## Opções do próprio programa
 
@@ -164,6 +184,15 @@ apple2-rust -model apple2p -s0 lc -50hz
 
 # CP/M: Z80 SoftCard no slot 4
 apple2-rust -model apple2p -s4 z80 -d1 cpm.dsk -power-on
+
+# Appli-Card no slot 5, com o CP/M no drive 1
+apple2-rust -s5 applicard -d1 STARCPM.DSK
+
+# OS-9 na The Mill, no ][+
+apple2-rust -model apple2p -s2 themill -s2-opt mapping=os9 -d1 os9.po
+
+# AD8088 com um disco rígido montado por você (MS-DOS)
+apple2-rust -model apple2ee -s5 ad8088 -h1 msdos.hdv
 
 # Disco rígido ProDOS no slot 7 com SmartPort
 apple2-rust -s7 hdc-sp -s7h1 meu.hdv

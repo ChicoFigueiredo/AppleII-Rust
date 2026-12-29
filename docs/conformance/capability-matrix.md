@@ -147,6 +147,22 @@ Estado de execução: SHA da `main` `469bf941deab932ab228169a7ffebddae1fc6854` (
 | Frontend web/WASM | núcleo | IMPLEMENTED (protótipo opt-in) | [wasm-estudo.md](wasm-estudo.md); crate `apple2-rust-web`; o núcleo compila para `wasm32-unknown-unknown` sem mudanças | Protótipo | #44 | P3 |
 | Desempenho determinístico | todos | IMPLEMENTED | crate `apple2-bench`, [performance.md](../../tests/conformance/reports/performance.md), `--check` do baseline | Sem hardware nem compilação fixos; não é comparação com o AppleWin | #38 | P1 |
 
+## Cartas com processador próprio e interface da 0.3.0
+
+Linhas acrescentadas em 29/12/2026, depois do SHA do cabeçalho. A evidência são os testes do repositório e o registro das issues; a matriz acima não foi medida de novo. O AppleWin não tem estas Cartas, então não há Oráculo para elas.
+
+| Componente | Modelo | Resultado | Evidência | Divergência | Issue Rust | Prioridade |
+|---|---|---|---|---|---|---|
+| Módulos de Carta (registro único) e CPU autônoma | todos | IMPLEMENTED | `apple2-rust/tests/card_modules.rs`; [arquitetura-cartas.md](../arquitetura-cartas.md). Falta o CA-05 (desempenho com a máquina ociosa) | Sem comparação | #116 (aberta) | P1 |
+| Núcleo 6809: instruções e ciclos de barramento | núcleo | PASS (contra vetores de terceiros); IMPLEMENTED (interrupções, `SYNC`, `CWAI`) | 315.000 vetores do núcleo do MAME, sem falha (registro da #117); `apple2-cpu6809/tests/singlestep.rs`, `instructions.rs` | Sem comparação com o AppleWin | #117 | P1 |
+| Núcleo 8088 | núcleo | PASS (contra vetores de terceiros, com 1 divergência conhecida) | 1.729.264 de 1.729.265 vetores SingleStepTests/8088 (registro da #118); `apple2-cpu8088/tests/singlestep.rs` | `lock cli` #1274 (só o IP); `tin_halt_tf` fora da conta; fila de prefetch não modelada | #118 | P1 |
+| PCPI Appli-Card (Z80B, CP/M) | ][+, //e | IMPLEMENTED | `apple2-cards/tests/applicard_cpm.rs`, `apple2-rust/tests/card_applicard.rs`; uso na janela no Linux (registro da #119) | Sem comparação; precisa de discos fora do Git | #119 | P1 |
+| The Mill (6809, OS-9) | ][+ | IMPLEMENTED | `apple2-rust/tests/themill_aceite.rs`; OS-9 na janela no Linux (registro da #120) | O 6502 roda em velocidade plena (na placa, cerca de 20%); a demonstração não roda no //e | #120 | P1 |
+| ALF AD8088 (8088, CP/M-86, MS-DOS 2.0) | //e | IMPLEMENTED | `apple2-cards/tests/ad8088_*.rs`, `apple2-rust/tests/card_ad8088.rs`; CP/M-86 e MS-DOS na janela no Linux ([ad8088.md](../cartas/ad8088.md)) | PROM própria, não é a original; DMA não rouba ciclos; `PRN` do port do MS-DOS não imprime | #121 | P1 |
+| Máquinas salvas e tela Máquinas com a placa-mãe | todos | IMPLEMENTED | `apple2-config/src/machines/tests.rs`, `apple2-rust/tests/machines_screens.rs`, `boards.rs` | Extensão | #126, #130 | P1 |
+| Arquivos `.star` e botões de estado | todos | IMPLEMENTED | `apple2-rust/tests/state_star.rs` | Extensão; o conteúdo é o YAML do AppleWin | #123 | P1 |
+| Janela com a interface nova no Windows e no macOS | todos | UNVERIFIED | Não testada | Tudo | #122 | P1 |
+
 ## Issues upstream sem componente próprio
 
 As 1.115 issues do AppleWin estão na [matriz de issues](applewin-issue-matrix.csv) com o estado de verificação de cada uma (resumo em [issue-audit.md](issue-audit.md)). Nenhuma issue fechada está em PASS sem teste. Nenhuma está UNVERIFIED: PASS 487, FAIL 6, BLOCKED 133, NOT_APPLICABLE 489.

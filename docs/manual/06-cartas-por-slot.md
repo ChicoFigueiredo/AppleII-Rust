@@ -1,6 +1,6 @@
 # Cartas por slot
 
-O Apple II tem sete Slots de expansão (1 a 7), o Slot 0 do ][ e do ][+ (para a Language Card) e, no //e, o Slot AUX. Cada Slot recebe uma Carta. Na linha de comando, `-sN nome` coloca uma Carta no slot N; na configuração, a aba de slots faz o mesmo.
+O Apple II tem sete Slots de expansão (1 a 7), o Slot 0 do ][ e do ][+ (para a Language Card) e, no //e, o Slot AUX. Cada Slot recebe uma Carta. Na linha de comando, `-sN nome` coloca uma Carta no slot N; na configuração, a aba de slots faz o mesmo. A tela **Machines** / **Máquinas** (primeira tecla da barra) mostra a placa-mãe com as Cartas nos slots, e dali também se coloca, troca ou tira uma Carta.
 
 ## Onde cada Carta pode ficar
 
@@ -24,7 +24,10 @@ O Apple II tem sete Slots de expansão (1 a 7), o Slot 0 do ][ e do ][+ (para a 
 | VidHD | `vidhd` | 1 |
 | Breakpoint card | `breakpointcard` | várias |
 | Uthernet, Uthernet II | veja a configuração | 1 |
-| Z80 SoftCard | veja a configuração | 1 |
+| Z80 SoftCard | `z80`, `softcard` | 1 |
+| PCPI Appli-Card | `applicard` | 1 |
+| The Mill (6809) | `themill` | 1 |
+| ALF AD8088 | `ad8088` | 1 |
 | 4Play, SNES MAX | veja a configuração | 1 |
 
 **Slot AUX** (apenas //e): vazio, 80 colunas (1 KiB), Extended 80 colunas (64 KiB) ou RamWorks III (até 16 MiB). Na linha de comando: `-aux empty|std80|ext80|rw3`. `-r N` escolhe RamWorks III com N bancos de 64K (1 a 256).
@@ -78,6 +81,34 @@ Um conversor digital-analógico de 8 bits (Software Automatic Mouth) que pode fi
 ## Z80 SoftCard
 
 Emula a Carta de CP/M com um Z80 completo. Normalmente nos slots 4 ou 5.
+Na linha de comando: `-sN z80` ou `-sN softcard`.
+
+## Cartas com processador próprio
+
+A SoftCard pede o barramento e para o 6502 enquanto o Z80 trabalha. As três Cartas abaixo têm uma **CPU autônoma**: o processador delas trabalha junto com o 6502. O AppleWin não tem nenhuma das três. Cada uma entra em qualquer slot de 1 a 7, uma de cada por Máquina. O programa não traz os discos de sistema delas.
+
+As opções de cada uma se escolhem na configuração ou, na linha de comando, com `-sN-opt chave=valor`. As ROMs podem ser trocadas por um arquivo seu (`rom-<nome>`); se o arquivo for inválido, vale a ROM embutida.
+
+### PCPI Appli-Card (StarCard)
+
+Um Z80B a 6 MHz com 64 KB de RAM própria, para o CP/M 2.2 da PCPI. Na linha de comando: `-s5 applicard`. A ROM de 2 KB pode ser trocada (`rom-boot`). Com o disco `STARCPM` no drive 1, o CP/M chega ao `A>`; um disco da SoftCard não serve para o boot, mas é lido no drive 2 (`DIR B:`). Detalhes em [Appli-Card](../cartas/appli-card.md).
+
+### The Mill (6809)
+
+A Stellation Two The Mill, com um 6809 no clock do Apple. Na linha de comando: `-s2 themill`. A opção `mapping` escolhe o mapa de memória: `original` (padrão) ou `os9`, o da placa-filha do OS-9 (`-s2-opt mapping=os9`). O soquete de ROM vem vazio; uma PROM de 2 KB ou 4 KB entra por `rom-socket`.
+
+A demonstração do disco da placa (`-DEMO1`) usa o vetor de interrupção do ][+ e não funciona no //e. Diferença em relação à placa real: o 6502 continua em velocidade plena enquanto o 6809 roda (na placa ele cai para cerca de 20%). Detalhes em [The Mill](../cartas/the-mill.md).
+
+### ALF AD8088
+
+Um coprocessador 8088 que roda o CP/M-86, o MS-DOS e os programas da ALF (por exemplo o `FTL`, que leva a matemática do Applesoft para a Carta). Na linha de comando: `-s5 ad8088`. A opção `ram` escolhe a memória: `plus` (padrão), `2k`, `8k`, `ad128k` ou `ad512k`; o CP/M-86 precisa de mais que a RAM da placa, e o padrão `plus` serve.
+
+A PROM embutida é própria do projeto, **não é a original da ALF**, e pode ser trocada por um arquivo de 2 KB ou 4 KB (`rom-prom`).
+
+- **CP/M-86:** sobe até `C>`.
+- **MS-DOS 2.0:** é o port de terceiros "Reboot Camp '83". Não vem com o programa: você monta a imagem de disco rígido no seu computador. Nesse port a impressora do DOS (`PRN`) não imprime.
+
+Como montar e abrir o MS-DOS e o que foi verificado: [AD8088](../cartas/ad8088.md).
 
 ## Relógios
 
