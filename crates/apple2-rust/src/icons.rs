@@ -28,6 +28,9 @@ pub enum Icon {
     CapsOnP8,
     /// Printer Center button (no AppleWin original).
     Printer,
+    /// Save / load state buttons (no AppleWin original).
+    SaveState,
+    LoadState,
 }
 
 macro_rules! svg {
@@ -37,7 +40,7 @@ macro_rules! svg {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 20] = [
+    pub const ALL: [Icon; 22] = [
         Icon::Help,
         Icon::Run,
         Icon::RunPravets,
@@ -58,6 +61,8 @@ impl Icon {
         Icon::CapsOnLat,
         Icon::CapsOnP8,
         Icon::Printer,
+        Icon::SaveState,
+        Icon::LoadState,
     ];
 
     /// File stem under `assets/ui/toolbar/`.
@@ -83,6 +88,8 @@ impl Icon {
             Icon::CapsOnLat => "caps-on-lat",
             Icon::CapsOnP8 => "caps-on-p8",
             Icon::Printer => "printer",
+            Icon::SaveState => "save-state",
+            Icon::LoadState => "load-state",
         }
     }
 
@@ -108,6 +115,8 @@ impl Icon {
             Icon::CapsOnLat => svg!("caps-on-lat"),
             Icon::CapsOnP8 => svg!("caps-on-p8"),
             Icon::Printer => svg!("printer"),
+            Icon::SaveState => svg!("save-state"),
+            Icon::LoadState => svg!("load-state"),
         }
     }
 

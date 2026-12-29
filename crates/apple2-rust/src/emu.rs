@@ -133,6 +133,10 @@ pub struct EmuStatus {
     /// Last user-visible message and a counter that changes whenever it does.
     pub message: String,
     pub message_seq: u64,
+    /// Outcome of the last save / load state, with the bare file name, for the on-screen notice.
+    pub notice: String,
+    pub notice_error: bool,
+    pub notice_seq: u64,
     /// Text screen from the last [`Command::CopyScreenText`] and a counter that changes with it.
     pub copied_text: String,
     pub copied_seq: u64,
@@ -266,6 +270,9 @@ pub struct Emulator {
     caps: bool,
     message: String,
     message_seq: u64,
+    notice: String,
+    notice_error: bool,
+    notice_seq: u64,
     copied_text: String,
     copied_seq: u64,
     mhz: f32,
@@ -335,6 +342,9 @@ impl Emulator {
             caps: settings_caps,
             message: String::new(),
             message_seq: 0,
+            notice: String::new(),
+            notice_error: false,
+            notice_seq: 0,
             copied_text: String::new(),
             copied_seq: 0,
             mhz: 0.0,
@@ -508,6 +518,9 @@ impl Emulator {
             mouse_available: self.mouse.available(),
             message: self.message.clone(),
             message_seq: self.message_seq,
+            notice: self.notice.clone(),
+            notice_error: self.notice_error,
+            notice_seq: self.notice_seq,
             copied_text: self.copied_text.clone(),
             copied_seq: self.copied_seq,
         }
@@ -570,29 +583,42 @@ impl Emulator {
             Ok(saved.warnings)
         });
         match r {
-            Ok(w) if w.is_empty() => self.say(format!("State saved: {}", path.display())),
-            Ok(w) => self.say(format!(
-                "State saved: {} ({})",
-                path.display(),
-                w.join("; ")
-            )),
-            Err(e) => self.say(format!("Save state failed: {e}")),
+            Ok(w) => self.report_state("State saved", path, &w),
+            Err(e) => self.report_state_error(format!("Save state failed: {e}")),
         }
     }
 
     pub fn load_state(&mut self, path: &Path) {
         match self.try_load_state(path) {
-            Ok(w) if w.is_empty() => self.say(format!("State loaded: {}", path.display())),
-            Ok(w) => self.say(format!(
-                "State loaded: {} ({})",
-                path.display(),
-                w.join("; ")
-            )),
-            Err(e) => self.say(format!("Load state failed: {e}")),
+            Ok(w) => self.report_state("State loaded", path, &w),
+            Err(e) => self.report_state_error(format!("Load state failed: {e}")),
         }
     }
 
-    /// Replaces the machine by the one in the `.aws.yaml` at `path`. Returns the loader's warnings.
+    /// Status line with the full path, on-screen notice with the file name.
+    fn report_state(&mut self, what: &str, path: &Path, warnings: &[String]) {
+        let tail = if warnings.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", warnings.join("; "))
+        };
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        self.notify(format!("{what}: {}{tail}", name.to_string_lossy()), false);
+        self.say(format!("{what}: {}{tail}", path.display()));
+    }
+
+    fn report_state_error(&mut self, msg: String) {
+        self.notify(msg.clone(), true);
+        self.say(msg);
+    }
+
+    fn notify(&mut self, msg: String, error: bool) {
+        self.notice = msg;
+        self.notice_error = error;
+        self.notice_seq += 1;
+    }
+
+    /// Replaces the machine by the one in the state file at `path`. Returns the loader's warnings.
     fn try_load_state(&mut self, path: &Path) -> Result<Vec<String>, String> {
         crate::state_io::check_loadable(path)?;
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;

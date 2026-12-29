@@ -4,10 +4,10 @@ Um save-state guarda o estado completo da Máquina num arquivo, a qualquer momen
 
 ## Como usar
 
-- **F11** salva o estado.
-- **F12** carrega o estado.
+- **F11**, ou o botão **Save state** da barra, salva o estado.
+- **F12**, ou o botão **Load state**, carrega o estado. Ctrl+F12 também.
 - Um arquivo de save-state arrastado para a janela, ou passado com `-load-state arquivo`, também é carregado.
-- A configuração tem o nome do arquivo (`savestate_filename`) e a opção de salvar o estado ao sair (`save_state_on_exit`).
+- A configuração tem o nome do arquivo de estado atual (`savestate_filename`) e a opção de salvar o estado ao sair (`save_state_on_exit`).
 
 Antes de salvar, as trilhas de disco modificadas são gravadas na imagem.
 
@@ -17,6 +17,37 @@ O estado inclui o Modelo, a memória principal e a AUX (80 colunas, Extended 80 
 
 Ainda não entram: a ROM F8 do Freeze, a ROM F8 alternativa, a ROM alternativa e a ROM de vídeo alternativa.
 
+## Exemplo: guardar um programa BASIC
+
+Digite o programa, aperte **F11** e aceite o nome sugerido. Mais tarde, mesmo depois de reiniciar o Apple II ou o emulador, aperte **F12** e escolha o arquivo: a Máquina volta ao ponto salvo, com o programa (`LIST`), as variáveis e o que estava na tela, sem precisar gravar nada em disco.
+
+## Nome e extensão do arquivo
+
+Ao salvar, o nome sugerido é sempre um nome novo com a data e a hora locais: `Save-State-AppleRust-yyyymmdd-hhmmss.star`. O diálogo abre na pasta do último estado salvo ou carregado.
+
+| Nome digitado | Arquivo gravado |
+|---|---|
+| `nome.star` ou `nome.aws.yaml` | igual |
+| `nome` (sem extensão) | `nome.star` |
+| `nome.aws` ou `nome.yaml` | `nome.aws.yaml` |
+| outra terminação (`nome.dsk`) | `nome.dsk.star` |
+
+Se o programa mudar o nome digitado e o resultado já existir, ele pergunta antes de substituir.
+
+`.star` e `.aws.yaml` têm o mesmo conteúdo; só o nome muda. Para abrir um `.star` no AppleWin, renomeie para `.aws.yaml`.
+
+## Salvar estado ao sair
+
+A opção "Save State On Exit" grava e reabre sozinha o **arquivo de estado atual**, que por padrão é `SaveState.aws.yaml` no diretório atual, ou o nome da imagem de disco rígido ou disquete inserida, no diretório dela.
+
+- Um arquivo `.star` salvo ou carregado (pelo diálogo, por `-load-state` ou arrastado) **não** vira o arquivo atual: é um ponto de retomada que o programa não sobrescreve sozinho. Ao sair, o estado vai para o arquivo atual, e é ele que reabre.
+- Um arquivo `.aws.yaml` escolhido no diálogo ou passado em `-load-state` passa a ser o atual, como no AppleWin.
+- Para que um `.star` seja o arquivo atual, informe-o no campo "Filename" das configurações (página Advanced).
+
+## Confirmação e erros
+
+Depois de salvar ou carregar, um aviso sobre a tela mostra o nome do arquivo (a linha de status mostra o caminho completo). Se falhar, o aviso mostra a causa; um arquivo corrompido é recusado e a sessão continua como estava.
+
 ## Formatos
 
 **Formato YAML do AppleWin (`.aws.yaml`).** O módulo `apple2-savestate` lê e grava o mesmo documento YAML legível do AppleWin (`File_hdr` versão 2, unidades `Apple2`, `Auxiliary Slot`, `Slots`, `Game I/O Connector` e `Miscellaneous`), com os mesmos nomes de chaves e versões de unidade. O AppleWin guarda o nome e o caminho absoluto de cada imagem de disco, o que permite mover o arquivo e redistribuí-lo.
@@ -25,7 +56,7 @@ Para o resultado ser exato, o gravador acrescenta ao documento um bloco extra, `
 
 O formato antigo `.aws` (versão 1) não é aceito, como no AppleWin atual. Para convertê-lo, abra-o no AppleWin 1.27.13 e salve de novo.
 
-**No programa.** F11 salva e F12 carrega (Ctrl+F12 também), sempre por um seletor de arquivos que começa no arquivo atual, como no AppleWin. Ao salvar, `.aws.yaml` é acrescentado se faltar. O arquivo padrão é `SaveState.aws.yaml` no diretório atual, ou o nome da imagem de disco rígido ou disquete inserida, no diretório dela. Também funcionam `-load-state arquivo`, soltar o arquivo na janela e a opção "Save State On Exit". As imagens de disco são procuradas no diretório do arquivo, no diretório atual e no diretório de discos configurado.
+**No programa.** As imagens de disco citadas num estado são procuradas no diretório do arquivo, no diretório atual e no diretório de discos configurado.
 
 ## Uthernet II
 

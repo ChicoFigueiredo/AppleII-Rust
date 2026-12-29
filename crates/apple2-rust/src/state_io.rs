@@ -1,4 +1,4 @@
-//! Save-states: AppleWin's `.aws.yaml` through `apple2-savestate`, plus the file-name and
+//! Save-states: AppleWin's YAML (`.star` or `.aws.yaml`) through `apple2-savestate`, plus the file-name and
 //! dialog behaviour of `Snapshot_*` (SaveState.cpp) and `SaveStateSelectImage`
 //! (PropertySheetHelper.cpp:187).
 
@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 /// `DEFAULT_SNAPSHOT_NAME` (SaveState.cpp:50).
 pub const DEFAULT_SNAPSHOT_NAME: &str = "SaveState.aws.yaml";
 const EXT: &str = ".aws.yaml";
+/// Our own extension. Same document as `.aws.yaml`; only the name differs.
+const STAR: &str = ".star";
 
 /// The `# Date-stamp:` header line.
 pub fn date_stamp() -> String {
@@ -49,23 +51,39 @@ pub fn save_machine_with_rgb(
     })
 }
 
-/// The "append .aws.yaml if it's not there" rules of `SaveStateSelectImage` (:218-247): `file`,
-/// `file.aws` and `file.yaml` all become `file.aws.yaml`.
-pub fn ensure_aws_yaml_ext(path: &Path) -> PathBuf {
+/// The name the save dialog suggests; `now` is the local time.
+pub fn snapshot_name(now: chrono::NaiveDateTime) -> String {
+    format!("Save-State-AppleRust-{}{STAR}", now.format("%Y%m%d-%H%M%S"))
+}
+
+/// A `.star` file: kept as the user saved it, never the file "save state on exit" writes over.
+pub fn is_snapshot(path: &Path) -> bool {
+    lower_name(path).ends_with(STAR)
+}
+
+fn lower_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+/// The extension rules of the save dialog: `.star` and `.aws.yaml` are kept, `.aws` and `.yaml`
+/// become `.aws.yaml` (`SaveStateSelectImage`, :218-247), anything else gets `.star` appended.
+pub fn ensure_state_ext(path: &Path) -> PathBuf {
     let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
         return path.to_path_buf();
     };
     let lower = name.to_ascii_lowercase();
-    let stem = if lower.ends_with(EXT) {
+    let new = if lower.ends_with(STAR) || lower.ends_with(EXT) {
         return path.to_path_buf();
     } else if lower.ends_with(".aws") {
-        &name[..name.len() - 4]
+        format!("{}{EXT}", &name[..name.len() - 4])
     } else if lower.ends_with(".yaml") {
-        &name[..name.len() - 5]
+        format!("{}{EXT}", &name[..name.len() - 5])
     } else {
-        &name[..]
+        format!("{name}{STAR}")
     };
-    path.with_file_name(format!("{stem}{EXT}"))
+    path.with_file_name(new)
 }
 
 /// `Snapshot_GetDefaultFilenameAndPath` (:168): the state file implied by the media plugged in,
@@ -113,34 +131,96 @@ pub fn default_state_path(settings: &Settings, current_dir: &Path) -> PathBuf {
     explicit.unwrap_or_else(|| current_dir.join(DEFAULT_SNAPSHOT_NAME))
 }
 
-/// Remembers the dialog's choice as the state file (`SaveStateUpdate`: the registry value).
-pub fn remember_path(settings: &mut Settings, path: &Path) -> Result<(), String> {
-    settings.storage.savestate_filename = Some(path.to_path_buf());
-    settings.save_default().map_err(|e| e.to_string())
+/// Records the dialog's choice. Every file is the "last used" one (the next dialog starts in its
+/// folder); only a non-`.star` file also becomes the current state file (`SaveStateUpdate`).
+/// Returns true if the current state file changed.
+pub fn note_used(settings: &mut Settings, path: &Path) -> bool {
+    settings.storage.savestate_last = Some(path.to_path_buf());
+    let current = !is_snapshot(path);
+    if current {
+        settings.storage.savestate_filename = Some(path.to_path_buf());
+    }
+    current
 }
 
-/// F11 (`save = true`) / F12 (`save = false`): the file dialog, starting at the current state
-/// file. Saving appends `.aws.yaml`; loading accepts any file.
-pub fn pick_file(save: bool, current: &Path) -> Option<PathBuf> {
-    let mut d = rfd::FileDialog::new()
-        .set_title(if save {
-            "Select Save State file"
-        } else {
-            "Select Save State file to load"
-        })
-        .add_filter("Save State files (*.aws.yaml)", &["yaml", "aws"])
-        .add_filter("All Files", &["*"]);
-    if let Some(dir) = current.parent().filter(|p| !p.as_os_str().is_empty()) {
+/// Folder and file name a dialog opens with: saving always suggests a new dated name, loading
+/// preselects the last used file.
+pub fn dialog_start(
+    save: bool,
+    settings: &Settings,
+    current_dir: &Path,
+    now: chrono::NaiveDateTime,
+) -> (Option<PathBuf>, String) {
+    let last = settings
+        .storage
+        .savestate_last
+        .clone()
+        .unwrap_or_else(|| default_state_path(settings, current_dir));
+    let dir = last
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf);
+    let name = if save {
+        snapshot_name(now)
+    } else {
+        last.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    (dir, name)
+}
+
+/// F11 (`save = true`) / F12 (`save = false`): the file dialog. `Ok(None)`: cancelled.
+pub fn pick_file(save: bool, settings: &Settings) -> Result<Option<PathBuf>, String> {
+    let (dir, name) = dialog_start(
+        save,
+        settings,
+        &std::env::current_dir().unwrap_or_default(),
+        chrono::Local::now().naive_local(),
+    );
+    let mut d = rfd::FileDialog::new().set_title(if save {
+        "Select Save State file"
+    } else {
+        "Select Save State file to load"
+    });
+    d = if save {
+        d.add_filter("AppleII-Rust state (*.star)", &["star"])
+            .add_filter("AppleWin state (*.aws.yaml)", &["yaml", "aws"])
+    } else {
+        d.add_filter(
+            "Save State files (*.star, *.aws.yaml)",
+            &["star", "yaml", "aws"],
+        )
+    };
+    d = d.add_filter("All Files", &["*"]).set_file_name(name);
+    if let Some(dir) = dir {
         d = d.set_directory(dir);
     }
-    if let Some(name) = current.file_name() {
-        d = d.set_file_name(name.to_string_lossy());
+    if !save {
+        return Ok(d.pick_file());
     }
-    if save {
-        d.save_file().map(|p| ensure_aws_yaml_ext(&p))
-    } else {
-        d.pick_file()
+    let Some(picked) = d.save_file() else {
+        return Ok(None);
+    };
+    let path = ensure_state_ext(&picked);
+    // The system dialog only confirmed the name as typed.
+    if path != picked && path.exists() && !confirm_replace(&path) {
+        return Err(format!(
+            "Save state cancelled: {} already exists",
+            path.display()
+        ));
     }
+    Ok(Some(path))
+}
+
+fn confirm_replace(path: &Path) -> bool {
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("Replace file?")
+        .set_description(format!("{} already exists. Replace it?", path.display()))
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show()
+        == rfd::MessageDialogResult::Yes
 }
 
 /// Builds what a loaded state needs from the host: disk images found next to the state file,
@@ -267,11 +347,8 @@ pub fn check_loadable(path: &Path) -> Result<(), String> {
 }
 
 pub fn is_state_file(path: &Path) -> bool {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
-    name.ends_with(EXT) || name.ends_with(".aws") || name.ends_with(".yaml")
+    let name = lower_name(path);
+    name.ends_with(STAR) || name.ends_with(".aws") || name.ends_with(".yaml")
 }
 
 #[cfg(test)]
@@ -279,15 +356,60 @@ mod tests {
     use super::*;
     use apple2_config::card::DriveSpec;
 
+    fn time() -> chrono::NaiveDateTime {
+        chrono::NaiveDate::from_ymd_opt(2026, 1, 9)
+            .unwrap()
+            .and_hms_opt(7, 5, 3)
+            .unwrap()
+    }
+
+    #[test]
+    fn suggested_name_is_dated_and_valid_on_windows() {
+        let n = snapshot_name(time());
+        assert_eq!(n, "Save-State-AppleRust-20260109-070503.star");
+        assert!(!n.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*']));
+    }
+
     #[test]
     fn extension_rules() {
         // Compare as paths: on Windows the joined separator is `\`.
-        let e = |s: &str| ensure_aws_yaml_ext(Path::new(s));
-        assert_eq!(e("/x/file"), Path::new("/x/file.aws.yaml"));
+        let e = |s: &str| ensure_state_ext(Path::new(s));
+        assert_eq!(e("/x/file"), Path::new("/x/file.star"));
+        assert_eq!(e("/x/file.star"), Path::new("/x/file.star"));
+        assert_eq!(e("/x/file.STAR"), Path::new("/x/file.STAR"));
         assert_eq!(e("/x/file.aws"), Path::new("/x/file.aws.yaml"));
         assert_eq!(e("/x/file.yaml"), Path::new("/x/file.aws.yaml"));
         assert_eq!(e("/x/file.aws.yaml"), Path::new("/x/file.aws.yaml"));
-        assert_eq!(e("/x/file.dsk"), Path::new("/x/file.dsk.aws.yaml"));
+        assert_eq!(e("/x/file.dsk"), Path::new("/x/file.dsk.star"));
+        assert!(is_state_file(Path::new("a.Star")));
+        assert!(is_state_file(Path::new("a.aws.yaml")));
+        assert!(!is_state_file(Path::new("a.dsk")));
+    }
+
+    #[test]
+    fn a_snapshot_never_becomes_the_current_state_file() {
+        let cwd = Path::new("/cwd");
+        let mut s = Settings::default();
+        assert!(!note_used(&mut s, Path::new("/snaps/one.star")));
+        assert_eq!(s.storage.savestate_filename, None);
+        assert_eq!(
+            default_state_path(&s, cwd),
+            Path::new("/cwd/SaveState.aws.yaml")
+        );
+        // the dialogs follow the last used file; saving suggests a new name every time
+        assert_eq!(
+            dialog_start(true, &s, cwd, time()),
+            (Some("/snaps".into()), snapshot_name(time()))
+        );
+        assert_eq!(
+            dialog_start(false, &s, cwd, time()),
+            (Some("/snaps".into()), "one.star".into())
+        );
+        assert!(note_used(&mut s, Path::new("/saves/mine.aws.yaml")));
+        assert_eq!(
+            default_state_path(&s, cwd),
+            Path::new("/saves/mine.aws.yaml")
+        );
     }
 
     #[test]

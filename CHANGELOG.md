@@ -3,6 +3,7 @@
 ## Não lançado
 
 ### Adicionado
+- **Botões Save state e Load state** na barra (mesmas ações de F11 e F12) e arquivos **`.star`** (#123): ao salvar, o nome sugerido é `Save-State-AppleRust-yyyymmdd-hhmmss.star`, na hora local; o conteúdo é o mesmo YAML de antes e `.aws.yaml` continua abrindo e podendo ser salvo. Um `.star` nunca vira o arquivo de "Save State On Exit". Um aviso na tela confirma o nome do arquivo ou mostra a causa do erro.
 - **Módulos de Carta** (ADR 0009, [docs/arquitetura-cartas.md](docs/arquitetura-cartas.md), #116): um registro único descreve cada Carta para as telas, a linha de comando, o TOML e o save-state. Cartas novas aceitam `-sN <nome>`, `-sN-opt chave=valor` e ROM trocável por arquivo do usuário (`rom-<nome>`), com volta à embutida se o arquivo for inválido.
 - **CPU autônoma**: o núcleo passa a suportar Cartas com processador próprio que trabalha junto com o 6502.
 - `-sN z80` e `-sN softcard` na linha de comando.
