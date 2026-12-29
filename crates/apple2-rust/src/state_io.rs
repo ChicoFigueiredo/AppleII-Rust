@@ -155,26 +155,7 @@ pub struct StateHost<'a> {
 }
 
 fn card_type_of(name: &str) -> Option<CardType> {
-    Some(match name {
-        "Disk II" => CardType::Disk2,
-        "Super Serial Card" => CardType::Ssc,
-        "Mockingboard C" => CardType::MockingboardC,
-        "Phasor" => CardType::Phasor,
-        "MEGA Audio" => CardType::MegaAudio,
-        "SD Music" => CardType::SdMusic,
-        "Generic Printer" => CardType::GenericPrinter,
-        "Hard Disk Controller" => CardType::GenericHdd,
-        "Mouse Card" => CardType::MouseInterface,
-        "Z80 SoftCard" => CardType::Z80,
-        "SAM" => CardType::Sam,
-        "Uthernet" => CardType::Uthernet,
-        "Uthernet II" => CardType::Uthernet2,
-        "4Play" => CardType::FourPlay,
-        "SNES MAX" => CardType::SnesMax,
-        "VidHD" => CardType::VidHd,
-        "Breakpoint" => CardType::BreakpointCard,
-        _ => return None,
-    })
+    apple2_cardkit::by_card_name(name).map(|m| CardType::from_id(m.id))
 }
 
 impl LoadHost for StateHost<'_> {
@@ -218,6 +199,10 @@ impl LoadHost for StateHost<'_> {
         // Media comes from the state, not from the settings: only the host-bound options carry over.
         let spec = match ty {
             CardType::Disk2 | CardType::GenericHdd => SlotCardSpec::new(ty),
+            // A module may sit in several slots with different options: its own slot first.
+            CardType::Module(_) if self.settings.slot(usize::from(slot)).card_type() == ty => {
+                self.settings.slot(usize::from(slot)).clone()
+            }
             _ => self
                 .settings
                 .slots

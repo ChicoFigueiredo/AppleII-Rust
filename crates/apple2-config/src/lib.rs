@@ -7,6 +7,7 @@ pub mod card;
 pub mod cmdline;
 pub mod import;
 pub mod machine;
+pub mod modules;
 pub mod registry_map;
 pub mod roms;
 pub mod settings;

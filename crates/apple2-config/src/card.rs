@@ -2,14 +2,15 @@
 //!
 //! This crate only *describes* cards; the frontend's card factory builds them.
 
+use apple2_cardkit::{Module, Options};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// `SS_CARDTYPE` with AppleWin's numeric values (Card.h:7-33; saved to the registry, never reorder).
+/// `SS_CARDTYPE` in AppleWin's order (Card.h:7-33): the position is the value saved to its
+/// registry, never reorder. Everything else about a card is in its [`Module`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[repr(u32)]
 pub enum CardType {
-    Empty = 0,
+    Empty,
     Disk2,
     Ssc,
     MockingboardC,
@@ -35,6 +36,8 @@ pub enum CardType {
     MegaAudio,
     SdMusic,
     BreakpointCard,
+    /// A card module AppleWin does not have (no AppleWin value), by [`Module::id`].
+    Module(&'static str),
 }
 
 impl CardType {
@@ -75,8 +78,26 @@ impl CardType {
         Self::ALL.get(v as usize).copied()
     }
 
+    /// AppleWin's value; `u32::MAX` for a module it does not have.
     pub fn value(self) -> u32 {
-        self as u32
+        Self::ALL
+            .iter()
+            .position(|&c| c == self)
+            .map_or(u32::MAX, |v| v as u32)
+    }
+
+    /// The type whose module is `id`.
+    pub fn from_id(id: &'static str) -> CardType {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|c| c.name() == id)
+            .unwrap_or(CardType::Module(id))
+    }
+
+    /// The registry entry (None only for a module that is not registered).
+    pub fn module(self) -> Option<&'static Module> {
+        apple2_cardkit::find(self.name())
     }
 
     /// Canonical short name (the spelling used by `-sN <card>` where AppleWin has one).
@@ -109,6 +130,7 @@ impl CardType {
             MegaAudio => "megaaudio",
             SdMusic => "sdmusic",
             BreakpointCard => "breakpointcard",
+            Module(id) => id,
         }
     }
 }
@@ -452,6 +474,13 @@ pub enum SlotCardSpec {
     },
     VidHd,
     BreakpointCard,
+    /// Any card of the module registry that AppleWin does not have.
+    Module {
+        /// [`Module::id`].
+        id: String,
+        #[serde(default)]
+        options: Options,
+    },
 }
 
 /// TOML has no null: `[Option<PathBuf>; N]` is stored as strings, empty = none.
@@ -547,6 +576,10 @@ impl SlotCardSpec {
             },
             C::VidHd => S::VidHd,
             C::BreakpointCard => S::BreakpointCard,
+            C::Module(id) => S::Module {
+                id: id.into(),
+                options: Options::new(),
+            },
         }
     }
 
@@ -580,6 +613,7 @@ impl SlotCardSpec {
             S::SnesMax { .. } => C::SnesMax,
             S::VidHd => C::VidHd,
             S::BreakpointCard => C::BreakpointCard,
+            S::Module { id, .. } => C::Module(apple2_cardkit::find(id).map_or("unknown", |m| m.id)),
         }
     }
 
@@ -658,6 +692,42 @@ mod tests {
                 v
             );
         }
+    }
+
+    #[test]
+    fn every_applewin_card_is_in_the_registry() {
+        for v in 0..26 {
+            let ty = CardType::from_value(v).unwrap();
+            let m = ty.module().unwrap_or_else(|| panic!("{ty:?}"));
+            assert!(m.build.is_none());
+            assert_eq!(CardType::from_id(m.id), ty);
+        }
+        for m in apple2_cardkit::all() {
+            let ty = CardType::from_id(m.id);
+            assert_eq!(
+                matches!(ty, CardType::Module(_)),
+                m.build.is_some(),
+                "{}",
+                m.id
+            );
+        }
+    }
+
+    #[test]
+    fn module_spec_round_trips_through_toml() {
+        use apple2_cardkit::OptionValue;
+        let spec = SlotCardSpec::Module {
+            id: "anything".into(),
+            options: [
+                ("on".to_string(), OptionValue::Bool(true)),
+                ("size".to_string(), OptionValue::Int(64)),
+                ("rom-boot".to_string(), OptionValue::Text("/x y.rom".into())),
+            ]
+            .into(),
+        };
+        let text = toml::to_string(&spec).unwrap();
+        assert!(text.starts_with("card = \"Module\""), "{text}");
+        assert_eq!(toml::from_str::<SlotCardSpec>(&text).unwrap(), spec);
     }
 
     #[test]
