@@ -190,19 +190,19 @@ impl Cpu {
         let lo = bus.read(VEC_RESET) as u16;
         let hi = bus.read(VEC_RESET + 1) as u16;
         self.pc = lo | (hi << 8);
-        self.cycles += 7;
+        self.cycles = self.cycles.wrapping_add(7);
     }
 
     #[inline]
     fn idle<B: Bus>(&mut self, bus: &mut B) {
-        self.cycles += 1;
+        self.cycles = self.cycles.wrapping_add(1);
         bus.tick();
     }
 
     #[inline]
     fn rd<B: Bus>(&mut self, bus: &mut B, addr: u16) -> u8 {
         let v = bus.read(addr);
-        self.cycles += 1;
+        self.cycles = self.cycles.wrapping_add(1);
         bus.tick();
         v
     }
@@ -210,7 +210,7 @@ impl Cpu {
     #[inline]
     fn wr<B: Bus>(&mut self, bus: &mut B, addr: u16, v: u8) {
         bus.write(addr, v);
-        self.cycles += 1;
+        self.cycles = self.cycles.wrapping_add(1);
         bus.tick();
     }
 
@@ -746,7 +746,7 @@ impl Cpu {
             self.idle(bus);
             self.idle(bus);
             self.interrupt(bus, VEC_NMI, false);
-            return (self.cycles - start) as u32;
+            return self.cycles.wrapping_sub(start) as u32;
         }
         if self.irq {
             self.waiting = false;
@@ -754,7 +754,7 @@ impl Cpu {
                 self.idle(bus);
                 self.idle(bus);
                 self.interrupt(bus, VEC_IRQ, false);
-                return (self.cycles - start) as u32;
+                return self.cycles.wrapping_sub(start) as u32;
             }
         }
         if self.waiting {
@@ -766,7 +766,7 @@ impl Cpu {
         self.opcode = opcode;
         bus.opcode_fetched(op_pc, opcode);
         self.execute(bus, opcode);
-        (self.cycles - start) as u32
+        self.cycles.wrapping_sub(start) as u32
     }
 
     fn execute<B: Bus>(&mut self, bus: &mut B, opcode: u8) {
