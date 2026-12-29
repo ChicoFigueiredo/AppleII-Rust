@@ -14,6 +14,7 @@ pub mod pia6821;
 pub mod snesmax;
 pub mod softcard;
 pub mod state;
+pub mod themill;
 pub mod thunderclock;
 pub mod time;
 pub mod vidhd;

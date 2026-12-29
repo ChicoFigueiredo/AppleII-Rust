@@ -127,6 +127,7 @@ version = "0.1.0"
 dependencies = [
  "apple2-core",
  "apple2-cpu",
+ "apple2-cpu6809",
  "apple2-roms",
  "apple2-video",
  "serde",
