@@ -6,6 +6,7 @@ pub mod app;
 pub mod audio;
 pub mod backend;
 pub mod benchmark;
+pub mod boards;
 pub mod debug_view;
 pub mod disk_ui;
 pub mod emu;

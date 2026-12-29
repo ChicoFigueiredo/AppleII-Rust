@@ -29,6 +29,10 @@ const SAME_EVERYWHERE: &[(&str, &str)] = &[
     ("Super Serial Card", "product, card and model names (CA-05)"),
     ("Saturn", "product, card and model names (CA-05)"),
     ("RamWorks III", "product, card and model names (CA-05)"),
+    (
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {} {}\">",
+        "SVG markup of the board drawings; the letters in the drawings are part numbers",
+    ),
     ("RamWorks III:", "product, card and model names (CA-05)"),
     ("Mockingboard", "product, card and model names (CA-05)"),
     ("Phasor", "product, card and model names (CA-05)"),

@@ -280,6 +280,29 @@ fn settings_pages() {
     }
 }
 
+/// The end of the Configuration page, where the Theme and Language choices are.
+#[test]
+fn settings_interface_section() {
+    for (theme, t) in themes() {
+        for (window, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
+            let mut host = Host::new(window, ppp, theme);
+            let set = defaults();
+            let mut m = Main::new(&set);
+            m.ui.settings.open_at(&set, "Configuration");
+            m.settle(&mut host);
+            let wheel = egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -5000.0),
+                modifiers: egui::Modifiers::NONE,
+            };
+            let over = egui::Event::PointerMoved(egui::pos2(window[0] / 2.0, window[1] / 2.0));
+            host.frame(vec![over, wheel], |c| m.draw(c));
+            m.shot(&mut host, &format!("settings-interface{s}-{t}"));
+            assert!(host.has_text(lang::current().language_label()), "{s} {t}");
+        }
+    }
+}
+
 #[test]
 fn card_dialogs() {
     for (theme, t) in themes() {

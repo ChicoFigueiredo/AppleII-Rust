@@ -921,6 +921,7 @@ mod tests {
 
     #[test]
     fn the_setup_bar_and_status_bar_name_the_chosen_printer() {
+        lang::isolate_thread(lang::Lang::Pt);
         for model in ALL_MODELS {
             let mut vm = demo_view_model(1);
             vm.setup.options.model = model;
@@ -937,6 +938,7 @@ mod tests {
 
     #[test]
     fn a_version_is_described_with_its_printer() {
+        lang::isolate_thread(lang::Lang::Pt);
         let mut o = RenderOptions {
             ink: InkColor::Blue,
             ..RenderOptions::default()

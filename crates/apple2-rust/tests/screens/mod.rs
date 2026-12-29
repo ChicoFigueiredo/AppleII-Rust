@@ -122,13 +122,54 @@ impl Host {
     }
 
     /// Clicks the topmost widget whose text is exactly `text`.
-    pub fn click(&mut self, text: &str, mut run: impl FnMut(&Context)) {
+    pub fn click(&mut self, text: &str, run: impl FnMut(&Context)) {
         let (_, r) = self
             .texts()
             .into_iter()
             .rfind(|(t, _)| t == text)
             .unwrap_or_else(|| panic!("no `{text}` on screen: {:?}", self.texts()));
-        let pos = r.center();
+        self.click_at(r.center(), run);
+    }
+
+    /// Clicks `text` after turning the wheel over its scrolling panel until it is in sight.
+    #[allow(dead_code)] // the Machines screens only
+    pub fn click_scrolled(&mut self, text: &str, mut run: impl FnMut(&Context)) {
+        fn walk(s: &egui::Shape, clip: Rect, text: &str, out: &mut Option<(Rect, Rect)>) {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => {
+                    *out = Some((t.galley.rect.translate(t.pos.to_vec2()), clip));
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, text, out)),
+                _ => {}
+            }
+        }
+        for _ in 0..60 {
+            let mut found = None;
+            for c in &self.shapes {
+                walk(&c.shape, c.clip_rect, text, &mut found);
+            }
+            let (r, clip) = found.unwrap_or_else(|| panic!("no `{text}`: {:?}", self.texts()));
+            let window = Rect::from_min_size(Pos2::ZERO, self.size);
+            if clip.contains_rect(r) && window.contains_rect(r) {
+                return self.click_at(r.center(), run);
+            }
+            // the row is cut by its own rectangle, which is as wide as the panel
+            let over = Pos2::new(r.center().x, window.center().y);
+            let down = r.center().y > window.center().y;
+            let wheel = Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: Vec2::new(0.0, if down { -40.0 } else { 40.0 }),
+                modifiers: Modifiers::NONE,
+            };
+            self.frame(vec![Event::PointerMoved(over)], &mut run);
+            self.frame(vec![wheel], &mut run);
+            self.frame(vec![], &mut run);
+        }
+        panic!("`{text}` never came into sight");
+    }
+
+    /// Clicks whatever is at `pos`.
+    pub fn click_at(&mut self, pos: Pos2, mut run: impl FnMut(&Context)) {
         let button = |pressed| Event::PointerButton {
             pos,
             button: PointerButton::Primary,

@@ -115,6 +115,10 @@ pub fn set_model(s: &mut Settings, model: Model) {
 
 /// Name shown in the slot drop-downs (AppleWin `Card::GetCardName`).
 pub fn card_name(ty: CardType) -> &'static str {
+    // the empty slot is not a card: its name is translated (CA-05 keeps the cards')
+    if ty == CardType::Empty {
+        return lang::current().empty();
+    }
     ty.module()
         .map_or(lang::current().unknown_module(), |m| m.label)
 }

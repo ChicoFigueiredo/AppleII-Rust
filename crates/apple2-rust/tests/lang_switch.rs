@@ -46,6 +46,18 @@ impl Main {
     }
 }
 
+/// Scrolls the open page to its end, where the Interface section is.
+fn scroll_down(host: &mut Host, m: &mut Main) {
+    let wheel = egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -5000.0),
+        modifiers: egui::Modifiers::NONE,
+    };
+    let over = egui::Event::PointerMoved(egui::pos2(SIZE[0] / 2.0, SIZE[1] / 2.0));
+    host.frame(vec![over, wheel], |c| m.draw(c));
+    m.settle(host);
+}
+
 fn place(host: &Host, text: &str) -> egui::Pos2 {
     let found = host.texts().into_iter().find(|(t, _)| t == text);
     found
@@ -69,6 +81,7 @@ fn choosing_a_language_changes_the_screen_and_is_saved() {
     assert!(window.is_some(), "the dialog keeps a fixed id");
 
     // the combo of the Interface section
+    scroll_down(&mut host, &mut m);
     host.click(Lang::En.language_name(Language::System), |c| m.draw(c));
     m.settle(&mut host);
     host.click("Português", |c| m.draw(c));

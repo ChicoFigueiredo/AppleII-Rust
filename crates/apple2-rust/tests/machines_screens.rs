@@ -1,14 +1,18 @@
 //! The Machines dialog without a window. `UI_SCREENS_OUT=<dir>` also saves the PNGs. One test:
-//! the interface language is global.
+//! the interface language is global. The drawing of the motherboard shows when the window has
+//! room (1280x720); at 200% the dialog is the list alone.
 
 #[allow(dead_code)]
 mod screens;
 
 use apple2_config::machines::MachineStore;
 use apple2_config::settings::Language;
-use apple2_config::Settings;
+use apple2_config::{CardType, Settings};
+use apple2_rust_shell::boards::Spot;
 use apple2_rust_shell::lang::{self, Lang};
 use apple2_rust_shell::machines::builtin_name;
+use apple2_rust_shell::machines_dialog::board::{about, card_at};
+use apple2_rust_shell::machines_dialog::View;
 use apple2_rust_shell::ui::{UiEvent, UiState};
 use apple2_rust_shell::video::Frame;
 use egui::{Context, Theme};
@@ -59,6 +63,115 @@ impl Main {
         host.click(text, |c| self.draw(c));
         self.settle(host);
     }
+
+    /// Clicks a card of the inspector, which may be further down its panel.
+    fn click_card(&mut self, host: &mut Host, name: &str) {
+        host.click_scrolled(name, |c| self.draw(c));
+        self.settle(host);
+    }
+
+    /// Clicks the middle of `spot` in the drawing of the motherboard.
+    fn click_spot(&mut self, host: &mut Host, spot: Spot) {
+        let at = self.ui.machines.spot_rect(spot).expect("spot on the board");
+        host.click_at(at.center(), |c| self.draw(c));
+        self.settle(host);
+    }
+
+    fn card(&self, spot: Spot) -> CardType {
+        card_at(&self.ui.machines.draft().unwrap(), spot)
+    }
+}
+
+/// The drawing: choose a slot, add a card, see it in the list, take it out; the auxiliary slot;
+/// the keyboard on the slot numbers.
+fn board(m: &mut Main, host: &mut Host, l: Lang, tag: &str) {
+    let window = host.size;
+    assert!(host.has_text(l.view_board()) && host.has_text(l.view_list()));
+    assert!(m.ui.machines.spot_rect(Spot::Slot(0)).is_none(), "a //e");
+    let free = (1..8)
+        .find(|&n| m.card(Spot::Slot(n)) == CardType::Empty)
+        .unwrap();
+    let spot = Spot::Slot(free);
+    for s in (1..8).map(Spot::Slot).chain([Spot::Aux]) {
+        for r in [m.ui.machines.spot_rect(s), m.ui.machines.spot_badge(s)] {
+            let r = r.unwrap_or_else(|| panic!("{tag}: {s:?} is not drawn"));
+            assert!(
+                r.min.x >= 0.0 && r.min.y >= 0.0 && r.max.x <= window.x && r.max.y <= window.y,
+                "{tag}: {s:?} at {r:?}"
+            );
+            assert!(
+                r.width() >= 20.0 && r.height() >= 18.0,
+                "{tag}: {s:?} {r:?}"
+            );
+        }
+    }
+
+    m.click_spot(host, spot);
+    assert_eq!(m.ui.machines.spot(), spot);
+    assert!(host.has_text(&l.slot_name(free).to_uppercase()), "{tag}");
+    assert!(host.has_text(l.about_empty()), "{tag}");
+    m.shot(host, &format!("machines-board-empty-{tag}"));
+
+    m.click_card(host, "Phasor");
+    assert_eq!(m.card(spot), CardType::Phasor, "{tag}");
+    assert!(host.has_text(about(l, CardType::Phasor)), "{tag}");
+    m.shot(host, &format!("machines-board-card-{tag}"));
+
+    // the list tells the same, with the same slot chosen
+    m.click(host, l.view_list());
+    assert_eq!(m.ui.machines.view(), View::List);
+    assert!(m.ui.machines.spot_rect(spot).is_none());
+    assert!(host.has_text("Phasor"), "{tag}");
+    m.shot(host, &format!("machines-board-list-{tag}"));
+    m.click(host, l.view_board());
+
+    // on the card itself, which is wider than the bare connector was
+    m.click_spot(host, Spot::Slot(1));
+    assert_eq!(m.ui.machines.spot(), Spot::Slot(1));
+    m.click_spot(host, spot);
+    assert_eq!(m.ui.machines.spot(), spot);
+    m.click(host, l.remove_card());
+    assert_eq!(m.card(spot), CardType::Empty, "{tag}");
+
+    m.click_spot(host, Spot::Aux);
+    assert_eq!(m.ui.machines.spot(), Spot::Aux);
+    assert!(host.has_text(&l.aux_slot().to_uppercase()), "{tag}");
+    assert!(host.has_text(about(l, CardType::Extended80Col)), "{tag}");
+    m.shot(host, &format!("machines-board-aux-{tag}"));
+    m.click_card(host, "RamWorks III");
+    assert_eq!(m.card(Spot::Aux), CardType::RamWorksIII, "{tag}");
+    m.click(host, l.remove_card());
+    assert_eq!(m.card(Spot::Aux), CardType::Empty, "{tag}");
+
+    // keyboard: Tab reaches the slot numbers and Enter chooses
+    let badges: Vec<(Spot, egui::Rect)> = (1..8)
+        .map(Spot::Slot)
+        .map(|s| (s, m.ui.machines.spot_badge(s).unwrap()))
+        .collect();
+    let mut reached = None;
+    for _ in 0..80 {
+        host.key(egui::Key::Tab, |c| m.draw(c));
+        let focus = host.ctx.memory(|mem| mem.focused());
+        let rect = focus
+            .and_then(|id| host.ctx.read_response(id))
+            .map(|r| r.rect);
+        reached = badges.iter().find(|b| Some(b.1) == rect).map(|b| b.0);
+        if reached.is_some_and(|s| s != m.ui.machines.spot()) {
+            break;
+        }
+    }
+    let reached = reached.unwrap_or_else(|| panic!("{tag}: Tab never reached a slot"));
+    m.shot(host, &format!("machines-board-focus-{tag}"));
+    host.key(egui::Key::Enter, |c| m.draw(c));
+    m.settle(host);
+    assert_eq!(m.ui.machines.spot(), reached, "{tag}");
+    assert!(m.ui.machines.open, "Enter on a slot is not the main button");
+}
+
+impl Main {
+    fn list(&mut self) {
+        self.ui.machines.set_view(View::List);
+    }
 }
 
 fn setup(tag: &str, language: Lang) -> (PathBuf, MachineStore, Settings) {
@@ -94,6 +207,10 @@ fn machines_dialog() {
                 let mut host = Host::new(window, ppp, theme);
                 let mut m = Main::new(&store, &set);
                 m.shot(&mut host, &format!("machines-{tag}"));
+                // the drawing only where it fits
+                let drawn = m.ui.machines.spot_rect(Spot::Slot(1)).is_some();
+                assert_eq!(drawn, ppp == 1.0, "{tag}");
+                assert_eq!(host.has_text(l.view_board()), drawn, "{tag}");
                 for b in [l.use_machine(), l.save(), l.cancel(), l.machines_restore()] {
                     let found = host.texts().into_iter().find(|(x, _)| x == b);
                     let (_, r) = found.unwrap_or_else(|| panic!("{tag}: no {b}"));
@@ -112,12 +229,31 @@ fn machines_dialog() {
                     m.ui.machines.select(id.into());
                     m.shot(&mut host, &format!("machines-{name}-{tag}"));
                     assert!(host.has_text(l.use_machine()), "{id}");
+                    // The Mill is on an Apple ][ Plus: slot 0 and no auxiliary slot
+                    let slot0 = m.ui.machines.spot_rect(Spot::Slot(0)).is_some();
+                    let aux = m.ui.machines.spot_rect(Spot::Aux).is_some();
+                    assert_eq!(
+                        (slot0, aux),
+                        (drawn && name == "mill", drawn && name != "mill")
+                    );
+                }
+                if drawn {
+                    m.list();
+                    m.shot(&mut host, &format!("machines-list-{tag}"));
+                    assert!(host.has_text(l.view_board()), "{tag}");
                 }
             }
 
             let tag = format!("{lang_tag}-{t}");
             let mut host = Host::new([1280.0, 720.0], 1.0, theme);
             let mut m = Main::new(&store, &set);
+            m.settle(&mut host);
+            board(&mut m, &mut host, l, &tag);
+
+            let tag = format!("{lang_tag}-{t}");
+            let mut host = Host::new([1280.0, 720.0], 1.0, theme);
+            let mut m = Main::new(&store, &set);
+            m.list();
             m.settle(&mut host);
             m.click(&mut host, l.machine_new());
             m.shot(&mut host, &format!("machines-name-{tag}"));

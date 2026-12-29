@@ -267,6 +267,8 @@ impl SettingsDialog {
 
     fn page_configuration(&mut self, ui: &mut Ui, integer_scale: &mut bool, ev: &mut Vec<UiEvent>) {
         let t = lang::current();
+        // on a narrow window the checkbox goes under the model, or it would widen the page
+        let narrow = ui.available_width() < 480.0;
         form_row(ui, t.model_label(), |ui| {
             let mut choice = ModelChoice::of(self.draft.machine.model);
             let items: Vec<(ModelChoice, &'static str)> =
@@ -275,8 +277,15 @@ impl SettingsDialog {
                 let m = model::model_for_choice(choice, self.draft.machine.model);
                 model::set_model(&mut self.draft, m);
             }
-            checkbox(ui, &mut self.draft.misc.confirm_reboot, t.confirm_reboot());
+            if !narrow {
+                checkbox(ui, &mut self.draft.misc.confirm_reboot, t.confirm_reboot());
+            }
         });
+        if narrow {
+            form_row(ui, "", |ui| {
+                checkbox(ui, &mut self.draft.misc.confirm_reboot, t.confirm_reboot());
+            });
+        }
         form_row(ui, t.master_volume(), |ui| {
             self.volume_slider(ui, ev);
         });

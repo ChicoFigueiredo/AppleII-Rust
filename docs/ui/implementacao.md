@@ -95,19 +95,47 @@ Ordem e grupos: `Machines` (ver seção 1.1; sem atalho) | `Help` | `Run` | `Dri
   (`KEY_GROUP_GAP_TIGHT`; 1280x720 continua com as teclas nomeadas). Se as compactas não cabem
   (200% em 1280x720), usam 1 entre teclas, 2 entre grupos e margem 2 (`KEY_GAP_TIGHT`).
 
-### 1.1. Máquinas (`machines_dialog.rs`)
+### 1.1. Máquinas (`machines_dialog.rs`, `machines_dialog/board.rs`, `boards.rs`)
 
-Testes de tela: `tests/machines_screens.rs`. Diálogo de 900 x 600, menor se a janela for menor.
+Testes de tela: `tests/machines_screens.rs`; dos desenhos: `tests/boards.rs`. Diálogo de
+980 x 680, menor se a janela for menor.
 
 - Esquerda (até 260, fundo `rail`): `list_item` com lâmpada (`led-read` na máquina em uso,
   `led-off` nas outras) e os estados `In use`, `Changed`, `Damaged file`. Embaixo, `New`,
   `Duplicate`, `Rename`, `Delete` e `Restore built-in machines`.
-- Direita (rola): nome, dica do disco a inserir (`notice` de informação), Modelo, memória
-  auxiliar, os oito slots (com `Remove` e, nos discos, `Choose...` e ejetar) e as Cartas não
-  colocadas no slot escolhido; as que não cabem ficam desabilitadas com o motivo
-  (`settings::model::unfit`, sobre `slot_choices`).
+- Direita, em cima: o nome e, quando o lado direito tem pelo menos 620 x 480 pt, as abas
+  `Motherboard` e `List` (`widgets::tab`). A escolha fica de uma abertura para a outra. Sem
+  espaço (200% em 1280x720, por exemplo) não há abas: só a lista.
+- **Motherboard** (padrão): coluna de até 350 com a placa-mãe do Modelo (`boards::board`,
+  escala até 0,36 pt por unidade, menor se faltar altura) e, atrás dela, a fila de números dos
+  slots (24 x 20); no //e, o selo `AUX` fica junto do conector auxiliar. Clicar no conector, na
+  Carta ou no número escolhe o lugar; Tab chega aos números e Enter ou Espaço escolhe. À
+  direita, rolando: dica do disco a inserir, Modelo, memória auxiliar e o lugar escolhido
+  (`section` com `SLOT n` ou `AUXILIARY SLOT`): nome, a Carta de frente (`boards::card`), o
+  texto de `board::about`, `Remove`, os discos (`Choose...`, ejetar) e as Cartas para colocar
+  (`card_row`: miniatura, nome e `Add`; a linha inteira é o botão). As que não cabem vão para
+  `Do not fit here`, esmaecidas, com o motivo. Ao escolher outro lugar ou colocar uma Carta,
+  esse lado volta ao topo, onde a Carta aparece.
+- **List**: como antes. Dica, Modelo, memória auxiliar, os oito slots (com `Remove` e, nos
+  discos, `Choose...` e ejetar) e as Cartas não colocadas no slot escolhido; as que não cabem
+  ficam desabilitadas com o motivo. Tudo pelo teclado.
+- As duas vistas mexem no mesmo rascunho e têm o mesmo slot escolhido. O que cabe em cada
+  lugar vem de `board::offers`, que só consulta `settings::model` (`all_cards`, `unfit`,
+  `slot_choices`, `aux_choices`): nenhuma regra de slot mora na tela.
 - Rodapé: `Use this machine` (principal), `Save`, `Cancel`. Trocar, ou salvar uma mudança da
   máquina em uso que pede reinício, abre `Restart needed` com `Save state first...`.
+
+Desenhos: `assets/ui/boards/*.svg`, gerados por `tools/placas/desenhar.py` (ver o README da
+pasta). `boards.rs` junta a placa-mãe e as Cartas num SVG só, troca as quatro cores de tema e
+rasteriza com `resvg` no tamanho em pixels; a textura fica no cache do `egui::Context` (uma por
+combinação de Cartas, tema e escala; o cache recomeça ao passar de 160). Estados de hover,
+seleção e foco são pintados pelo egui por cima da textura, sem rasterizar de novo.
+
+Fontes da disposição das placas (consultadas para as medidas; nada foi copiado ou decalcado):
+fotos do Apple ][ Plus e do //e abertos na Wikimedia Commons (`Apple-iiplus-inside.jpg`,
+`Apple IIe Inside.JPG`), a grade de A a K e de 1 a 14 impressa na placa do ][, e o tamanho da
+placa do //e (246,38 x 300,35 mm) citado no fórum Applefritter a partir do desenho da
+ReactiveMicro. Para as Cartas de processador, `docs/cartas/*.md`.
 
 **Barra de estado** (`TopBottomPanel::bottom("status")`): altura exata 26, `fill = rail`, traço
 superior 1 pt `border`, texto `small` (12). Segmentos separados por linha vertical de 1 pt

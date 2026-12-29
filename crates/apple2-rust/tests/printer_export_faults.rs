@@ -11,6 +11,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 fn temp_dir(tag: &str) -> PathBuf {
+    // the messages compared here are the Portuguese ones; every test starts by asking for a folder
+    apple2_rust_shell::lang::isolate_thread(apple2_rust_shell::lang::Lang::Pt);
     let d = std::env::temp_dir().join(format!("apple2-rust-expfault-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -249,12 +251,12 @@ fn a_damaged_job_cannot_be_exported_and_says_why() {
     expect_msg(
         &mut hub,
         true,
-        "Falha ao salvar o PDF: o trabalho está danificado",
+        "Falha ao salvar o PDF: o Trabalho está danificado",
     );
     expect_msg(
         &mut hub,
         true,
-        "Falha ao salvar os bytes brutos: o trabalho está danificado",
+        "Falha ao salvar os bytes brutos: o Trabalho está danificado",
     );
     assert!(!dir.join("d.pdf").exists() && !dir.join("d.bin").exists());
     hub.shutdown();
