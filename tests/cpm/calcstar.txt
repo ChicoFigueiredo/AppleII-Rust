@@ -1,0 +1,97 @@
+# CalcStar no CP/M da Z80 SoftCard (comando CS): planilha produto x preço, ;P imprime na LX-310.
+# Após a primeira letra de cada célula espera-se ~150 quadros (a planilha é lenta); RET anda uma célula.
+# Fórmula com + na frente (=, em CalcStar, é o comando Lock). Impressão: ;P, arquivo PRINTER, cantos, largura, RET.
+#disco A CPM_CalcStar.dsk
+#espera-tela PRODUTO
+#espera-tela 10.00
+#espera-impressao CANETA
+#espera-impressao 10.00
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @B@
+boot
+run 1200
+gap 20
+type cs
+key RET
+run 150
+run 6000
+key P
+run 150
+type roduto
+key RET
+run 150
+key RET
+run 150
+key Q
+run 150
+type td
+key RET
+run 150
+key RET
+run 150
+key P
+run 150
+type reco
+key RET
+run 150
+key RET
+run 150
+key T
+run 150
+type otal
+key RET
+run 150
+key CTRL-Z
+run 150
+run 150
+key C
+run 150
+type aneta
+key RET
+run 150
+key RET
+run 150
+key 4
+run 150
+key RET
+run 150
+key RET
+run 150
+key 2
+run 150
+type .5
+key RET
+run 150
+key RET
+run 150
+key +
+run 150
+type B2*C2
+key RET
+run 150
+key RET
+run 150
+run 200
+text
+key ;
+run 100
+key P
+run 300
+key RET
+run 300
+key RET
+run 300
+key RET
+run 300
+key RET
+run 300
+key RET
+run 300
+key RET
+run 300
+run 2000
+text
