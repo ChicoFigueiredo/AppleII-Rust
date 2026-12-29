@@ -1,5 +1,16 @@
 # Changelog
 
+## Não lançado
+
+### Adicionado
+- **Máquinas salvas** (#126): a primeira tecla da barra, **Machines** / **Máquinas**, abre a lista de configurações com nome (Modelo, memória, Cartas com opções e ROMs, discos). Dá para criar, renomear, duplicar, apagar, colocar e tirar Cartas, escolher os discos e trocar de máquina. A configuração que já existia vira "My Apple II" / "Meu Apple II", e vêm seis prontas. Cada uma é um arquivo TOML na pasta `machines/`, ao lado do `settings.toml`.
+
+### Mudado
+- O que vem da linha de comando sobre o hardware (Cartas, discos, Modelo, 50/60 Hz) deixa de ser gravado no `settings.toml`: vale só para aquela execução.
+
+### Corrigido
+- `-sN <carta>` apagava as opções salvas quando o slot já tinha aquela Carta (impressora, memória da AD8088, discos do Disk II) (#127).
+
 ## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)
 
 Marco da `main` com a interface redesenhada e as Cartas de processador próprio. Só a tag: sem pacotes publicados. Testado no Linux x86_64; a interface nova ainda não foi testada em janela no Windows nem no macOS.
