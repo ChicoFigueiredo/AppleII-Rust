@@ -1,0 +1,148 @@
+# Tokens do tema "Painel Frontal" do apple2-rust (issue #122).
+# Fonte da verdade do visual: o módulo `theme` lê estes valores (ou os copia como constantes).
+# Medidas em pontos do egui (1 pt = 1 px em 100%, 2 px em 200%). Cores em sRGB #RRGGBB.
+# Explicação, contraste medido e regras de uso: docs/ui/guia-visual.md.
+
+[meta]
+name = "Painel Frontal"
+version = 1
+default_theme = "dark"          # "dark" | "light" | "system" (Configuration > Appearance)
+
+# ---------------------------------------------------------------- cores fixas (iguais nos 2 temas)
+[fixed]
+screen_surround = "#000000"     # em volta da tela do Apple II; nunca muda
+# Teclas da barra: castanho-escuro das teclas do Apple II, nos dois temas.
+key            = "#3A2E27"
+key_hover      = "#4A3B32"
+key_pressed    = "#2A211C"
+key_edge       = "#7A6959"      # filete de 1 pt no topo/contorno da tecla
+key_legend     = "#F4EEE2"      # ícone e texto sobre a tecla
+key_legend_dim = "#C9BBA9"      # "F3", legenda secundária
+key_disabled_legend = "#8C7D6F"
+# Lâmpadas (LEDs, sobre tecla ou sobre o engaste escuro do próprio ícone).
+lamp_bezel = "#15120F"
+lamp_off   = "#6E655A"
+lamp_green = "#5FD98A"          # leitura / ligado / online
+lamp_amber = "#F2B544"          # disco protegido / aguardando / aviso
+lamp_red   = "#FF6B5E"          # gravação / erro
+# Papel e tinta da impressora virtual e a imagem do Apple II NÃO são tema: ficam como estão.
+
+# ---------------------------------------------------------------- tema escuro (padrão)
+[dark]
+rail          = "#1B1917"       # barra de teclas e barra de estado
+window        = "#24211D"       # fundo de janelas, diálogos e painéis
+field         = "#2F2B26"       # campos, combos, linhas de tabela alternadas, grupos
+hover         = "#3A352F"       # fundo de item sob o ponteiro
+pressed       = "#1F1C19"
+border        = "#4D463D"       # divisórias e contorno decorativo
+border_strong = "#857B6C"       # contorno de controle (>= 3:1 sobre window e field)
+text          = "#EDE6D8"
+text_muted    = "#B9B0A1"       # rótulos secundários, dicas, legendas
+text_disabled = "#7D7568"
+accent        = "#5FD98A"       # fósforo verde: foco, seleção, botão principal, links
+on_accent     = "#0E1A12"       # texto sobre accent
+accent_soft   = "#24402F"       # fundo de item selecionado (texto continua `text`)
+warn          = "#F2B544"       # âmbar
+warn_soft     = "#40331A"
+error         = "#FF6B5E"       # vermelho do LED
+error_soft    = "#47231F"
+on_error      = "#1F0907"       # texto sobre botão destrutivo preenchido
+scrim         = "#000000A6"     # véu atrás de diálogo modal (65%)
+shadow        = "#00000080"
+
+# ---------------------------------------------------------------- tema claro
+[light]
+rail          = "#D8CFBB"       # ABS bege do gabinete
+window        = "#EEE8DA"
+field         = "#FBF8F1"
+hover         = "#E3DBC9"
+pressed       = "#CFC5AF"
+border        = "#B3A891"
+border_strong = "#857A64"
+text          = "#27221C"
+text_muted    = "#5A5145"
+text_disabled = "#8A8071"
+accent        = "#165C33"
+on_accent     = "#FFFFFF"
+accent_soft   = "#CFE3D0"
+warn          = "#774900"
+warn_soft     = "#F3E2B8"
+error         = "#A3211A"
+error_soft    = "#F4D5CF"
+on_error      = "#FFFFFF"
+scrim         = "#27221C73"     # 45%
+shadow        = "#27221C40"
+
+# ---------------------------------------------------------------- tipografia
+# Só as fontes que o egui 0.31 já embute (epaint_default_fonts): nenhum arquivo novo.
+[font]
+ui   = "Ubuntu-Light"           # FontFamily::Proportional  (361 676 bytes, Ubuntu Font Licence 1.0)
+mono = "Hack-Regular"           # FontFamily::Monospace     (309 408 bytes, MIT + Bitstream Vera)
+
+[font.size]                     # pt; altura de linha = tamanho * 1.35 arredondado
+title   = 18.0                  # título de janela/diálogo (ui)
+heading = 15.0                  # título de página ou painel (ui)
+body    = 14.0                  # texto e controles (ui)
+small   = 12.0                  # dicas, notas, rodapés (ui)
+label   = 11.0                  # rótulo de seção em MAIÚSCULAS, mono, letter_spacing 1.0
+data    = 13.0                  # valores de máquina: trilha, setor, MHz, endereços, caminhos (mono)
+key     = 10.0                  # "F1".."F12" na tecla (mono)
+
+# ---------------------------------------------------------------- espaço, raio, borda
+[space]                         # escala de 4 pt
+xs = 4.0
+sm = 8.0
+md = 12.0
+lg = 16.0
+xl = 24.0
+xxl = 32.0
+item_spacing   = [8.0, 8.0]     # egui Spacing::item_spacing
+button_padding = [12.0, 6.0]    # egui Spacing::button_padding
+window_margin  = 16.0
+group_margin   = 12.0
+
+[radius]
+key     = 5.0                   # teclas da barra
+control = 4.0                   # botões, campos, combos, checkbox (2.0 no quadradinho)
+window  = 8.0                   # janelas e diálogos
+badge   = 3.0
+none    = 0.0                   # barra, barra de estado, tela do Apple II
+
+[stroke]
+hairline = 1.0                  # divisórias e contornos
+focus    = 2.0                  # anel de foco: accent, afastado 2 pt do controle
+icon     = 2.0                  # traço dos ícones na grade de 24
+
+# ---------------------------------------------------------------- tamanhos (pt; px = pt * escala)
+[size]
+rail_width        = 64.0        # antes 104
+key               = [52.0, 44.0]   # tecla da barra (largura, altura)
+key_compact_h     = 32.0        # altura quando falta espaço (some a legenda F-n)
+key_icon          = 24.0        # 24 px em 100%, 48 px em 200%
+key_gap           = 4.0
+key_group_gap     = 12.0
+lamp              = 8.0         # LED na tecla de drive/impressora
+status_height     = 26.0
+status_icon       = 16.0
+control_height    = 28.0        # botões, campos, combos
+control_height_sm = 24.0        # botões pequenos em linha de tabela
+checkbox          = 16.0
+slider_rail       = 4.0
+slider_handle     = 14.0
+nav_width         = 168.0       # lista de páginas da Configuração
+nav_item_height   = 32.0
+nav_icon          = 16.0
+action_icon       = 16.0        # ícones das ações da Central de Impressoras
+dialog_width_sm   = 400.0       # aviso, erro, confirmação
+dialog_width_md   = 480.0       # opções de carta
+settings          = [760.0, 540.0]  # cabe em 1280x720 e, rolando, em 640x360
+help              = [860.0, 560.0]
+dialog_icon       = 24.0
+min_target        = 24.0        # menor alvo clicável
+
+# ---------------------------------------------------------------- movimento
+[motion]
+hover_ms      = 80              # egui Style::animation_time = 0.08
+open_ms       = 120             # abrir janela/diálogo: só opacidade
+lamp_hold_ms  = 150             # LED fica aceso pelo menos isto (evita cintilar)
+reduce_motion = false           # true: tudo instantâneo; nada pisca
