@@ -1,0 +1,147 @@
+# COBOL-80 (Microsoft) na Z80 SoftCard: fonte digitado no WordStar 4 em B:FOLHA.COB, compilado, ligado com L80
+# e executado; soma de 1 a 10 na impressora. O compilador procura os COBOLn.OVR na unidade atual: rodado de A:
+# (B:COBOL ...) ele grava um FOLHA.REL vazio, sem mensagem. Por isso o roteiro passa para B: antes de compilar.
+#disco A WordstarV4(CPM).dsk
+#disco C CPM_COBOL-80_B.dsk
+#disco D CPM_COBOL-80_A.dsk
+#espera-impressao COBOL-80: SOMA DE 1 ATE 10 =    55
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @C@
+boot
+run 1200
+gap 12
+caps on
+key n
+run 200
+gap 30
+type B:FOLHA.COB
+run 60
+text
+key RET
+run 700
+text
+type        IDENTIFICATION DIVISION.
+key RET
+run 6
+type        PROGRAM-ID. FOLHA.
+key RET
+run 6
+type        ENVIRONMENT DIVISION.
+key RET
+run 6
+type        INPUT-OUTPUT SECTION.
+key RET
+run 6
+type        FILE-CONTROL.
+key RET
+run 6
+type            SELECT IMPRE ASSIGN TO PRINTER.
+key RET
+run 6
+type        DATA DIVISION.
+key RET
+run 6
+type        FILE SECTION.
+key RET
+run 6
+type        FD  IMPRE LABEL RECORDS ARE OMITTED.
+key RET
+run 6
+type        01  LINHA PIC X(60).
+key RET
+run 6
+type        WORKING-STORAGE SECTION.
+key RET
+run 6
+type        77  N PIC 99 VALUE 1.
+key RET
+run 6
+type        77  TOT PIC 9(5) VALUE 0.
+key RET
+run 6
+type        01  REG.
+key RET
+run 6
+type            02 FILLER PIC X(24) VALUE "COBOL-80: SOMA DE 1 ATE ".
+key RET
+run 6
+type            02 RN PIC Z9.
+key RET
+run 6
+type            02 FILLER PIC X(3) VALUE " = ".
+key RET
+run 6
+type            02 RT PIC ZZZZ9.
+key RET
+run 6
+type        PROCEDURE DIVISION.
+key RET
+run 6
+type        INICIO.
+key RET
+run 6
+type            OPEN OUTPUT IMPRE.
+key RET
+run 6
+type            PERFORM SOMA UNTIL N > 10.
+key RET
+run 6
+type            CLOSE IMPRE.
+key RET
+run 6
+type            STOP RUN.
+key RET
+run 6
+type        SOMA.
+key RET
+run 6
+type            ADD N TO TOT.
+key RET
+run 6
+type            MOVE N TO RN.
+key RET
+run 6
+type            MOVE TOT TO RT.
+key RET
+run 6
+type            DISPLAY REG.
+key RET
+run 6
+type            WRITE LINHA FROM REG.
+key RET
+run 6
+type            ADD 1 TO N.
+key RET
+run 6
+run 60
+text
+key CTRL-K
+run 40
+key X
+run 300
+insert 1 @D@
+run 300
+key RET
+run 1500
+text
+type B:
+key RET
+run 200
+type COBOL FOLHA=FOLHA
+key RET
+run 9000
+type A:
+key RET
+run 200
+type L80 B:FOLHA,B:FOLHA/N/E
+key RET
+run 9000
+text
+type B:FOLHA
+key RET
+run 3000
+text

@@ -10,6 +10,7 @@ repository.workspace = true
 apple2-core = { path = "../apple2-core" }
 # The cards the modules build.
 apple2-cards = { path = "../apple2-cards" }
+apple2-roms = { path = "../apple2-roms" }
 serde.workspace = true
 
 [dev-dependencies]

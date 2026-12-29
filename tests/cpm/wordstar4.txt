@@ -1,0 +1,77 @@
+# WordStar 4 no CP/M da Z80 SoftCard: carta em B:CARTA.TXT, salva com ^KD e impressa na LX-310.
+#disco A WordstarV4(CPM).dsk
+#espera-tela Prezados leitores,
+#espera-tela Z80 da SoftCard, dentro do emulador AppleII-Rust.
+#espera-impressao Prezados leitores,
+#espera-impressao Z80 da SoftCard, dentro do emulador AppleII-Rust
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @B@
+boot
+run 1200
+gap 14
+caps off
+run 400
+key d
+run 120
+type B:CARTA.TXT
+key RET
+run 600
+type Fortaleza, 28 de dezembro de 2026
+key RET
+key RET
+type Prezados leitores,
+key RET
+key RET
+type Esta carta foi escrita no WordStar 4, no CP/M 2.2, rodando no
+key RET
+type Z80 da SoftCard, dentro do emulador AppleII-Rust.
+key RET
+key RET
+type Texto em
+key SPACE
+key CTRL-P
+key B
+type negrito
+key CTRL-P
+key B
+key SPACE
+type e
+key SPACE
+key CTRL-P
+key S
+type sublinhado
+key CTRL-P
+key S
+type .
+key RET
+run 60
+text
+key CTRL-K
+run 40
+key D
+run 900
+key P
+run 300
+type B:CARTA.TXT
+key RET
+run 200
+key N
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key ESC
+run 3000
+text

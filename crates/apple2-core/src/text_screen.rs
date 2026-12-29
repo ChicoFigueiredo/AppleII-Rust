@@ -1,13 +1,14 @@
-//! Debug helper: the 40-column text page as strings (for tests, the debugger and phase 3).
+//! Debug helper: the text page as strings (for tests, the debugger and phase 3).
 //!
-//! Limits: only 40-column text page 1 (`$0400-$07FF`, main memory) is decoded. 80-column text
-//! (main/aux interleave), page 2 and the mixed-mode split are not handled yet. Character
-//! attributes are dropped: inverse and flashing characters decode like normal ones.
+//! Limits: only text page 1 (`$0400-$07FF`) is decoded, 40 columns from main memory or, with
+//! 80COL on (//e), 80 columns interleaving aux (even) and main (odd). Page 2 and the mixed-mode
+//! split are not handled. Character attributes are dropped: inverse and flashing characters
+//! decode like normal ones.
 
 use crate::machine::Machine;
 use crate::Model;
 
-/// Text rows and columns of the 40-column screen.
+/// Text rows, and bytes per row in each memory bank (the columns of the 40-column screen).
 pub const ROWS: usize = 24;
 pub const COLS: usize = 40;
 
@@ -33,7 +34,7 @@ pub fn decode_char(code: u8, lowercase: bool, alt_charset: bool) -> char {
     char::from(if glyph < 0x20 { glyph + 0x40 } else { glyph })
 }
 
-/// The 24 text rows of page 1, 40 characters each.
+/// The 24 text rows of page 1, 40 or 80 characters each.
 pub fn text_screen(m: &Machine) -> Vec<String> {
     let model = m.config().model;
     let lowercase = !model.is_apple2()
@@ -42,11 +43,16 @@ pub fn text_screen(m: &Machine) -> Vec<String> {
             Model::Pravets82 | Model::Pravets8M | Model::Pravets8A
         );
     let alt = m.board().video.altcharset && !model.is_apple2();
+    let col80 = m.board().video.col80 && !model.is_apple2();
+    let decode = |code| decode_char(code, lowercase, alt);
     (0..ROWS)
         .map(|r| {
             let base = row_address(r);
-            (0..COLS as u16)
-                .map(|c| decode_char(m.peek_main(base + c), lowercase, alt))
+            (base..base + COLS as u16)
+                .flat_map(|a| {
+                    let aux = col80.then(|| decode(m.peek_aux(a)));
+                    aux.into_iter().chain([decode(m.peek_main(a))])
+                })
                 .collect()
         })
         .collect()
@@ -77,5 +83,20 @@ mod tests {
         assert_eq!(decode_char(0xE1, false, false), '!');
         assert_eq!(decode_char(0x61, true, true), 'a'); // inverse lowercase, ALTCHARSET
         assert_eq!(decode_char(0x61, true, false), '!');
+    }
+
+    #[test]
+    fn eighty_columns_interleave_aux_and_main() {
+        let mut m = Machine::new(crate::MachineConfig::for_model(Model::Apple2eEnhanced));
+        m.poke_aux(0x400, 0xC1); // even column
+        m.poke_main(0x400, 0xC2); // odd column
+        m.poke_aux(0x427, 0xC3);
+        m.poke_main(0x427, 0xC4);
+        assert_eq!(text_screen(&m)[0].len(), COLS);
+        assert!(text_screen(&m)[0].starts_with('B'));
+        apple2_cpu::Bus::write(m.board_mut(), 0xC00D, 0); // 80COL on
+        let row = &text_screen(&m)[0];
+        assert_eq!(row.len(), 2 * COLS);
+        assert_eq!((&row[..2], &row[78..]), ("AB", "CD"));
     }
 }

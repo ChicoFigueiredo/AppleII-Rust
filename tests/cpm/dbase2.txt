@@ -1,0 +1,76 @@
+# dBase II (CP/M) na Z80 SoftCard: cria B:CARTEIRA.DBF com três registros, SUM na tela e no papel, LIST impresso.
+#disco A CPM_DBaseII_System.dsk
+#espera-tela 1633.35
+#espera-impressao MARIA SILVA
+#espera-impressao 1633.35
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @B@
+boot
+run 1200
+gap 20
+type DBASE
+key RET
+run 900
+key RET
+run 300
+type SET DEFAULT TO B
+key RET
+run 300
+type CREATE CARTEIRA
+key RET
+run 300
+type NOME,C,12
+key RET
+run 200
+type CIDADE,C,10
+key RET
+run 200
+type VALOR,N,7,2
+key RET
+run 200
+key RET
+run 300
+key Y
+run 300
+type MARIA SILVA
+key RET
+type CAMPINAS
+key RET
+type 0123.45
+run 300
+type JOAO LIMA
+key RET
+type CURITIBA
+key RET
+type 0009.90
+run 300
+type ANA COSTA
+key RET
+type RECIFE
+key RET
+type 1500.00
+run 300
+key RET
+run 300
+type USE CARTEIRA
+key RET
+run 300
+type SET PRINT ON
+key RET
+run 300
+type SUM VALOR
+key RET
+run 300
+text
+type LIST
+key RET
+run 900
+type SET PRINT OFF
+key RET
+run 300
+text
+run 2500

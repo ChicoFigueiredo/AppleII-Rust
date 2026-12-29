@@ -1,0 +1,35 @@
+# MBASIC (BASIC-80 5.2) no CP/M da Z80 SoftCard: LPRINT na LX-310 e LLIST do programa.
+#disco A CPM_Apple_CPM.dsk
+#espera-tela 26483 Bytes free
+#espera-tela 6 x 7 =
+#espera-impressao MBASIC na Z80 SoftCard
+#espera-impressao 6 x 7 =
+#espera-impressao 20 LPRINT
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @B@
+boot
+run 1200
+gap 20
+caps off
+type mbasic
+key RET
+run 3000
+text
+type 10 LPRINT "MBASIC na Z80 SoftCard"
+key RET
+type 20 LPRINT "6 x 7 =";6*7
+key RET
+type 30 PRINT "tela: 6 x 7 =";6*7
+key RET
+type RUN
+key RET
+run 900
+type LLIST
+key RET
+run 1200
+text
+run 2500
