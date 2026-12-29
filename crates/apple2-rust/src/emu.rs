@@ -622,6 +622,7 @@ impl Emulator {
     fn try_load_state(&mut self, path: &Path) -> Result<Vec<String>, String> {
         crate::state_io::check_loadable(path)?;
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        crate::state_io::check_complete(path, &text)?;
         // The loaded machine reopens the images the old one may still have a dirty track for
         // (AUD-C-031; AppleWin flushes in LoadSnapshot through EjectDisk).
         self.disks.flush(&mut self.machine);

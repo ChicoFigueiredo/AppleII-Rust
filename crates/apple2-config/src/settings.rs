@@ -475,6 +475,16 @@ pub struct DebuggerSettings {
     pub alt_cpu_emulation: bool,
 }
 
+/// Language of the interface (not in AppleWin).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Language {
+    /// Portuguese when the system's language is Portuguese, English otherwise.
+    #[default]
+    System,
+    Portuguese,
+    English,
+}
+
 /// Misc behaviour.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -491,6 +501,8 @@ pub struct MiscSettings {
     pub no_disk2_stepper_defer: bool,
     pub hdc_firmware_v1: bool,
     pub hdc_firmware_v2: bool,
+    /// Interface language: applies at once, no restart.
+    pub language: Language,
 }
 
 impl Default for MiscSettings {
@@ -503,6 +515,7 @@ impl Default for MiscSettings {
             no_disk2_stepper_defer: false,
             hdc_firmware_v1: false,
             hdc_firmware_v2: false,
+            language: Language::System,
         }
     }
 }

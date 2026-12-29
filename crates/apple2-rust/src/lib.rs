@@ -20,6 +20,7 @@ pub mod icons;
 pub mod input;
 pub mod joy;
 pub mod keymap;
+pub mod lang;
 pub mod overlay;
 pub mod pacing;
 pub mod printer_hub;

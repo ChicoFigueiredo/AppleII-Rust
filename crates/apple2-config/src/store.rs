@@ -239,6 +239,21 @@ mod tests {
     }
 
     #[test]
+    fn language_defaults_to_the_system_in_old_settings_and_roundtrips() {
+        use crate::settings::Language;
+        // a file written before the option existed
+        let old = Settings::from_toml("[misc]\nconfirm_reboot = false\n").unwrap();
+        assert!(!old.misc.confirm_reboot);
+        assert_eq!(old.misc.language, Language::System);
+        for language in [Language::Portuguese, Language::English, Language::System] {
+            let mut s = Settings::default();
+            s.misc.language = language;
+            let back = Settings::from_toml(&s.to_toml().unwrap()).unwrap();
+            assert_eq!(back.misc.language, language);
+        }
+    }
+
+    #[test]
     fn save_then_load_and_missing_file() {
         let dir = std::env::temp_dir().join(format!("apple2-config-test-{}", std::process::id()));
         let path = dir.join("nested").join(FILE_NAME);
