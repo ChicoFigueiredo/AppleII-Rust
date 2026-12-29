@@ -19,8 +19,11 @@
 //! of full speed); here both processors run at full speed.
 
 use crate::state::{Dec, Enc};
+use apple2_core::autonomous::AppleBus;
+use apple2_core::{Card, CardCtx, IrqSource};
 use apple2_cpu::Bus;
 use apple2_cpu6809::{Cpu6809, Run};
+use std::any::Any;
 
 /// Control register bits.
 const IRQ_6502: u8 = 0x01;
@@ -42,19 +45,20 @@ const BA: u8 = 0x80;
 /// Address translation of the board.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mapping {
-    /// The bare board: A15 flipped while control bit 7 is low.
+    /// The bare board.
     #[default]
     Original,
-    /// The OS-9 daughter board.
+    /// The OS-9 daughter board, which reorganises the 64K after the A15 XNOR.
     Os9,
 }
 
 impl Mapping {
-    /// 6809 address to Apple II address. `straight` is control bit 7.
+    /// 6809 address to Apple II address. `straight` is control bit 7: the A15 XNOR sits between
+    /// the processor and the address buffers, so it also feeds the OS-9 daughter board.
     pub fn translate(self, addr: u16, straight: bool) -> u16 {
+        let addr = if straight { addr } else { addr ^ 0x8000 };
         match self {
-            Mapping::Original if straight => addr,
-            Mapping::Original => addr ^ 0x8000,
+            Mapping::Original => addr,
             Mapping::Os9 => match addr >> 12 {
                 0..=7 => addr + 0x1000,
                 8..=0xA => addr + 0x5000,
@@ -293,6 +297,55 @@ impl Mill {
     }
 }
 
+impl Card for Mill {
+    fn name(&self) -> &'static str {
+        "The Mill"
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn Any> {
+        Some(self)
+    }
+
+    fn as_any(&self) -> Option<&dyn Any> {
+        Some(self)
+    }
+
+    fn io_read(&mut self, lo: u8, _ctx: &mut CardCtx) -> u8 {
+        Mill::io_read(self, lo)
+    }
+
+    fn io_write(&mut self, lo: u8, value: u8, ctx: &mut CardCtx) {
+        Mill::io_write(self, lo, value);
+        ctx.set_irq(IrqSource::of_slot(ctx.slot), self.irq());
+    }
+
+    fn reset(&mut self, _power_cycle: bool, ctx: &mut CardCtx) {
+        Mill::reset(self);
+        ctx.set_irq(IrqSource::of_slot(ctx.slot), false);
+    }
+
+    fn has_autonomous_cpu(&self) -> bool {
+        true
+    }
+
+    fn run_autonomous(&mut self, cycles: u32, apple: &mut AppleBus<'_>) {
+        if self.board.running() {
+            self.clock(cycles, apple);
+            apple.set_irq(self.irq());
+        } else {
+            self.credit = 0;
+        }
+    }
+
+    fn save(&self) -> Vec<u8> {
+        Mill::save(self)
+    }
+
+    fn load(&mut self, state: &[u8]) -> bool {
+        Mill::load(self, state)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,11 +425,12 @@ mod tests {
             (0xD000, 0x9000),
             (0xFFFF, 0xBFFF),
         ] {
-            assert_eq!(Mapping::Os9.translate(from, false), to, "{from:04X}");
+            assert_eq!(Mapping::Os9.translate(from, true), to, "{from:04X}");
+            assert_eq!(Mapping::Os9.translate(from ^ 0x8000, false), to);
         }
         let mut seen = vec![false; 0x10000];
         for a in 0..=0xFFFF {
-            seen[usize::from(Mapping::Os9.translate(a, false))] = true;
+            seen[usize::from(Mapping::Os9.translate(a, true))] = true;
         }
         assert!(seen.iter().all(|&s| s), "every Apple address is reachable");
     }

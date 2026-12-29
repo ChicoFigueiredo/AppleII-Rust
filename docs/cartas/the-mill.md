@@ -11,59 +11,44 @@ Resumo para emular a placa no Apple II. Fontes, todas em `target/conformance-cac
 
 ## 1. Registrador de controle ($C0nX)
 
-`n` = slot + 8. Slot 3 usa `$C0B0`–`$C0BF` (MP p. 3; ASM09 p. 1: `$C080 + slot×16`).
+`n` = slot + 8. É um latch endereçável 74LS259 (esquema, MP p. 14): só **A0–A2** são decodificados, então `$C0n8`–`$C0nF` espelham `$C0n0`–`$C0n7`, e todos os bits nascem em **0** no reset do Apple. Só o **D7** do dado escrito conta (`$80` liga, `$00` desliga).
 
-Ler qualquer um dos 16 endereços devolve o mesmo byte de status (MAME `read_c0nx`).
-
-Escrever: o **bit 7 do dado** decide. Para ligar, use `$80`; para desligar, `$00` (MP p. 3, tabela).
-
-| Offset | Bit 7 = 1 | Bit 7 = 0 | Bit de status |
+| X | Escrita: D7 = 1 | Escrita: D7 = 0 | Leitura do mesmo bit |
 |---|---|---|---|
-| `X=0` | Puxa IRQ ao 6502 (MAME `lower_slot_irq`) | Solta IRQ ao 6502 | bit 0 |
-| `X=1` | Só marca o status (MAME: "release reset") | Chama `reset()` do 6809 e limpa o bit | bit 1 |
-| `X=2` | Reseta, libera HALT, habilita o 6809 | Segura HALT, desabilita | bit 2 (1 = parado) |
-| `X=3` | Solta NMI | Puxa NMI ao 6809 | bit 3 (1 = solto) |
-| `X=4` | Solta FIRQ | Puxa FIRQ ao 6809 | bit 4 (1 = solto) |
-| `X=5` | Solta IRQ | Puxa IRQ ao 6809 | bit 5 (1 = solto) |
-| `X=6` | Habilita soquete de ROM | Desabilita | bit 6 |
-| `X=7` | Mapeamento normal (A15 sem inversão) | Inverte A15 (XOR `$8000`) | bit 7 |
-| `X=8`, `9`, `B`–`F` | Sem efeito; MAME imprime aviso | igual | — |
-| `X=A` | Grava o byte inteiro no status (MAME) | igual | todos |
+| 0 | **Puxa** IRQ ao 6502 | Solta (estado do reset) | o latch |
+| 1 | Libera HALT | HALT do 6809 | o latch |
+| 2 | Libera RESET | RESET (e HALT) do 6809 | o latch |
+| 3 | Solta NMI | Puxa NMI | o latch |
+| 4 | Solta FIRQ | Puxa FIRQ | o latch |
+| 5 | Solta IRQ | Puxa IRQ | o latch |
+| 6 | Habilita o soquete de ROM | Desabilita | pino **BS** |
+| 7 | Endereços retos (A15 sem inversão) | A15 invertido | pino **BA** |
 
-MP p. 3 descreve o `X=0` como "IRQ to 6502 (low to interrupt)" e o `X=1` como HALT ("low to stop"). O MAME não segue exatamente isso (ver D3 e D4).
+Ler qualquer um dos 16 endereços devolve o mesmo byte. HALT do 6809 é o E lógico dos bits 1 e 2, então ele só roda com os dois em 1. Parado, BA = BS = 1 (o status do reset é `$C0`); rodando, 0 e 0; em `SYNC`, BA = 1 e BS = 0.
+
+O sentido da IRQ ao 6502 (bit 0 em 1 interrompe) está na correção à mão do MP p. 3 e no esquema: a saída passa por um XNOR 74LS266 com a outra entrada em terra.
 
 ## 2. Como ligar, parar e reiniciar o 6809
 
-- **Parar**: escrever `$00` em `X=2` segura HALT (MAME; MP p. 3 "HALT request").
-- **Iniciar**: escrever `$80` em `X=2` faz o reset e libera o 6809. O exemplo do manual (MP p. 7, OCR) desliga a ROM (`X=6`), põe as linhas IRQ/FIRQ/NMI em "soltas" e só então libera o 6809. Confirmar a ordem na página 7.
-- **Reiniciar**: a mesma sequência de `X=2` com bit 7 = 1.
-- No MAME, ao ligar a placa, HALT e RESET ficam ativos e o status vira `$C0` ("OS9 loader relies on this"). O manual diz que, no reset, bits 6 e 7 ficam em zero (MP p. 4). Ver D2.
+Sequência do exemplo do manual (MP p. 7): `$00` em X=1, X=2 e X=6 (para, reseta, sem ROM); `$80` em X=3, 4 e 5 (linhas soltas); `$80` em X=1 e depois X=2. O vetor de reset é buscado quando o 6809 sai do reset.
 
-## 3. Interrupções nos dois sentidos
+## 3. Interrupções e acesso do 6809 ao registrador
 
-**6502 → 6809**: escrever em `X=2` (reset/halt), `X=3` (NMI), `X=4` (FIRQ) ou `X=5` (IRQ). Bit 7 = 0 puxa a linha; bit 7 = 1 solta.
+6502 e 6809 escrevem no mesmo registrador: o 6809 alcança o `$C0nX` pelo mapa de memória. O OS-9 do disco faz isso: o 6502 escreve `$00` em X=5 (IRQ ao 6809) e o 6809 escreve `$80` em `$C0A5` para soltar a linha.
 
-**6809 → 6502**: a IRQ do 6502 é controlada pelo `X=0` (MP p. 3; MAME bit 0 do status). O manual não diz, no texto, como o 6809 acessa o registrador (ver lacunas).
+## 4. Os dois processadores e o tempo
 
-Escrever em `X=A` muda só o byte de status no MAME; não mexe nas linhas.
-
-## 4. Os dois processadores: quem para e quem continua
-
-- **O 6502 continua enquanto o 6809 roda.** O 6809 usa os ciclos "mortos" (sem VMA) do 6502 (MP p. 5).
-- **Tempo**: o 6502 precisa de acesso a cada 20 µs. Os ciclos mortos são de 1 µs, cerca de um a cada 5 µs. Com isso o 6502 roda a cerca de 20% da velocidade normal (MP p. 5).
-- **Instruções sem VMA** podem fazer o 6502 perder o estado. O manual manda intercalar `TFR A,A` (MP p. 5).
-- **Velocidade do 6809**: MP p. 2 diz "o dobro da velocidade normal do Apple". O MAME usa 1 MHz (`A2BUS_1M_CLOCK`, "as per print ads"). Ver D5.
-- **Caixas de correio** (MP p. 5–9): dois bytes de uma posição cada (teclado e vídeo). Zero = vazio. No 6502 são `$7EFE` (teclado) e `$7EFF` (vídeo); no 6809, `$FEFE` e `$FEFF` (MP p. 8–9). O MP p. 9 avisa que o bit 15 dos endereços do 6809 é o oposto do Apple nesse exemplo.
+O 6809E roda com o clock do Apple (um Ciclo por Ciclo). Na placa real os buffers de endereço só são habilitados por VMA: o 6502 anda **apenas nos ciclos mortos do 6809**, a cerca de 20% da velocidade (MP p. 5). Pelo mesmo motivo os ciclos mortos em `$FFFF` não chegam ao barramento do Apple; a emulação só deixa passar o `$FFFF` que segue um `$FFFE` (busca do vetor de reset). Os demais ciclos mortos (leituras do PC) são leituras reais.
 
 ## 5. Mapas de memória
 
-**Mapa 1 — original, bit 7 = 1 (MP p. 4, Figura 1)**: endereços do 6809 iguais aos do Apple.
+O XNOR do bit 7 fica entre o A15 do 6809 e os buffers de endereço, ou seja, antes da placa-filha do OS-9.
 
-**Mapa 2 — bits 6 e 7 = 1 (MP p. 4, Figura 2)**: a ROM aparece só para o 6809, em `$F000`–`$FFFF` (2732) ou `$F800`–`$FFFF` (2716) (MP p. 3).
+**Original, bit 7 = 0 (reset; MP p. 4, Figura 1)**: Apple = 6809 XOR `$8000`. O vetor de reset do 6809 (`$FFFE`) cai em `$7FFE` do Apple.
 
-Com bit 7 = 0, os vetores de reset do 6809 caem na RAM do Apple, em `$7FF0`–`$7FFF` (MP p. 3).
+**Original, bit 7 = 1**: endereços iguais. Com o bit 6 = 1, a ROM da placa cobre `$F000`–`$FFFF` (2732) ou é vista em `$F800`–`$FFFF` (2716), só pelo 6809 (MP p. 3).
 
-**Mapa OS-9 (MAME, DIP "OS-9"; `dma_r`/`dma_w`)** — 6809 → 6502:
+**OS-9 (placa-filha; tabela do MAME, BSD-3-Clause, R. Belmont)**, com o bit 7 = 1, que é o que o carregador do disco usa:
 
 | 6809 | 6502 |
 |---|---|
@@ -72,8 +57,6 @@ Com bit 7 = 0, os vetores de reset do 6809 caem na RAM do Apple, em `$7FF0`–`$
 | `$B000`–`$BFFF` | `$C000`–`$CFFF` |
 | `$C000`–`$CFFF` | `$0000`–`$0FFF` |
 | `$D000`–`$FFFF` | `$9000`–`$BFFF` |
-
-Confere com o comentário do cabeçalho do `a2themill.cpp`. O manual da placa não traz esse mapa; a placa OS-9 (OS9 p. 3–4) só descreve a troca de chips e a chave, sem tabela de endereços.
 
 ## 6. Soquete de ROM
 
@@ -86,7 +69,7 @@ Confere com o comentário do cabeçalho do `a2themill.cpp`. O manual da placa n�
 ## 7. Slot recomendado
 
 - O manual não indica slot recomendado.
-- O disco ProDOS "Stellation The Mill Disk.po" pede slot 2 (cabeçalho de `a2themill.cpp`; o disco não foi aberto).
+- O disco ProDOS "Stellation The Mill Disk.po" pede slot 2 (cabeçalho de `a2themill.cpp`; o programa fixa `SN = 2`).
 - OS-9: a placa pode ir em qualquer slot **exceto o 0** (OS9 p. 3 e p. 5). A controladora de disco do DOS deve ficar no **slot 6** (OS9 p. 5, passo 5).
 - O 80 colunas (VIDEX) usa slot 2 ou 3, com `TMODE TYPE=2` ou `TYPE=3` (OS9 p. 11).
 
@@ -101,7 +84,7 @@ Confere com o comentário do cabeçalho do `a2themill.cpp`. O manual da placa n�
 7. Disco de dados: preparar com `FORMATII` (não o FORMAT do OS-9), a partir de disco já iniciado no DOS 3.3 com INIT (OS9 p. 7).
 8. Para o 80 colunas: `TMODE TYPE=2` ou `TYPE=3` (OS9 p. 11). Para ler teclas sem eco: `TMODE -ECHO` (OS9 p. 10).
 
-**Discos da pasta** (só listados, não abertos): `MILLGOOD.DSK`, `MILL.do`, `Stellation The Mill Disk.po`, `Stellation The Mill OS9.po`, `Stellation The Mill Excel Flex 9.po`. Não conferi qual é o disco de sistema do OS-9 nem se algum deles é cópia do sistema do passo 4.
+**Discos da pasta**: `Stellation The Mill OS9.po` é o disco de sistema do OS-9 e sobe direto na emulação (ver Aceite); `MILL.do` é o disco da demonstração em ordem DOS; `MILLGOOD.DSK` é o Pascal Speedup Kit; `Stellation The Mill Excel Flex 9.po` é de outra placa.
 
 ## 9. Comandos básicos do OS-9 (OS9 p. 7–10, 14)
 
@@ -124,29 +107,30 @@ Confere com o comentário do cabeçalho do `a2themill.cpp`. O manual da placa n�
 
 ## 10. Programas de demonstração
 
-- `Stellation The Mill Disk.po` (ProDOS): slot 2; digitar `-DEMO1` e Enter (cabeçalho do MAME; disco não aberto).
+- `Stellation The Mill Disk.po` (ProDOS): slot 2; digitar `-DEMO1` e Enter.
 - OS-9: programa `DEMO` do VIDEX, em BASIC/09 (OS9 p. 11).
 - Exemplo de teclado e vídeo em 6809 (MP p. 5–9).
 - Montador ASM09 em BASIC (ASM09 p. 1): carrega `ASM09.BIN` no endereço 8192 e usa 4 bytes da página zero como caixa de correio (`$FA` e `$FC`). O OCR lê `SLOT=4` como padrão.
 
-## Divergências entre o manual e o MAME
+## Diferenças conhecidas da emulação
 
-- **D1 — bits 6 e 7 do status.** MP p. 3 lista bit 7 = BA e bit 6 = BS (só leitura). A mesma página, logo abaixo, diz que bit 6 = ROM e bit 7 = mapeamento. O MAME segue o texto.
-- **D2 — status no reset.** MP p. 4: bits 6 e 7 zerados. MAME: `m_status = 0xC0`.
-- **D3 — sentido da IRQ ao 6502.** MP p. 3: "low to interrupt". MAME: escrever bit 7 = 1 em `X=0` puxa a linha e marca o bit 0. Confirmar pelo circuito.
-- **D4 — `X=1`.** MP p. 3: bit 1 = HALT. MAME: `X=1` com bit 7 = 0 só chama `reset()` e não mexe em HALT.
-- **D5 — velocidade.** MP p. 2: "o dobro da velocidade" do Apple. MAME: 1 MHz.
-- **D6 — ROM.** MP p. 3 dá `$F000`/`$F800`. MAME não mapeia a ROM.
-- **D7 — mapa OS-9.** O manual do OS-9 não traz tabela de endereços. O único mapa disponível é o do MAME (comentário e código).
+- **Velocidade do 6502.** Os dois processadores rodam em velocidade plena; na placa real o 6502 cai para cerca de 20% enquanto o 6809 roda (MP p. 5). Aceito nesta entrega (#120). Nenhum programa testado dependeu disso.
+- **Perda de estado do 6502** por sequências do 6809 sem ciclos mortos (MP p. 5) não é emulada.
+- **Instante dos acessos.** O 6809 roda depois de cada instrução do 6502; os acessos de uma fatia veem o mesmo Ciclo da Máquina.
+- **ROM.** O soquete vem vazio (lê `$FF`); nenhuma ROM da placa é conhecida.
 
-## Lacunas
+## Divergências do MAME (vale o manual e o esquema)
 
-- Mapa de endereços exato da placa OS-9, confirmado por fonte primária (só o MAME tem a tabela).
-- Clock real do 6809 (manual diz "dobro"; MAME diz 1 MHz).
-- Como o 6809 acessa o registrador `$C0nX` (o manual não detalha).
-- Esquemas e pinos (MP p. 12–15) estão ilegíveis no OCR; não foram usados.
-- Ordem exata do exemplo de reset (MP p. 7, OCR com erros).
-- Slot recomendado pelo fabricante: não há.
-- A lista de comandos do OS-9 veio de OCR de texto corrido; alguns nomes podem estar errados.
-- `asm09.pdf` foi lido só nas págs. 1–2; o restante não foi resumido.
-- Os discos `.po` e `.DSK` e o `Mill-6809.zip` não foram abertos.
+- O MAME inverte o sentido da IRQ ao 6502.
+- O MAME trata `$C0nA` como escrita do status inteiro; no hardware é o bit 2. Esse atalho serviria ao disco "Excel Flex 9", que é de outra placa.
+- O MAME começa com endereços retos; no reset o A15 é invertido.
+- O MAME não mapeia a ROM.
+
+## Aceite (sem janela, `crates/apple2-rust/tests/themill_aceite.rs`)
+
+Apple II+ com Language Card e a Mill no slot 2.
+
+- **DEMO1**: roda. O programa usa o vetor de IRQ do II+ (`$40FA`); no //e o vetor é outro e a demonstração não funciona.
+- **OS-9** (mapa OS-9): sobe até `OS9:`; `MDIR`, `DIR`, `BUILD`, `LIST` e um programa em BASIC09 rodam.
+- **Excel Flex 9**: não é desta placa. O carregador procura uma "EXCEL-9" (ESD): escreve 1 em `$C0nA` e exige 001 nos bits 0–2.
+- **Pascal Speedup Kit** (`MILLGOOD.DSK`): não testado; o disco não traz `SYSTEM.APPLE` e precisa de um sistema Apple Pascal.
