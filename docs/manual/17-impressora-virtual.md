@@ -4,11 +4,11 @@ O AppleII-Rust imprime como uma **Epson LX-310** de 9 agulhas (padrão) ou como 
 
 ## Ligar a impressora
 
-1. Pressione **F8** e abra a aba **Slots**.
+1. Pressione **F8** e abra a página **Slots**.
 2. No **slot 1**, escolha **Printer**.
 3. Confirme com **OK**. A Máquina reinicia.
 
-Nas opções da Carta (botão **...**), o destino padrão é **Virtual printer + file**: a impressora virtual e o arquivo `Printer.txt` do AppleWin recebem a mesma impressão.
+Nas opções da Carta (botão **Options...**), o destino padrão é **Virtual printer + file**: a impressora virtual e o arquivo `Printer.txt` do AppleWin recebem a mesma impressão.
 
 ## Imprimir
 

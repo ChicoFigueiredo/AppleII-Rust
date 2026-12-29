@@ -1,6 +1,8 @@
 # Changelog
 
-## Não lançado
+## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)
+
+Marco da `main` com a interface redesenhada e as Cartas de processador próprio. Só a tag: sem pacotes publicados. Testado no Linux x86_64; a interface nova ainda não foi testada em janela no Windows nem no macOS.
 
 ### Adicionado
 - **Botões Save state e Load state** na barra (mesmas ações de F11 e F12) e arquivos **`.star`** (#123): ao salvar, o nome sugerido é `Save-State-AppleRust-yyyymmdd-hhmmss.star`, na hora local; o conteúdo é o mesmo YAML de antes e `.aws.yaml` continua abrindo e podendo ser salvo. Um `.star` nunca vira o arquivo de "Save State On Exit". Um aviso na tela confirma o nome do arquivo ou mostra a causa do erro.
@@ -26,6 +28,7 @@
 - Com a janela aberta, o renderizador de vídeo contornava `Machine::run_frame` e nenhuma Carta recebia `update`: a Super Serial Card, as Uthernet e o limite de inatividade da impressora (que fecha o Trabalho) ficavam parados. A atualização das Cartas passa a ocorrer uma vez por quadro, também no passo a passo do depurador (commit c205910).
 
 ### Alterado
+- **Interface redesenhada** (tema "Painel Frontal", #122): ícones novos em SVG, barra de teclas com ícone, atalho e nome, barra de estado em segmentos, Configuração com as páginas na lateral, e diálogos, menu do drive, Ajuda e Central de Impressoras no mesmo desenho. Tema escuro (padrão), claro ou o do sistema, em Configuration > Interface. A imagem do Apple II não mudou. Guia em [docs/ui/guia-visual.md](docs/ui/guia-visual.md). O aviso de reinício ganhou "Save state first...": salva o estado e só reinicia se o arquivo foi gravado.
 - O programa passa a se chamar **apple2-rust** (ADR 0007): executável `apple2-rust`, crates `apple2-rust`, `apple2-rust-dap` e `apple2-rust-web`, pacotes `apple2-rust-<versão>-<plataforma>.*`, SBOM `apple2-rust-<versão>.cdx.json` e diretório de configuração `apple2-rust`. Não há alias `applewin`. O AppleWin segue como origem e oráculo, e a linha de comando, a importação de Registro/INI e o formato `.aws.yaml` continuam compatíveis.
 - `cargo run` na raiz do repositório abre o emulador.
 - Migração automática da configuração: na primeira execução, o `settings.toml` (e `recent_disks.txt`) do diretório antigo `applewin-rs` é copiado para o novo, com aviso na linha de status. O diretório antigo não é apagado.

@@ -23,7 +23,7 @@ Também é possível arrastar uma imagem de disco (ou um arquivo de save-state) 
 
 ## A barra de botões
 
-Os botões da esquerda correspondem às teclas F1 a F8, como no AppleWin:
+Os botões da esquerda correspondem às teclas F1 a F8, F11 e F12, como no AppleWin:
 
 | Tecla | Botão | Ação |
 |---|---|---|
@@ -35,8 +35,10 @@ Os botões da esquerda correspondem às teclas F1 a F8, como no AppleWin:
 | F6 | Full | Alterna janela e tela cheia. Ctrl+F6 alterna 1x e 2x |
 | F7 | Debug | Entra no depurador (ou sai dele) |
 | F8 | Config | Abre a janela de configuração |
+| F11 | Save state | Salva o estado da Máquina num arquivo |
+| F12 | Load state | Carrega um estado salvo |
 
-Ao lado de cada botão de drive há um LED: apagado (motor desligado), verde (lendo) ou vermelho (gravando). O menu do drive oferece "Insert disk image..." e "Eject".
+Cada botão mostra o ícone, o atalho e o nome; numa janela baixa fica só o ícone, e o nome aparece ao parar o mouse em cima. No canto do botão de drive há um LED: anel vazio (motor desligado), disco verde (lendo), disco âmbar com barra (lendo um disco protegido) ou quadrado vermelho (gravando). O filete embaixo do botão indica o que está ligado: Ajuda, depurador ou configuração aberta (verde) e pausa (âmbar). O menu do drive oferece "Insert disk image..." e "Eject".
 
 A linha de status mostra o Modelo, a velocidade, o estado de pausa e o estado dos drives (trilha e atividade). O título da janela repete as informações principais. Na tela cheia a barra e a linha de status ficam ocultas.
 

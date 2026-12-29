@@ -15,6 +15,7 @@ use crate::printer_hub::{self, PrinterConfig, PrinterHub};
 use crate::printer_model::{CenterEvent, PrinterViewModel};
 use crate::printer_window::{self, PrinterWindow, Route};
 use crate::screenshot::{save_png, ScreenshotNamer};
+use crate::theme;
 use crate::toolbar;
 use crate::ui::{UiEvent, UiState};
 use crate::video::Frame;
@@ -316,7 +317,7 @@ impl App {
         self.emu.send(Command::SetPaused(was_paused));
         let path = match picked {
             Ok(Some(p)) => p,
-            Ok(None) => return,
+            Ok(None) => return self.ui.settings.save_finished(false),
             Err(e) => {
                 self.ui.show_notice(e.clone(), true);
                 self.ui.message = e;
@@ -324,6 +325,7 @@ impl App {
             }
         };
         let current = crate::state_io::note_used(&mut self.settings, &path);
+        self.ui.settings.state_used(&self.settings);
         if let Err(e) = self.settings.save_default() {
             self.ui.message = format!("Could not save settings: {e}");
         }
@@ -735,6 +737,7 @@ impl App {
 
     fn redraw(&mut self) {
         self.poll_benchmark();
+        theme::choose(&self.egui_ctx, self.theme());
         let (Some(window), Some(gfx), Some(state)) = (
             self.window.clone(),
             self.gfx.as_mut(),
@@ -795,7 +798,9 @@ impl App {
             captured: self.mouse_captured || self.joy_cursor,
             over_screen: matches!((self.cursor, self.ui.screen_rect), (Some((x, y)), Some(r)) if r.contains(egui::pos2(x, y))),
         };
-        let input = state.take_egui_input(&window);
+        self.ui.help_open = self.help.open;
+        let mut input = state.take_egui_input(&window);
+        theme::widgets::leave_tab_to_the_apple(&self.egui_ctx, &mut input);
         let fullscreen = window.fullscreen().is_some();
         let mut events = Vec::new();
         let status = &self.status;
@@ -831,6 +836,15 @@ impl App {
             window.request_redraw();
         }
         self.handle_ui_events(events);
+    }
+
+    /// The theme in force, or the one being tried in the open Configuration.
+    fn theme(&self) -> apple2_config::settings::ThemeChoice {
+        if self.ui.settings.open {
+            self.ui.settings.draft.ui.theme
+        } else {
+            self.settings.ui.theme
+        }
     }
 }
 
@@ -891,8 +905,18 @@ pub fn cursor_idle_hides(idle: Duration, eligible: bool) -> bool {
 pub fn window_size(scale: u32, toolbar: bool) -> LogicalSize<f64> {
     let s = f64::from(scale.clamp(1, 4));
     LogicalSize::new(
-        560.0 * s + if toolbar { 92.0 + 17.0 } else { 0.0 },
-        384.0 * s + if toolbar { 34.0 } else { 0.0 },
+        560.0 * s
+            + if toolbar {
+                f64::from(theme::size::RAIL_WIDTH)
+            } else {
+                0.0
+            },
+        384.0 * s
+            + if toolbar {
+                f64::from(theme::size::STATUS_HEIGHT)
+            } else {
+                0.0
+            },
     )
 }
 
@@ -921,6 +945,7 @@ impl App {
     /// Starts the virtual printer pipeline when a Generic Printer feeds it, and tells it about the
     /// current settings (the toolbar button exists only while one does).
     fn sync_printer(&mut self) {
+        self.printer.set_theme(self.theme());
         let config = PrinterConfig::from_settings(&self.settings);
         if self.hub.is_none() && config.is_some() {
             let proxy = std::sync::Mutex::new(self.proxy.clone());
@@ -1220,6 +1245,7 @@ impl ApplicationHandler<UserEvent> for App {
                 return;
             }
         }
+        theme::install(&self.egui_ctx);
         self.egui_state = Some(egui_winit::State::new(
             self.egui_ctx.clone(),
             egui::ViewportId::ROOT,
@@ -1291,7 +1317,9 @@ impl ApplicationHandler<UserEvent> for App {
             if r.repaint {
                 window.request_redraw();
             }
-            egui_wants_keys = r.consumed && self.egui_ctx.wants_keyboard_input();
+            // an open dialog owns the keyboard: Enter and Esc must not reach the Apple too
+            egui_wants_keys = r.consumed && self.egui_ctx.wants_keyboard_input()
+                || theme::widgets::dialog_open(&self.egui_ctx);
             if r.consumed
                 && !matches!(
                     event,

@@ -5,17 +5,30 @@ use crate::actions::Action;
 use crate::backend::DriveStatus;
 use crate::disk_ui::DiskUi;
 use crate::emu::EmuStatus;
-use crate::icons::{Icon, IconCache};
+use crate::icons::{self, Icon};
 use crate::settings::SettingsDialog;
+use crate::theme::widgets::{
+    badge, caption, hint, notice, ring, Answer, ButtonKind, Dialog, Level, Tone, ToolKey,
+};
+use crate::theme::{fixed, font, palette, size, space};
 use crate::toolbar::{self, Button};
 use crate::video::Frame;
 use apple2_config::Settings;
-use egui::{Color32, Context, Rect, TextureHandle, TextureOptions, Vec2};
+use egui::{Color32, Context, Rect, TextureHandle, TextureOptions};
 use std::time::{Duration, Instant};
 
-/// Toolbar icon / LED sizes in points (rasterised at the current pixels-per-point).
-const ICON_POINTS: f32 = 40.0;
-const LED_POINTS: f32 = 12.0;
+/// How long the confirmation of a saved or loaded state stays up.
+const NOTICE_TIME: Duration = Duration::from_secs(4);
+
+/// The buttons of the toolbar, by group.
+const KEY_GROUPS: [&[Button]; 6] = [
+    &[Button::Help],
+    &[Button::Run],
+    &[Button::Drive1, Button::Drive2, Button::Swap],
+    &[Button::Fullscreen, Button::Debug, Button::Settings],
+    &[Button::SaveState, Button::LoadState],
+    &[Button::Printer],
+];
 
 #[derive(Debug)]
 pub enum UiEvent {
@@ -60,6 +73,8 @@ pub struct UiState {
     /// Save / load state confirmation drawn over the screen: text, is an error, when shown.
     notice: Option<(String, bool, Instant)>,
     pub drive_menu: Option<usize>,
+    /// The manual is on screen (set by the shell): its key is lit.
+    pub help_open: bool,
     /// The "Are you sure you want to reboot?" box is open (GH#183).
     pub confirm_reboot: bool,
     /// "Benchmark Emulator": the report once it is done (shown in a window).
@@ -67,8 +82,6 @@ pub struct UiState {
     pub benchmark_running: bool,
     /// Mouse capture state for the overlay hint (set by the shell).
     pub mouse: crate::overlay::MouseState,
-    /// Rasterised SVG toolbar icons, per pixel size.
-    icons: IconCache,
     /// A Generic Printer is configured: the toolbar shows the Printer button.
     pub printer_available: bool,
     /// Lit for a short while after bytes reach the printer (never repaints per byte).
@@ -104,11 +117,11 @@ impl UiState {
             message: String::new(),
             notice: None,
             drive_menu: None,
+            help_open: false,
             confirm_reboot: false,
             benchmark_report: None,
             benchmark_running: false,
             mouse: Default::default(),
-            icons: IconCache::default(),
             printer_available: false,
             printer_activity: Default::default(),
         }
@@ -136,44 +149,11 @@ impl UiState {
             self.drive_rects = [None; 2];
         }
         if !fullscreen && self.show_toolbar {
-            egui::SidePanel::left("toolbar")
-                .exact_width(104.0)
-                .resizable(false)
-                .show(ctx, |ui| {
-                    ui.spacing_mut().item_spacing.y = 6.0;
-                    for b in Button::ALL {
-                        self.button(ui, b, status, &mut ev);
-                    }
-                    for b in [Button::SaveState, Button::LoadState] {
-                        self.button(ui, b, status, &mut ev);
-                    }
-                    if self.printer_available {
-                        self.button(ui, Button::Printer, status, &mut ev);
-                    }
-                });
-            egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some(icon) = Icon::caps_for_model(&status.model, status.caps_lock) {
-                        let ctx = ui.ctx().clone();
-                        if let Some(t) = self.icons.get(&ctx, icon, 16.0) {
-                            ui.add(egui::Image::new((t.id(), Vec2::splat(16.0))))
-                                .on_hover_text("Caps Lock");
-                        }
-                    }
-                    ui.label(toolbar::status_line(status));
-                    for (i, d) in status.drives.iter().enumerate() {
-                        ui.separator();
-                        ui.label(toolbar::drive_text(i, d, status.sectors[i]));
-                    }
-                    if !self.message.is_empty() {
-                        ui.separator();
-                        ui.label(&self.message);
-                    }
-                });
-            });
+            self.status_bar(ctx, status);
+            self.toolbar(ctx, status, &mut ev);
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(Color32::BLACK))
+            .frame(egui::Frame::new().fill(fixed::SCREEN_SURROUND))
             .show(ctx, |ui| {
                 let avail = ui.available_rect_before_wrap();
                 if let Some(tex) = &self.texture {
@@ -200,9 +180,11 @@ impl UiState {
                     ),
             );
         }
+        let key = self.drive_menu.and_then(|d| self.drive_rects[d]);
         self.disk.drive_menu(
             ctx,
             &mut self.drive_menu,
+            key,
             &status.drives,
             &self.applied,
             &mut ev,
@@ -219,77 +201,186 @@ impl UiState {
         ev
     }
 
-    fn button(&mut self, ui: &mut egui::Ui, b: Button, status: &EmuStatus, ev: &mut Vec<UiEvent>) {
+    /// The column of keys. In a short window they shrink to the icon, and then scroll.
+    fn toolbar(&mut self, ctx: &Context, status: &EmuStatus, ev: &mut Vec<UiEvent>) {
+        let groups = KEY_GROUPS.map(|g| {
+            let shown = |b: &&Button| **b != Button::Printer || self.printer_available;
+            g.iter().filter(shown).copied().collect::<Vec<_>>()
+        });
+        let groups: Vec<_> = groups.into_iter().filter(|g| !g.is_empty()).collect();
+        let count = groups.iter().map(Vec::len).sum::<usize>() as f32;
+        let full = count * (size::KEY.y + size::KEY_GAP)
+            + (groups.len() - 1) as f32 * (size::KEY_GROUP_GAP - size::KEY_GAP)
+            + 2.0 * space::SM;
+        let compact = full > ctx.available_rect().height();
+        let (key, margin, [gap, group_gap]) = if compact {
+            (size::KEY_COMPACT, space::XS, size::KEY_GAP_COMPACT)
+        } else {
+            let gaps = [size::KEY_GAP, size::KEY_GROUP_GAP];
+            (size::KEY, space::SM, gaps)
+        };
+        egui::SidePanel::left("toolbar")
+            .exact_width(size::RAIL_WIDTH)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(egui::Frame::new().fill(palette(&ctx.style().visuals).rail))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical()
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.spacing_mut().interact_size.y = key.y;
+                        ui.add_space(margin);
+                        for group in &groups {
+                            for b in group {
+                                ui.horizontal(|ui| {
+                                    ui.add_space((size::RAIL_WIDTH - key.x) / 2.0);
+                                    self.key(ui, *b, compact, status, ev);
+                                });
+                                ui.add_space(gap);
+                            }
+                            ui.add_space(group_gap - gap);
+                        }
+                    });
+                ui.painter().vline(
+                    ui.max_rect().right(),
+                    ui.max_rect().y_range(),
+                    (1.0, palette(ui.visuals()).border),
+                );
+            });
+    }
+
+    fn status_bar(&self, ctx: &Context, status: &EmuStatus) {
+        let p = palette(&ctx.style().visuals);
+        egui::TopBottomPanel::bottom("status")
+            .exact_height(size::STATUS_HEIGHT)
+            .show_separator_line(false)
+            .frame(egui::Frame::new().fill(p.rail))
+            .show(ctx, |ui| {
+                ui.painter().hline(
+                    ui.max_rect().x_range(),
+                    ui.max_rect().top(),
+                    (1.0, p.border),
+                );
+                ui.horizontal_centered(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    ui.style_mut().override_text_style = Some(egui::TextStyle::Small);
+                    self.status_segments(ui, status);
+                });
+            });
+    }
+
+    fn status_segments(&self, ui: &mut egui::Ui, status: &EmuStatus) {
+        let p = palette(ui.visuals());
+        if let Some(icon) = Icon::caps_for_model(&status.model, status.caps_lock) {
+            let color = if status.caps_lock {
+                p.accent
+            } else {
+                p.text_disabled
+            };
+            segment(ui, |ui| {
+                if let Some(i) = icons::image(ui.ctx(), icon, size::SMALL_ICON) {
+                    ui.add(i.tint(color)).on_hover_text("Caps Lock");
+                }
+                caption(ui, "Caps");
+            });
+        }
+        segment(ui, |ui| {
+            ui.label(small_data(format!("{:.2} MHz", status.mhz)))
+        });
+        if !status.video.is_empty() {
+            segment(ui, |ui| ui.label(&status.video));
+        }
+        if let Some(mode) = toolbar::mode_label(status) {
+            segment(ui, |ui| badge(ui, mode));
+        }
+        for (i, d) in status.drives.iter().enumerate() {
+            let text = toolbar::drive_text(i, d, status.sectors[i]);
+            segment(ui, |ui| {
+                ui.horizontal(|ui| drive_status(ui, i, d, status.sectors[i]))
+                    .response
+            })
+            .on_hover_text(text);
+        }
+        if status.underruns > 0 {
+            let text = format!("audio underruns: {}", status.underruns);
+            segment(ui, |ui| ui.colored_label(p.warn, text));
+        }
+        if !self.message.is_empty() {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(space::MD);
+                let text = egui::RichText::new(&self.message).color(p.text_muted);
+                ui.add(egui::Label::new(text).truncate())
+                    .on_hover_text(&self.message);
+            });
+        }
+    }
+
+    fn key(
+        &mut self,
+        ui: &mut egui::Ui,
+        b: Button,
+        compact: bool,
+        status: &EmuStatus,
+        ev: &mut Vec<UiEvent>,
+    ) {
         let drive = match b {
             Button::Drive1 => Some(0),
             Button::Drive2 => Some(1),
             _ => None,
         };
         let label = match b {
-            Button::Run if status.paused => "Run (paused)".to_string(),
-            _ => b.label().to_string(),
+            Button::Run if status.paused => "Run (paused)",
+            _ => b.label(),
         };
-        let ctx = ui.ctx().clone();
-        ui.horizontal(|ui| {
-            let tex = self
-                .icons
-                .get(&ctx, b.icon(&status.model), ICON_POINTS)
-                .map(|t| t.id());
-            let resp = match tex {
-                Some(id) => ui.add(egui::ImageButton::new(egui::Image::new((
-                    id,
-                    Vec2::splat(ICON_POINTS),
-                )))),
-                None => ui.add_sized(Vec2::splat(ICON_POINTS), egui::Button::new(&label)),
-            };
-            let resp = resp.on_hover_text(match b.fkey() {
-                Some(k) => format!("{label} (F{k})"),
-                None => label.clone(),
-            });
-            if let Some(d) = drive {
-                self.drive_rects[d] = Some(resp.rect);
-            }
-            if resp.clicked() {
-                ev.push(UiEvent::Action(b.action()));
-            }
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(egui::RichText::new(b.label()).small());
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 3.0;
-                    if let Some(k) = b.fkey() {
-                        ui.label(egui::RichText::new(format!("F{k}")).small().weak());
-                    }
-                    if b == Button::Printer {
-                        let lit = self.printer_activity.is_active(std::time::Instant::now());
-                        let led = if lit { Icon::LedRead } else { Icon::LedOff };
-                        if let Some(t) = self.icons.get(&ctx, led, LED_POINTS) {
-                            ui.add(egui::Image::new((t.id(), Vec2::splat(LED_POINTS))))
-                                .on_hover_text("Printer activity");
-                        }
-                        if lit {
-                            ctx.request_repaint_after(self.printer_activity.hold());
-                        }
-                    }
-                    if let Some(d) = drive {
-                        if resp.secondary_clicked() {
-                            self.drive_menu = Some(d);
-                        }
-                        let drv: &DriveStatus = &status.drives[d];
-                        let led = self
-                            .icons
-                            .get(&ctx, toolbar::led_icon(drv), LED_POINTS)
-                            .map(|t| t.id());
-                        if let Some(id) = led {
-                            ui.add(egui::Image::new((id, Vec2::splat(LED_POINTS))));
-                        }
-                    }
-                });
-            });
+        let printing = self.printer_activity.is_active(Instant::now());
+        let lamp = match (b, drive) {
+            (_, Some(d)) => Some(toolbar::led_icon(&status.drives[d])),
+            (Button::Printer, _) if printing => Some(Icon::LedRead),
+            (Button::Printer, _) => Some(Icon::LedOff),
+            _ => None,
+        };
+        if b == Button::Printer && printing {
+            ui.ctx().request_repaint_after(self.printer_activity.hold());
+        }
+        let lit = match b {
+            Button::Run if status.paused => Some(fixed::LAMP_AMBER),
+            Button::Debug if status.debugger_active => Some(fixed::LAMP_GREEN),
+            Button::Settings if self.settings.open => Some(fixed::LAMP_GREEN),
+            Button::Help if self.help_open => Some(fixed::LAMP_GREEN),
+            _ => None,
+        };
+        let fkey = b.fkey().map(|k| format!("F{k}")).unwrap_or_default();
+        let resp = ToolKey {
+            icon: b.icon(&status.model),
+            shortcut: &fkey,
+            lamp,
+            lit,
+            name: b.label(),
+            compact,
+        }
+        .show(ui)
+        .on_hover_text(if fkey.is_empty() {
+            label.to_string()
+        } else {
+            format!("{label} ({fkey})")
         });
+        if resp.clicked() {
+            ev.push(UiEvent::Action(b.action()));
+        }
+        if let Some(d) = drive {
+            self.drive_rects[d] = Some(resp.rect);
+            if ui.input(|i| !i.raw.hovered_files.is_empty()) {
+                ring(ui, resp.rect.expand(1.0));
+            }
+            if resp.secondary_clicked() {
+                self.drive_menu = Some(d);
+            }
+        }
     }
 
     pub fn show_notice(&mut self, text: String, error: bool) {
+        self.settings.save_finished(!error);
         self.notice = Some((text, error, Instant::now()));
     }
 
@@ -297,25 +388,36 @@ impl UiState {
         let Some((text, error, at)) = &self.notice else {
             return;
         };
-        let hold = Duration::from_secs(if *error { 8 } else { 4 });
-        let Some(left) = hold.checked_sub(at.elapsed()) else {
+        if *error {
+            let icon = Some((Icon::DlgError, Tone::Danger));
+            let answer = Dialog::question("State file", icon, &[(ButtonKind::Primary, "OK")]).show(
+                ctx,
+                |ui| {
+                    ui.label(text);
+                },
+            );
+            if answer != Answer::Open {
+                self.notice = None;
+            }
+            return;
+        }
+        let Some(left) = NOTICE_TIME.checked_sub(at.elapsed()) else {
             self.notice = None;
             return;
         };
         egui::Area::new(egui::Id::new("state-notice"))
-            .anchor(egui::Align2::CENTER_TOP, [0.0, 8.0])
+            .anchor(egui::Align2::CENTER_TOP, [0.0, space::SM])
             .order(egui::Order::Foreground)
             .interactable(false)
             .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.set_max_width(ctx.screen_rect().width() * 0.8);
-                    let color = if *error {
-                        ui.visuals().error_fg_color
-                    } else {
-                        ui.visuals().strong_text_color()
-                    };
-                    ui.add(egui::Label::new(egui::RichText::new(text).color(color)).wrap());
+                let width = ui.fonts(|f| {
+                    let font = egui::TextStyle::Body.resolve(ui.style());
+                    f.layout_no_wrap(text.clone(), font, Color32::WHITE)
+                        .size()
+                        .x
                 });
+                ui.set_width((width + 56.0).min(ctx.screen_rect().width() * 0.8));
+                notice(ui, Level::Ok, text);
             });
         ctx.request_repaint_after(left);
     }
@@ -331,50 +433,41 @@ impl UiState {
         if !self.confirm_reboot {
             return;
         }
-        egui::Window::new("Reboot")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(ctx, |ui| {
-                ui.label("Are you sure you want to reboot?\n(All data will be lost!)\n\nYou can skip this dialog by unchecking \"Confirm reboot\" in the Configuration dialog.");
-                ui.horizontal(|ui| {
-                    if ui.button("Yes").clicked() {
-                        self.confirm_reboot = false;
-                        ev.push(UiEvent::RebootConfirmed);
-                    }
-                    if ui.button("No").clicked() {
-                        self.confirm_reboot = false;
-                    }
-                });
-            });
+        let buttons = [
+            (ButtonKind::Secondary, "Cancel"),
+            (ButtonKind::DestructivePrimary, "Reboot"),
+        ];
+        let icon = Some((Icon::DlgQuestion, Tone::Danger));
+        match Dialog::question("Reboot the Apple II?", icon, &buttons).show(ctx, |ui| {
+            ui.label("Are you sure you want to reboot?\n(All data will be lost!)");
+            hint(ui, "You can skip this dialog by unchecking \"Confirm reboot\" in the Configuration dialog.");
+        }) {
+            Answer::Open => {}
+            Answer::Button(1) => {
+                self.confirm_reboot = false;
+                ev.push(UiEvent::RebootConfirmed);
+            }
+            Answer::Button(_) | Answer::Dismissed => self.confirm_reboot = false,
+        }
     }
 
     fn benchmark_window(&mut self, ctx: &Context) {
         if self.benchmark_running {
-            egui::Window::new("Benchmarks")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-                .show(ctx, |ui| {
-                    ui.label("Running the benchmark (about 7 seconds)...");
+            Dialog::new("Benchmarks", &[]).modal().show(ctx, |ui| {
+                ui.horizontal(|ui| {
                     ui.spinner();
+                    ui.label("Running the benchmark (about 7 seconds)...");
                 });
+            });
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
-        if let Some(text) = self.benchmark_report.clone() {
-            let mut open = true;
-            egui::Window::new("Benchmarks")
-                .open(&mut open)
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        if let Some(text) = &self.benchmark_report {
+            let answer = Dialog::new("Benchmarks", &[(ButtonKind::Primary, "OK")])
+                .modal()
                 .show(ctx, |ui| {
-                    ui.monospace(&text);
-                    if ui.button("OK").clicked() {
-                        self.benchmark_report = None;
-                    }
+                    ui.monospace(text);
                 });
-            if !open {
+            if answer != Answer::Open {
                 self.benchmark_report = None;
             }
         }
@@ -391,6 +484,64 @@ impl UiState {
         self.applied = settings.clone();
         self.settings.toggle(settings);
     }
+}
+
+/// A stretch of the status bar, closed by a line.
+fn segment<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.add_space(space::MD - 6.0);
+    let r = add(ui);
+    ui.add_space(space::MD - 6.0);
+    let x = ui.cursor().left();
+    let border = palette(ui.visuals()).border;
+    ui.painter()
+        .vline(x, ui.max_rect().y_range(), (1.0, border));
+    ui.add_space(1.0);
+    r
+}
+
+fn small_data(text: impl Into<String>) -> egui::RichText {
+    egui::RichText::new(text).font(egui::FontId::monospace(font::SMALL))
+}
+
+fn drive_status(ui: &mut egui::Ui, n: usize, d: &DriveStatus, sector: Option<u8>) {
+    let muted = palette(ui.visuals()).text_muted;
+    caption(ui, &format!("D{}", n + 1));
+    if !d.present {
+        ui.label(small_data("-").color(muted));
+        return;
+    }
+    if let Some(i) = icons::image(ui.ctx(), toolbar::led_icon(d), 12.0) {
+        ui.add(i);
+    }
+    let Some(image) = &d.image else {
+        ui.label(small_data("empty").color(muted));
+        return;
+    };
+    let sector = sector.map_or("??".to_string(), |s| format!("{s:02}"));
+    ui.label(small_data(format!("T{:02} S{sector}", d.track)));
+    let room = if ui.ctx().screen_rect().width() < 900.0 {
+        13
+    } else {
+        32
+    };
+    ui.label(shorten(image, room));
+    if d.write_protected {
+        if let Some(i) = icons::image(ui.ctx(), Icon::Lock, 14.0) {
+            ui.add(i.tint(muted));
+        }
+    }
+}
+
+/// `text` in at most `max` characters, without its middle.
+fn shorten(text: &str, max: usize) -> String {
+    let n = text.chars().count();
+    if n <= max {
+        return text.to_string();
+    }
+    let half = (max - 1) / 2;
+    let head: String = text.chars().take(half).collect();
+    let tail: String = text.chars().skip(n - half).collect();
+    format!("{head}…{tail}")
 }
 
 /// Scale factor that fits the `image` in `avail` keeping its aspect ratio (the Apple screen is
