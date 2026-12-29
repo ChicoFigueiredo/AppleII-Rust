@@ -1,0 +1,53 @@
+# Turbo Pascal 1.00 no CP/M da Z80 SoftCard: programa-tabuada em B:TABUADA, compilado e rodado (R).
+# Com lst: o programa manda a tabuada para a impressora. Ctrl-O Ctrl-D sai do editor gravando.
+#disco A Borland Turbo Pascal 1.00 - Apple II CPM.dsk
+#espera-tela 1 x 8 = 8
+#espera-tela 5 x 8 = 40
+#espera-impressao Turbo Pascal 1.0:  
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @B@
+boot
+run 1200
+gap 14
+caps off
+type turbo
+key RET
+run 500
+type Y
+run 400
+type W
+run 60
+type B:TABUADA
+key RET
+run 300
+type E
+run 200
+type program Tabuada;
+key RET
+type var i: integer;
+key RET
+type begin
+key RET
+type for i := 1 to 5 do begin
+key RET
+type writeln(i, ' x 8 = ', i*8);
+key RET
+type writeln(lst, 'Turbo Pascal 1.0:  ', i, ' x 8 = ', i*8);
+key RET
+type end;
+key RET
+type end.
+key RET
+run 60
+text
+key CTRL-O
+key CTRL-D
+run 120
+type R
+run 900
+text
+run 2500

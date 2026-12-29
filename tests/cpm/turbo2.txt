@@ -1,0 +1,60 @@
+# Turbo Pascal 2.00A no CP/M da Z80 SoftCard: média das raízes de 1 a 10 em B:MEDIA, compilada e rodada.
+# O programa manda a linha para a impressora com writeln(lst, ...). Ctrl-O Ctrl-D sai do editor gravando.
+#disco A Borland Turbo Pascal 2.00A - Apple II CPM.dsk
+#espera-tela Media das raizes:
+#espera-tela 2.2468
+#espera-impressao Turbo 2.0 - media das raizes de 1 a 10:
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @B@
+boot
+run 1200
+gap 14
+caps off
+type turbo
+key RET
+run 500
+type Y
+run 400
+type W
+run 60
+type B:MEDIA
+key RET
+run 300
+type E
+run 200
+type program Media;
+key RET
+run 20
+type var i: integer; s: real;
+key RET
+run 20
+type begin
+key RET
+run 20
+type s := 0;
+key RET
+run 20
+type for i := 1 to 10 do s := s + sqrt(i);
+key RET
+run 20
+type writeln('Media das raizes: ', s/10:8:4);
+key RET
+run 20
+type writeln(lst, 'Turbo 2.0 - media das raizes de 1 a 10: ', s/10:8:4);
+key RET
+run 20
+type end.
+key RET
+run 60
+text
+key CTRL-O
+key CTRL-D
+run 120
+type R
+run 900
+text
+run 2500
