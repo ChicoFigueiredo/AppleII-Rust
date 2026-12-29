@@ -1,6 +1,7 @@
 //! The base MS-DOS disk that comes with the program: a gzip of a ProDOS hard disk image. The user
 //! works on a copy of it, made once in the data folder and never written over. No egui in here.
 
+use apple2_config::{Settings, SlotCardSpec};
 use flate2::read::GzDecoder;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -61,6 +62,22 @@ pub fn create_copy(path: &Path, packed: &[u8]) -> io::Result<()> {
         // somebody else made it meanwhile
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists && path.is_file() => Ok(()),
         done => done,
+    }
+}
+
+/// Makes the copy again when `settings` has it as a hard disk and it is gone: deleting or renaming
+/// the file is how the user starts over from the original disk. On failure the missing disk is
+/// reported when the machine opens it, as any other.
+pub fn restore(settings: &Settings, settings_dir: &Path) {
+    let path = disk_path(settings_dir);
+    let used = settings.slots.0.iter().any(|c| match c {
+        SlotCardSpec::GenericHdd { images, .. } => {
+            images.iter().any(|i| i.as_deref() == Some(&*path))
+        }
+        _ => false,
+    });
+    if used && !path.exists() {
+        let _ = create_copy(&path, BASE);
     }
 }
 

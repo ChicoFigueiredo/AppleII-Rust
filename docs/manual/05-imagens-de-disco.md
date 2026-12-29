@@ -90,7 +90,7 @@ O controlador de disco rígido (HDC) vai tipicamente no slot 7, e cada Carta ace
 
 O programa traz um disco rígido base livre do MS-DOS para a [AD8088](06-cartas-por-slot.md#alf-ad8088). Na tela Máquinas, uma máquina com essa Carta e o disco rígido 1 vazio mostra o botão **Insert the MS-DOS disk** (**Colocar o disco do MS-DOS**). A máquina precisa da controladora de disco rígido (slot 7); sem ela, o botão fica apagado e diz o que falta. Um disco que você já colocou nunca é trocado.
 
-Você trabalha numa cópia, o arquivo `msdos/MS-DOS.hdv` da pasta de dados do programa (no Linux, `~/.local/share/apple2-rust/`); com `-conf arquivo.toml`, ao lado desse arquivo. A cópia é criada quando a máquina é gravada (**Save**, **Use this machine** ou **Duplicate**), e **Cancel** não cria nada. Se o arquivo já existe, ele é usado como está e nunca é sobrescrito: é nele que ficam os seus arquivos. Para recomeçar do disco original, mude o nome ou apague o arquivo e coloque o disco de novo.
+Você trabalha numa cópia, o arquivo `msdos/MS-DOS.hdv` da pasta de dados do programa (no Linux, `~/.local/share/apple2-rust/`); com `-conf arquivo.toml`, ao lado desse arquivo. A cópia é criada quando a máquina é gravada (**Save**, **Use this machine** ou **Duplicate**), e **Cancel** não cria nada. Se o arquivo já existe, ele é usado como está e nunca é sobrescrito: é nele que ficam os seus arquivos. Para recomeçar do disco original, feche o programa e mude o nome do arquivo (ou apague-o): a cópia é feita de novo quando a máquina abrir.
 
 ## Opções avançadas de formatação
 
