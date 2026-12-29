@@ -1,5 +1,10 @@
 # Changelog
 
+## Não lançado
+
+### Adicionado
+- **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
+
 ## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)
 
 Marco da `main` com a interface redesenhada e as Cartas de processador próprio. Só a tag: sem pacotes publicados. Testado no Linux x86_64; a interface nova ainda não foi testada em janela no Windows nem no macOS.
