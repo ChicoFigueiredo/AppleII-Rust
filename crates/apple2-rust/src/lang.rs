@@ -1889,6 +1889,128 @@ texts! {
         "Card options are in the Configuration (F8).",
         "As opções de cada Carta ficam na Configuração (F8).";
 
+    // ---- máquinas: o desenho da placa-mãe (machines_dialog/board.rs)
+    view_board =>
+        "Motherboard",
+        "Placa-mãe";
+    view_list =>
+        "List",
+        "Lista";
+    slot_name(n: usize) =>
+        "Slot {n}",
+        "Slot {n}";
+    aux_slot =>
+        "Auxiliary slot",
+        "Slot auxiliar";
+    aux_badge =>
+        "AUX",
+        "AUX";
+    board_of(model: &str) =>
+        "Motherboard of the {model}, seen from above; the keyboard is at the bottom",
+        "Placa-mãe do {model}, vista de cima; o teclado fica embaixo";
+    put_a_card =>
+        "Add a card",
+        "Colocar uma Carta";
+    swap_for =>
+        "Swap for",
+        "Trocar por";
+    cards_unfit =>
+        "Do not fit here",
+        "Não cabem aqui";
+    about_empty =>
+        "Nothing in this slot. Pick a card below.",
+        "Nada neste slot. Escolha uma Carta abaixo.";
+    about_fixed =>
+        "It comes with this model and cannot be removed.",
+        "Vem com este modelo e não pode ser tirada.";
+    about_unknown =>
+        "A card added by a module, with no description yet.",
+        "Carta de um módulo, ainda sem descrição.";
+    about_diskii =>
+        "Controls two 5.25-inch floppy drives. Its usual slot is 6.",
+        "Controla dois drives de disquete de 5,25 polegadas. O slot habitual é o 6.";
+    about_hdc =>
+        "Hard disk controller for ProDOS volumes. Its usual slot is 7.",
+        "Controladora de disco rígido para volumes ProDOS. O slot habitual é o 7.";
+    about_parallel =>
+        "Parallel printer interface: what the Apple II prints goes to the Printer Center. Its usual slot is 1.",
+        "Interface paralela de impressora: o que o Apple II imprime vai para a Central de Impressoras. O slot habitual é o 1.";
+    about_mouse =>
+        "Interface of the Apple mouse, with a 6821 and a 68705 microcontroller of its own.",
+        "Interface do mouse da Apple, com um 6821 e um microcontrolador 68705 próprios.";
+    about_languagecard =>
+        "16K of RAM in place of the ROMs: takes the ][ and the ][ Plus to 64K. It goes in slot 0.",
+        "16K de RAM no lugar das ROMs: leva o ][ e o ][ Plus a 64K. Vai no slot 0.";
+    about_saturn =>
+        "Eight banks of 16K that work as a Language Card: 128K more.",
+        "Oito bancos de 16K que funcionam como Language Card: 128K a mais.";
+    about_ssc =>
+        "Serial port with a 6551: modem, serial printer or, in this program, a TCP connection. Its usual slot is 2.",
+        "Porta serial com um 6551: modem, impressora serial ou, neste programa, uma conexão TCP. O slot habitual é o 2.";
+    about_fourplay =>
+        "Four digital joystick ports, for games of up to four players.",
+        "Quatro portas de joystick digital, para jogos de até quatro pessoas.";
+    about_snesmax =>
+        "Two ports for SNES controllers.",
+        "Duas portas para controles de SNES.";
+    about_mockingboard =>
+        "Music in six voices and sound effects: two AY-3-8913, each driven by a 6522. Its usual slot is 4.",
+        "Música em seis vozes e efeitos sonoros: dois AY-3-8913, cada um comandado por um 6522. O slot habitual é o 4.";
+    about_phasor =>
+        "Twelve voices from four AY-3-8913. It also runs what was written for the Mockingboard.",
+        "Doze vozes com quatro AY-3-8913. Também roda o que foi feito para a Mockingboard.";
+    about_sam =>
+        "Software Automatic Mouth: an 8-bit converter that gives the Apple II a voice.",
+        "Software Automatic Mouth: um conversor de 8 bits que dá voz ao Apple II.";
+    about_uthernet =>
+        "Ethernet with the CS8900A chip, for network programs.",
+        "Ethernet com o chip CS8900A, para programas de rede.";
+    about_uthernet2 =>
+        "Ethernet with the W5100 chip, which has TCP/IP built in.",
+        "Ethernet com o chip W5100, que já traz o TCP/IP.";
+    about_vidhd =>
+        "Shows the Super Hi-Res modes of the IIgs on the Apple II.",
+        "Mostra no Apple II os modos Super Hi-Res do IIgs.";
+    about_z80 =>
+        "A Z80 processor beside the 6502: runs CP/M-80.",
+        "Um processador Z80 ao lado do 6502: roda o CP/M-80.";
+    about_std80 =>
+        "Text in 80 columns, with 1K for the other half of the screen.",
+        "Texto em 80 colunas, com 1K para a outra metade da tela.";
+    about_ext80 =>
+        "Text in 80 columns and 64K more: 128K in all, with double hi-res graphics.",
+        "Texto em 80 colunas e mais 64K: 128K ao todo, com gráficos de alta resolução dupla.";
+    about_rw3 =>
+        "80 columns and auxiliary memory in banks of 64K, from 64K to 16 MB.",
+        "80 colunas e memória auxiliar em bancos de 64K, de 64K a 16 MB.";
+    about_onboard =>
+        "The 16K the //e has on the motherboard, in place of the Language Card.",
+        "Os 16K que o //e traz na placa-mãe, no lugar da Language Card.";
+    about_clock =>
+        "Clock and calendar with a battery.",
+        "Relógio e calendário com bateria.";
+    about_echo =>
+        "Speech synthesiser with the TMS5220 chip.",
+        "Sintetizador de voz com o chip TMS5220.";
+    about_megaaudio =>
+        "A sound card of today, compatible with the Mockingboard.",
+        "Carta de som dos dias de hoje, compatível com a Mockingboard.";
+    about_sdmusic =>
+        "A sound card of today that plays from an SD card, compatible with the Mockingboard.",
+        "Carta de som dos dias de hoje que toca a partir de um cartão SD, compatível com a Mockingboard.";
+    about_breakpointcard =>
+        "A card for testing the debugger's breakpoints.",
+        "Carta de teste dos pontos de parada do depurador.";
+    about_themill =>
+        "A 6809 processor beside the 6502: runs OS-9.",
+        "Um processador 6809 ao lado do 6502: roda o OS-9.";
+    about_applicard =>
+        "A Z80 with 64K of its own: runs CP/M-80 and uses the Apple II as terminal and disk.",
+        "Um Z80 com 64K próprios: roda o CP/M-80 e usa o Apple II como terminal e disco.";
+    about_ad8088 =>
+        "An 8088 processor that shares the memory of the Apple II: runs CP/M-86 and MS-DOS.",
+        "Um processador 8088 que divide a memória do Apple II: roda o CP/M-86 e o MS-DOS.";
+
     // ---- configuração (novo seletor)
     language_label =>
         "Language:",

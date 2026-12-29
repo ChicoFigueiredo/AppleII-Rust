@@ -112,3 +112,94 @@ fn a_damaged_machine_cannot_be_used() {
     assert!(ev.is_empty() && d.question.is_none() && d.open && !d.errors.is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn the_drawing_puts_and_takes_cards_as_the_list_does() {
+    let (mut d, _, _, dir) = dialog("board");
+    assert_eq!(d.view(), View::Board);
+    let slot = (1..8)
+        .find(|&n| d.draft().unwrap().slot(n).card_type() == CardType::Empty)
+        .unwrap();
+    d.put(Spot::Slot(slot), CardType::Phasor);
+    assert_eq!(d.spot(), Spot::Slot(slot));
+    assert_eq!(d.slot, slot, "the list has the same slot chosen");
+    assert_eq!(d.draft().unwrap().slot(slot).card_type(), CardType::Phasor);
+    assert_eq!(
+        board::card_at(&d.draft().unwrap(), d.spot()),
+        CardType::Phasor
+    );
+    assert!(d.modified("mine"));
+    d.put(Spot::Slot(slot), CardType::Empty);
+    assert!(!d.modified("mine"));
+
+    d.put(Spot::Aux, CardType::RamWorksIII);
+    assert_eq!(d.spot(), Spot::Aux);
+    assert_eq!(
+        d.draft().unwrap().aux.card.card_type(),
+        CardType::RamWorksIII
+    );
+    d.pick(Spot::Slot(2));
+    assert_eq!((d.spot(), d.slot), (Spot::Slot(2), 2));
+    d.pick(Spot::Aux);
+    d.select("mill".into());
+    assert!(
+        matches!(d.spot(), Spot::Slot(_)),
+        "another machine starts over"
+    );
+    // the view chosen stays for the next time the dialog opens
+    d.set_view(View::List);
+    let (store, running) = (d.store.clone().unwrap(), d.running.clone());
+    d.open(store, &running, &running);
+    assert_eq!(d.view(), View::List);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_drawing_offers_what_the_slot_rules_allow() {
+    for m in [Model::Apple2Plus, Model::Apple2eEnhanced] {
+        let mut s = Settings::default();
+        model::set_model(&mut s, m);
+        model::normalize(&mut s);
+        let types = model::current_types(&s);
+        for slot in 0..8 {
+            let Some(choices) = model::slot_choices(slot, m, &types) else {
+                continue;
+            };
+            for o in board::offers(&s, Spot::Slot(slot)) {
+                assert_ne!(o.card, CardType::Empty);
+                assert_eq!(
+                    o.why.is_none(),
+                    choices.contains(&o.card),
+                    "{m:?} slot {slot}: {:?}",
+                    o.card
+                );
+                assert_eq!(o.why, model::unfit(slot, m, &types, o.card));
+            }
+        }
+        let aux = board::offers(&s, Spot::Aux);
+        match model::aux_choices(m) {
+            None => assert!(aux.is_empty()),
+            Some(choices) => {
+                assert!(!aux.is_empty());
+                assert!(aux
+                    .iter()
+                    .all(|o| o.why.is_none() && choices.contains(&o.card)));
+                assert!(aux.iter().all(|o| o.card != s.aux.card.card_type()));
+            }
+        }
+    }
+}
+
+#[test]
+fn every_card_of_the_catalogue_is_described_in_both_languages() {
+    for m in apple2_cardkit::all() {
+        let ty = CardType::from_id(m.id);
+        for lang in [Lang::En, Lang::Pt] {
+            let text = board::about(lang, ty);
+            assert_ne!(text, lang.about_unknown(), "{}", m.id);
+            assert!(text.ends_with('.'), "{}", m.id);
+        }
+    }
+    let new = CardType::Module("a-card-of-tomorrow");
+    assert_eq!(board::about(Lang::Pt, new), Lang::Pt.about_unknown());
+}

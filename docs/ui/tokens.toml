@@ -73,6 +73,23 @@ on_error      = "#FFFFFF"
 scrim         = "#27221C73"     # 45%
 shadow        = "#27221C40"
 
+# ---------------------------------------------------------------- placa-mãe e Cartas (tela Máquinas)
+# Desenhos de assets/ui/boards (issue #130). Só as quatro primeiras mudam com o tema; chips,
+# pinos, contatos e chaves usam as cores fixas das teclas e das lâmpadas ([fixed]).
+[boards]
+motherboard_dark  = "#24402F"   # = dark.accent_soft
+motherboard_light = "#CFE3D0"   # = light.accent_soft
+card_dark         = "#39764F"   # accent_soft + 35% de accent: a Carta se destaca da placa-mãe
+card_light        = "#98BBA1"   # accent_soft + 30% de accent
+silk_dark         = "#EDE6D8"   # = dark.text (serigrafia; trilhas a 13% de opacidade)
+silk_light        = "#27221C"   # = light.text
+edge_dark         = "#857B6C"   # = dark.border_strong
+edge_light        = "#857A64"   # = light.border_strong
+scale_max         = 0.36        # pt por centésimo de polegada na placa-mãe
+card_scale_max    = 0.40        # idem na Carta sozinha
+lean              = 0.24        # largura aparente da Carta encaixada, por unidade de altura
+slot_badge        = [24.0, 20.0]   # número do slot, atrás da placa (alvo de toque)
+
 # ---------------------------------------------------------------- tipografia
 # Só as fontes que o egui 0.31 já embute (epaint_default_fonts): nenhum arquivo novo.
 [font]

@@ -35,7 +35,12 @@ Os discos de terceiros não acompanham o programa. Uma máquina sem disco abre a
 
 Na janela, a lista fica à esquerda, com a luz acesa na máquina em uso. **New** cria um //e padrão, **Duplicate** copia a escolhida, **Rename** muda o nome e **Delete** apaga (a máquina em uso não pode ser apagada; as imagens de disco nunca são apagadas). **Restore built-in machines** recria as prontas que você apagou.
 
-À direita ficam o Modelo, a memória auxiliar e os oito slots. Para colocar uma Carta, escolha o slot e use **Add** na lista de baixo; uma Carta que não pode ir ali aparece desabilitada, com o motivo. **Remove** tira. Cada unidade de disco tem **Choose...** e o botão de ejetar; um arquivo que sumiu é avisado ali. As opções de cada Carta continuam na Configuração (F8), que sempre mexe na máquina em uso.
+À direita fica a máquina escolhida, de dois jeitos, que se trocam nas abas **Motherboard** (**Placa-mãe**) e **List** (**Lista**):
+
+- **Motherboard** mostra o desenho da placa-mãe do Modelo, vista de cima, com o teclado embaixo: a do ][ e do ][ Plus tem os slots 0 a 7; a do //e tem os slots 1 a 7 e o auxiliar (**AUX**). Slot vazio mostra o conector; slot ocupado mostra a Carta encaixada. Clique no slot, na Carta ou no número do slot para escolher: ao lado aparecem o nome, o desenho maior da Carta, o que ela faz, **Remove** (**Tirar**), os discos e as Cartas que podem ir ali. Clicar em uma delas coloca a Carta (ou troca a que estava). As que não cabem naquele slot ficam em **Do not fit here** (**Não cabem aqui**), com o motivo. Pelo teclado, Tab chega aos números dos slots e Enter escolhe.
+- **List** mostra o Modelo, a memória auxiliar e os oito slots em linhas. Escolha o slot e use **Add** na lista de baixo; uma Carta que não pode ir ali aparece desabilitada, com o motivo. **Remove** tira. Tudo aqui funciona só com o teclado.
+
+As duas mexem na mesma máquina. Em janela pequena, ou com a interface em 200% numa tela de 1280x720, só a lista aparece. Cada unidade de disco tem **Choose...** e o botão de ejetar; um arquivo que sumiu é avisado ali. As opções de cada Carta continuam na Configuração (F8), que sempre mexe na máquina em uso.
 
 **Use this machine** reinicia o Apple II com a máquina escolhida. Antes, a janela pergunta, e **Save state first...** permite salvar o estado. **Save** grava as mudanças sem trocar de máquina. **Cancel** descarta as mudanças ainda não salvas (criar, renomear, duplicar e apagar valem na hora).
 
