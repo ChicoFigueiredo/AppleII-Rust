@@ -3,6 +3,7 @@
 //! the built-in ones in the interface's language. No egui in here.
 
 use crate::lang::Lang;
+use crate::msdos;
 use apple2_config::machines::{without_overrides, Builtin, MachineStore};
 use apple2_config::Settings;
 use std::path::Path;
@@ -55,6 +56,9 @@ impl Session {
             Ok(false) => None,
             Err(e) => Some(lang.machine_error(&e)),
         };
+        if let Some(dir) = settings_file.parent() {
+            msdos::restore(settings, dir);
+        }
         let session = Session {
             store: Some(store),
             overlay: None,
@@ -107,6 +111,9 @@ impl Session {
             .map_err(|e| e.to_string())?;
         // `-s7-empty-on-exit` was about the machine left behind
         s.storage.slot7_empty_on_exit = false;
+        if let Some(dir) = store.dir().parent() {
+            msdos::restore(&s, dir);
+        }
         self.overlay = None;
         Ok(s)
     }
@@ -163,5 +170,31 @@ mod tests {
         let back = session.switch(&other, &mine).unwrap();
         assert_eq!(Hardware::of(&back), machine);
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_ms_dos_disk_comes_back_and_a_kept_one_stays() {
+        let dir = dir("msdos-again");
+        let file = dir.join("settings.toml");
+        let disk = msdos::disk_path(&dir);
+        let mut s = Settings::default();
+        s.slots.0[7] = SlotCardSpec::new(CardType::GenericHdd);
+        if let SlotCardSpec::GenericHdd { images, .. } = &mut s.slots.0[7] {
+            images[0] = Some(disk.clone());
+        }
+        let (mut session, error) = Session::start(&mut s, &file, Lang::En);
+        assert_eq!(error, None);
+        assert!(disk.is_file(), "made when the program starts");
+        std::fs::write(&disk, b"the user's files").unwrap();
+        let (_, _) = Session::start(&mut s, &file, Lang::En);
+        assert_eq!(std::fs::read(&disk).unwrap(), b"the user's files");
+
+        // and when changing to the machine
+        let mine = s.current_machine.clone().unwrap();
+        let other = session.switch(&s, "the-mill-6809").unwrap();
+        std::fs::remove_file(&disk).unwrap();
+        session.switch(&other, &mine).unwrap();
+        assert!(disk.is_file());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

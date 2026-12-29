@@ -31,3 +31,5 @@ apple2-cards = { path = "../apple2-cards" }
 apple2-storage = { path = "../apple2-storage" }
 tempfile = "3"
 sha2 = "0.11"
+# The MS-DOS base disk of the AD8088 is stored compressed.
+flate2 = "1"

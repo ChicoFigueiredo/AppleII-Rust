@@ -10,3 +10,6 @@
 *.bmp binary
 *.BMP binary
 *.ico binary
+*.gz binary
+# Fontes do port com CRLF: o patch guarda os bytes como estão.
+tools/msdos/port.patch -text

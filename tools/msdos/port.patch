@@ -1,0 +1,344 @@
+diff --git a/bios/io.asm b/bios/io.asm
+index 24bfc55..ed65b8f 100644
+--- a/bios/io.asm
++++ b/bios/io.asm
+@@ -48,6 +48,7 @@ CMD_RAWCHAR_AT  EQU     1FH     ;GOTOXY+write: PARAM1=char, PARAM2 lo=col hi=row
+ CMD_READ_MULTI  EQU     20H     ;Multi-sector read: PARAM1=sector, PARAM2 lo=count
+ CMD_WRITE_MULTI EQU     21H     ;Multi-sector write: PARAM1=sector, PARAM2 lo=count
+ CMD_CURSOR_VIS  EQU     22H     ;Set cursor visibility: PARAM1=0 hide, 1=show
++CMD_PRINT       EQU     2BH     ;Print: PARAM1 lo=count (0=status), data in BUFFER
+ 
+ ; Graphics / ROM commands
+ CMD_GFX_MODE    EQU     30H     ;Set display mode: PARAM1 lo=mode (0=text,1=HGR,2=HGR2,3=mixed)
+@@ -98,12 +99,19 @@ AUXDEV:                         ;Header for device AUX
+         DB      'AUX     '
+ 
+ PRNDEV:                         ;Header for device PRN
+-        DW      TIMDEV,0
++        DW      LPTDEV,0
+         DW      8000H
+         DW      STRATEGY
+         DW      PRN_INT
+         DB      'PRN     '
+ 
++LPTDEV:                         ;LPT1: another name of PRN
++        DW      TIMDEV,0
++        DW      8000H
++        DW      STRATEGY
++        DW      PRN_INT
++        DB      'LPT1    '
++
+ TIMDEV:                         ;Header for device CLOCK
+         DW      DSKDEV,0
+         DW      8008H           ;Attributes: char, clock device
+@@ -1763,14 +1771,93 @@ AUX_WRST:
+         JMP     EXIT
+ 
+         PAGE
+-        SUBTTL  Printer driver (PRN) - stub.
++        SUBTTL  Printer driver (PRN, LPT1) and INT 17h.
++
++PRN_CHUNK       EQU     255     ;Most bytes per bridge command
++
++;------------------------------------------------------------
++; PRN_SEND - Give AL bytes of APPLE_BUFFER to the printer card
++; AL = count (0 = only ask), ES = APPLE_SEG
++; Returns ZF set if there is a printer.  Trashes AX.
++;------------------------------------------------------------
++PRN_SEND:
++        MOV     ES:[APPLE_PARAM1],AL
++        MOV     AH,CMD_PRINT
++        CALL    SEND_CMD
++        CMP     BYTE PTR ES:[APPLE_RESULT],0
++        RET
+ 
++; Device write: ES:DI = data, CX = count
+ PRN_WRIT:
++        JCXZ    PRN_DONE
++        MOV     SI,DI
++        PUSH    ES
++        POP     DS              ;DS:SI = caller's data
++        CALL    APPLE_SETUP
++        MOV     DX,CX           ;DX = bytes left
++        CLD
++PRN_WLP:
++        MOV     CX,DX
++        CMP     CX,PRN_CHUNK
++        JBE     PRN_W1
++        MOV     CX,PRN_CHUNK
++PRN_W1:
++        MOV     BX,CX           ;BX = this block
++        MOV     DI,APPLE_BUFFER
++        REP     MOVSB
++        MOV     AL,BL
++        CALL    PRN_SEND
++        JNZ     PRN_NONE
++        SUB     DX,BX
++        JNZ     PRN_WLP
++PRN_DONE:
+         JMP     EXIT
++PRN_NONE:
++        LDS     BX,CS:[PTRSAV]
++        SUB     [BX.COUNT],DX   ;Bytes actually written
++        MOV     AL,2            ;Not ready: Abort, Retry, Ignore?
++        JMP     ERR_EXIT
+ 
++; Device output status: always ready. While busy, DOS would wait for ever (Ctrl-P); a write
++; without a printer reports the error instead.
+ PRN_WRST:
+         JMP     EXIT
+ 
++;------------------------------------------------------------
++; INT 17h - Printer BIOS
++; AH=0 print AL, 1 initialise, 2 status; DX = printer (only 0, LPT1)
++; Returns AH = status: 90h ready and selected,
++;                      09h no printer (time-out and I/O error)
++;------------------------------------------------------------
++INT17_HANDLER:
++        CMP     AH,2
++        JA      INT17_RET
++        PUSH    BX
++        PUSH    ES
++        MOV     BH,AL           ;BH = character, to restore AL
++        MOV     BL,AH           ;BL = function
++        OR      DX,DX
++        JNZ     INT17_NONE
++        CALL    APPLE_SETUP
++        XOR     AL,AL
++        OR      BL,BL
++        JNZ     INT17_SEND
++        MOV     ES:[APPLE_BUFFER],BH
++        INC     AL
++INT17_SEND:
++        CALL    PRN_SEND
++        JNZ     INT17_NONE
++        MOV     AH,90H
++        JMP     SHORT INT17_OUT
++INT17_NONE:
++        MOV     AH,09H
++INT17_OUT:
++        MOV     AL,BH
++        POP     ES
++        POP     BX
++INT17_RET:
++        IRET
++
+ IFDEF VERBOSE
+ %OUT [475] CLOCK$ - Clock driver
+ ENDIF
+@@ -2817,6 +2904,7 @@ HWINIT:
+         MOV     WORD PTR [CONDEV+2],AX
+         MOV     WORD PTR [AUXDEV+2],AX
+         MOV     WORD PTR [PRNDEV+2],AX
++        MOV     WORD PTR [LPTDEV+2],AX
+         MOV     WORD PTR [TIMDEV+2],AX
+ 
+         ; Print boot banner
+@@ -2958,6 +3046,10 @@ ASSUME  DS:SEG SYSINIT
+         MOV     WORD PTR ES:[0058H],OFFSET INT16_HANDLER
+         MOV     WORD PTR ES:[005AH],CS
+ 
++        ; Set INT 17h (printer BIOS)
++        MOV     WORD PTR ES:[005CH],OFFSET INT17_HANDLER
++        MOV     WORD PTR ES:[005EH],CS
++
+         ; Set INT 29h (fast console output)
+         MOV     WORD PTR ES:[00A4H],OFFSET INT29_HANDLER
+         MOV     WORD PTR ES:[00A6H],CS
+diff --git a/bios/quit.asm b/bios/quit.asm
+index 2088a36..7c5fa8d 100644
+--- a/bios/quit.asm
++++ b/bios/quit.asm
+@@ -97,8 +97,7 @@ WAIT_BOOT:
+         DW      0000H           ;Offset 0
+         DW      0000H           ;Segment 0
+ 
+-MSG_QUIT DB     'Returning to ProDOS...',0DH,0AH
+-        DB      'Press any key at the Apple II to restart MS-DOS.',0DH,0AH,'$'
++MSG_QUIT DB     'Leaving MS-DOS...',0DH,0AH,'$'
+ 
+ CODE    ENDS
+         END     START
+diff --git a/bridge/bridge.s b/bridge/bridge.s
+index 641a362..c1bac65 100644
+--- a/bridge/bridge.s
++++ b/bridge/bridge.s
+@@ -120,6 +120,7 @@ CMD_PRODOS_CLOSE  = $27       ; Close ProDOS file: PARAM1 lo=fileref
+ CMD_PRODOS_DELETE = $28       ; Delete ProDOS file: BUFFER=pathname (Pascal string)
+ CMD_PRODOS_INFO   = $29       ; Get file info: BUFFER=pathname (Pascal string)
+ CMD_PRODOS_SETATTR= $2A      ; Set file attrs: BUFFER=pathname, PARAM1 lo=type hi=access, PARAM2=aux
++CMD_PRINT         = $2B       ; Print: PARAM1 lo=count (0=status only), BUFFER=data; RESULT 1=no printer
+ 
+ ; ROM and graphics commands
+ CMD_GFX_MODE      = $30       ; Set graphics mode: PARAM1 lo=mode (0=text, 1=HGR, 2=HGR2, 3=DHGR)
+@@ -242,10 +243,9 @@ PATH_TABLE:
+         .byte   16              ; Length
+         .byte   "/MSDOS/MSDOS.HDD"
+         .res    MAX_PATH - 16
+-; Slot 3 (DOS drive D:) default = /MSDOS/SOURCE.HDD
+-        .byte   17              ; Length
+-        .byte   "/MSDOS/SOURCE.HDD"
+-        .res    MAX_PATH - 17
++; Slot 3 (DOS drive D:) default = unconfigured
++        .byte   0
++        .res    MAX_PATH
+ ; Slot 4 (DOS drive E:) default = unconfigured
+         .byte   0
+         .res    MAX_PATH
+@@ -604,6 +604,9 @@ MAIN_LOOP:
+ :       cmp     #CMD_ROM_CALL
+         bne     :+
+         jmp     DO_ROM_CALL
++:       cmp     #CMD_PRINT
++        bne     :+
++        jmp     DO_PRINT
+ :
+ 
+         ; Unknown command
+@@ -1752,6 +1755,12 @@ DETECT_CARD:
+         beq     @next
+         stx     CARD_SLOT       ; Save current slot number
+ 
++        ; The probe writes to the card: leave printer and serial cards alone, or the
++        ; printer gets bytes (and a job) at every start.
++        txa
++        jsr     CARD_KIND
++        bne     @next_ld
++
+         ; Compute I/O base = $C080 + slot * 16
+         txa
+         asl     a
+@@ -1843,6 +1852,93 @@ DETECT_CARD:
+         sec
+         rts
+ 
++; ---------------------------------------------------------------
++; CARD_KIND - What the ROM of slot A (1-7) says it is
++;
++; Returns A = 1 (printer), 3 (serial) or 0 (anything else), Z set for 0.
++; A parallel printer card is known by the first bytes of Apple's
++; Parallel Interface ROM; other cards by the Pascal 1.1 device class.
++; Clobbers Y and TMPPTR.
++; ---------------------------------------------------------------
++CARD_KIND:
++        ora     #$C0
++        sta     TMPPTR+1
++        lda     #0
++        sta     TMPPTR
++        ldy     #7
++@sig:   lda     (TMPPTR),y
++        cmp     PARALLEL_SIG,y
++        bne     @pascal
++        dey
++        bpl     @sig
++        lda     #1
++        rts
++@pascal:
++        ldy     #$05
++        lda     (TMPPTR),y
++        cmp     #$38
++        bne     @none
++        ldy     #$07
++        lda     (TMPPTR),y
++        cmp     #$18
++        bne     @none
++        ldy     #$0B
++        lda     (TMPPTR),y
++        cmp     #$01
++        bne     @none
++        iny
++        lda     (TMPPTR),y
++        lsr     a
++        lsr     a
++        lsr     a
++        lsr     a
++        cmp     #1
++        beq     @done
++        cmp     #3
++        beq     @done
++@none:  lda     #0
++@done:  rts
++
++PARALLEL_SIG:
++        .byte   $18, $B0, $38, $48, $8A, $48, $98, $48
++
++; ---------------------------------------------------------------
++; Print ($2B) - send BUFFER to the printer card of the lowest slot
++;
++; Writes straight to the card's data register ($C0n0), so all 8 bits
++; (code page 437) get there.  The card has no readable ready flag.
++; PARAM1 lo = byte count (0 = only ask whether there is a printer).
++; RESULT = 0 sent, 1 no printer card.
++; ---------------------------------------------------------------
++DO_PRINT:
++        ldx     #1
++@scan:  txa
++        jsr     CARD_KIND
++        cmp     #1
++        beq     @found
++        inx
++        cpx     #8
++        bne     @scan
++        lda     #1
++        sta     RESULT
++        jmp     CMD_DONE
++@found: txa
++        asl     a
++        asl     a
++        asl     a
++        asl     a
++        tax
++        ldy     #0
++@out:   cpy     PARAM1
++        beq     @sent
++        lda     BUFFER,y
++        sta     $C080,x
++        iny
++        bne     @out
++@sent:  lda     #0
++        sta     RESULT
++        jmp     CMD_DONE
++
+ ; ---------------------------------------------------------------
+ ; SETUP_SLOT_IO - Set up card I/O addressing
+ ;   TMPPTR = $C080 + CARD_SLOT * 16  (for indirect writes)
+@@ -3584,11 +3680,11 @@ MSG_NODRV:
+ 
+ MSG_QUIT:
+         .byte   $0D
+-        .asciiz "Returning to ProDOS..."
++        .asciiz "Closing files..."
+ 
+ MSG_RESET:
+         .byte   $0D
+-        .asciiz "Reset - returning to ProDOS..."
++        .asciiz "Reset - closing files..."
+ 
+ MSG_DRIVES:
+         .byte   $0D
+diff --git a/build.py b/build.py
+index 78469d8..b943fa9 100644
+--- a/build.py
++++ b/build.py
+@@ -74,7 +74,7 @@ UTILITIES = [
+     ('FIND',    ['FIND', 'FINDMES'],                                        'EXE'),
+     ('SORT',    ['SORT', 'SORTMES'],                                        'EXE'),
+     ('FC',      ['FC', 'FCMES'],                                            'EXE'),
+-    ('RECOVER', ['RECOVER', 'RECMES'],                                      'EXE'),
++    ('RECOVER', ['RECOVER', 'RECMES'],                                      'COM'),
+     ('FORMAT',  ['FORMAT', 'FORMES', 'OEMFOR'],                             'COM'),
+     ('DISKCOPY',['DISKCOPY', 'DISKMES'],                                    'COM'),
+ ]
+diff --git a/dos/source/PRINT.ASM b/dos/source/PRINT.ASM
+index a24801b..a199266 100644
+--- a/dos/source/PRINT.ASM
++++ b/dos/source/PRINT.ASM
+@@ -1252,7 +1252,7 @@ TRANSIENT:
+ ;       INT     21H
+ 
+ DOSVER_LOW      EQU  0136H   ;1.54 in hex
+-DOSVER_HIGH     EQU  0200H   ;2.00 in hex
++DOSVER_HIGH     EQU  020BH   ;2.11 in hex
+         MOV     AH,GET_VERSION
+         INT     21H
+         XCHG    AH,AL           ;Turn it around to AH.AL

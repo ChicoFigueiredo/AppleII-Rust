@@ -1962,8 +1962,20 @@ texts! {
         "Insert an Appli-Card (StarCard) CP/M disk in drive 1.",
         "Insira um disco CP/M da Appli-Card (StarCard) no drive 1.";
     hint_ad8088 =>
-        "Insert a hard disk image with CP/M-86 or MS-DOS as hard disk 1.",
-        "Insira como disco rígido 1 uma imagem com CP/M-86 ou MS-DOS.";
+        "Insert a hard disk image with CP/M-86 or MS-DOS as hard disk 1. An MS-DOS disk comes with the program.",
+        "Insira como disco rígido 1 uma imagem com CP/M-86 ou MS-DOS. Um disco do MS-DOS acompanha o programa.";
+    msdos_insert =>
+        "Insert the MS-DOS disk",
+        "Colocar o disco do MS-DOS";
+    msdos_needs_controller =>
+        "To use it, first put the hard disk controller in slot 7.",
+        "Para usá-lo, coloque antes a controladora de disco rígido no slot 7.";
+    msdos_inserted =>
+        "The MS-DOS disk is hard disk 1. Save, or use this machine, to keep it.",
+        "O disco do MS-DOS é o disco rígido 1. Salve, ou use esta máquina, para gravar.";
+    msdos_failed(path: &dyn Display, e: &dyn Display) =>
+        "Cannot make the MS-DOS disk {path}: {e}",
+        "Não foi possível criar o disco do MS-DOS {path}: {e}";
     hint_mill =>
         "Insert an OS-9 disk for The Mill in drive 1. For the demonstration disk, set the card's memory map to Original (F8).",
         "Insira no drive 1 um disco do OS-9 para a The Mill. Para o disco de demonstração, mude o mapa de memória da Carta para Original (F8).";

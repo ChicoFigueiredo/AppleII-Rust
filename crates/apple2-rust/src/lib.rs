@@ -24,6 +24,7 @@ pub mod keymap;
 pub mod lang;
 pub mod machines;
 pub mod machines_dialog;
+pub mod msdos;
 pub mod overlay;
 pub mod pacing;
 pub mod printer_hub;

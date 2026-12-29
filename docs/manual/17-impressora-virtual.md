@@ -22,6 +22,8 @@ PR#0
 
 Os programas (AppleWorks, Print Shop, dBase II no CP/M) escolhem a impressora e o slot 1 nos próprios menus. Escolha uma impressora **Epson** (FX/MX) com interface **paralela Apple** no slot 1.
 
+No **MS-DOS** da Carta AD8088, `PRN` e `LPT1` imprimem (`COPY CARTA.TXT PRN`, `DIR > PRN`, Ctrl-P para ecoar a tela e desligar o eco) e os programas podem usar a INT 17h. Os bytes chegam com 8 bits; se os acentos ou as molduras saírem trocados, escolha na impressora virtual o conjunto de caracteres do PC (página de código 437). Sem uma Carta de impressora paralela, o DOS pergunta `Abort, Retry, Ignore?`. A SSC não serve para o DOS. Como montar essa máquina: [Carta AD8088](../cartas/ad8088.md#disco-base).
+
 ## Imprimir em cores
 
 1. No emulador, escolha a impressora **Epson JX-80 (colorida)** na lista **Impressora** da Central, ou **Printer profile: Epson JX-80 (colour)** nas opções da Carta. Vale para o próximo Trabalho.
