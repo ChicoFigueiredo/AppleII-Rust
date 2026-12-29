@@ -168,3 +168,17 @@ No MAME, o reset do cartão mapeia a ROM em 0000 e reinicia o Z80 (`reset_from_b
 3. Clock de 6 MHz, RAM de 64 KB própria e CP/M 2.2 com TPA de 57 KB.
 4. Boot pelo próprio disco CP/M: o carregador do 6502 sobe os drivers e depois o Z80.
 5. Lacunas principais: o formato do driver `.DVR` e o protocolo `#1…#7` entre o CP/M e o 6502 (não afetam o hardware).
+
+## Programas CP/M provados no emulador (28/12/2026)
+
+Os discos de SoftCard têm o mesmo formato CP/M da Appli-Card: com o `STARCPM.DSK` no drive 1, `DIR B:` os lê no drive 2. A exceção de tamanho é `006_DBaseIICPM_Master.dsk` (626 KB), que dá `Rd Bios Err`.
+
+| Programa | Grava, relê e imprime (Carta de impressora no Slot 1) |
+|---|---|
+| MBASIC 5.2 | sim (teste `printer_aceite_applicard`) |
+| dBase II 2.3B | sim (teste `printer_aceite_applicard`); o disco vem cheio, apague arquivos antes do `CREATE` |
+| WordStar 3.02B (disco `WordstarV4`) | sim, à mão |
+| Turbo Pascal 2.00A | sim, à mão |
+| SuperCalc 1.12 | sim, à mão |
+
+O patch de `pcpidbii.fix` é para o dBase II 2.4; o 2.3B não precisou dele.
