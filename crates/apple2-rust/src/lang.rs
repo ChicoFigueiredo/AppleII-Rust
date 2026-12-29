@@ -773,7 +773,7 @@ texts! {
         "Vazio";
 
     // ---- settings/model.rs
-    clone =>
+    model_clone =>
         "Clone",
         "Clone";
     unknown_module =>

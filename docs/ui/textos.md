@@ -273,7 +273,7 @@ Cuidados para a fase 2:
 
 | chave | arquivo | texto atual (en) | tradução (pt-BR) |
 |---|---|---|---|
-| `clone` | settings/model.rs | Clone | Clone |
+| `model_clone` | settings/model.rs | Clone | Clone |
 | `unknown_module` | settings/model.rs | Unknown module | Módulo desconhecido |
 | `joy_disabled` | settings/model.rs | Disabled | Desligado |
 | `joy_pc1` | settings/model.rs | PC Joystick #1 | Joystick do PC nº 1 |
