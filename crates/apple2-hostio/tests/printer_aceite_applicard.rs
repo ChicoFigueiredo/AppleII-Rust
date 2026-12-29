@@ -46,7 +46,10 @@ fn boot(program: &str) -> Option<Rig> {
             eprintln!("BLOCKED: disco ausente: {}", cache.join(name).display());
             return None;
         };
-        drive.insert_disk(i, DiskImage::from_bytes(&format!("drive{i}.dsk"), bytes).unwrap());
+        drive.insert_disk(
+            i,
+            DiskImage::from_bytes(&format!("drive{i}.dsk"), bytes).unwrap(),
+        );
     }
     let mut r = Rig::with_cards(Model::Apple2eEnhanced, Transport::Auto, |m| {
         assert!(m.insert_card(5, Box::new(AppliCard::new())));
@@ -99,11 +102,7 @@ fn mbasic_saves_loads_and_prints() {
         return;
     };
     step(&mut r, "MBASIC", "Ok");
-    for line in [
-        "10 FOR I=1 TO 3",
-        "20 LPRINT \"APPLI-CARD\";I*7",
-        "30 NEXT",
-    ] {
+    for line in ["10 FOR I=1 TO 3", "20 LPRINT \"APPLI-CARD\";I*7", "30 NEXT"] {
         step(&mut r, line, line);
     }
     step(&mut r, "SAVE \"PROVA\",A", "Ok");
