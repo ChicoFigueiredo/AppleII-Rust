@@ -46,7 +46,7 @@ A opção "Save State On Exit" grava e reabre sozinha o **arquivo de estado atua
 
 ## Confirmação e erros
 
-Depois de salvar ou carregar, um aviso sobre a tela mostra o nome do arquivo (a linha de status mostra o caminho completo). Se falhar, o aviso mostra a causa; um arquivo corrompido é recusado e a sessão continua como estava.
+Depois de salvar ou carregar, um aviso sobre a tela mostra o nome do arquivo (a linha de status mostra o caminho completo). Se falhar, o aviso mostra a causa; um arquivo corrompido é recusado e a sessão continua como estava. Um `.star` cortado no meio (sem a linha final `...`) também é recusado; um `.aws.yaml` truncado pode ser aceito em parte.
 
 ## Formatos
 

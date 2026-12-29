@@ -3,6 +3,7 @@
 //! the state, and a dated snapshot survives "save state on exit".
 
 use apple2_cards::themill::Mill;
+use apple2_cards::AppliCard;
 use apple2_config::{Settings, SlotCardSpec};
 use apple2_core::text_screen::text_screen;
 use apple2_rust_shell::backend::DefaultBackend;
@@ -156,11 +157,12 @@ fn a_broken_file_is_refused_and_the_session_goes_on() {
     emu.apply(Command::SaveState(good.clone()));
     let text = std::fs::read(&good).unwrap();
     let before = emu.machine.save_state();
-    let cases: [(&str, &[u8]); 4] = [
+    let cases: [(&str, &[u8]); 5] = [
         ("empty.star", b""),
         ("binary.star", &[0xff, 0x00, 0x9f, 0x92]),
         ("text.star", b"this is not a save state\n: ["),
         ("cut.star", &text[..text.len() / 3]),
+        ("short.star", &text[..text.len() - 5]),
     ];
     for (name, bytes) in cases {
         let path = dir.join(name);
@@ -233,5 +235,33 @@ fn save_state_on_exit_leaves_a_dated_snapshot_alone() {
     next.startup_state();
     assert_message(&next, "State loaded");
     assert!(output_of(&mut next, "LIST").contains("TWO"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_appli_card_is_part_of_the_state() {
+    const SLOT: u8 = 5;
+    let dir = temp_dir("applicard");
+    let path = dir.join("applicard.star");
+    let mut s = settings();
+    s.slots.0[usize::from(SLOT)] = SlotCardSpec::Module {
+        id: "applicard".into(),
+        options: Default::default(),
+    };
+    // its Z80 runs on its own from power on
+    let mut emu = boot(s);
+    emu.apply(Command::SaveState(path.clone()));
+    let z80 = |e: &Emulator| {
+        let card = e.machine.card::<AppliCard>(SLOT).expect("Appli-Card");
+        card.cpu().save()
+    };
+
+    let mut other = boot(settings());
+    other.apply(Command::LoadState(path));
+    assert_message(&other, "State loaded");
+    assert_eq!(z80(&other), z80(&emu));
+    run(&mut emu, 30);
+    run(&mut other, 30);
+    assert_eq!(z80(&other), z80(&emu));
     std::fs::remove_dir_all(dir).unwrap();
 }

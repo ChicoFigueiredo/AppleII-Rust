@@ -971,6 +971,18 @@ mod tests {
     }
 
     #[test]
+    fn z80_softcard_in_any_slot() {
+        for name in ["z80", "softcard"] {
+            for slot in 1..=7 {
+                let (c, s) = run(&[&format!("-s{slot}"), name]);
+                assert_eq!(c.warnings, Vec::<String>::new());
+                assert_eq!(s.slots.0[slot], SlotCardSpec::Z80);
+            }
+        }
+        assert!(HELP.contains("z80|softcard"));
+    }
+
+    #[test]
     fn disks_in_any_order() {
         let (c, s) = run(&[
             "-d1",

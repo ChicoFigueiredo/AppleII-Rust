@@ -67,6 +67,8 @@ Scroll Lock mantém a velocidade máxima enquanto está pressionado, ou liga e d
 
 Shift+Insert ou Ctrl+Shift+V entregam o texto da área de transferência ao teclado do Apple, um caractere por vez (a Fila de colagem). Quebras de linha viram Return. Caracteres acima de Latin-1 são descartados.
 
+No CP/M da Z80 SoftCard, depois que o Z80 rodou, cada tecla colada só é entregue quando o programa volta a esperar por uma, porque CP/M e seus programas descartam o que chega enquanto trabalham. Colar fica no ritmo do programa: no WordStar, perto de 0,2 segundo por tecla em 1 MHz (a Velocidade máxima encurta a espera). Um programa que nunca para esperando recebe uma tecla a cada 5 segundos emulados. Ctrl-Reset volta ao ritmo normal.
+
 ### Captura de tela
 
 Print Screen grava a imagem de 560x384 no diretório atual como `AppleWin_0000.png`, `AppleWin_0001.png` e assim por diante (o primeiro nome livre). A mensagem aparece na linha de status.

@@ -1,0 +1,58 @@
+# WordStar 3.0 no CP/M da Z80 SoftCard (comando WSU): nota em B:NOTA.TXT, salva com ^KD e impressa.
+# Caps on e texto em minúsculas: com Caps off o WordStar 3 inverte a caixa das letras digitadas
+# (o CP/M no prompt e o WordStar 4 saem certos com Caps off; ver docs/printer/aceite.md).
+#disco A Wordstar V3.0 (CPM).dsk
+#espera-tela wordstar 3.0 no cp/m da softcard
+#espera-tela lista: disquetes, papel, fita da lx-310.
+#espera-impressao wordstar 3.0 no cp/m da softcard
+#espera-impressao lista: disquetes, papel, fita da lx-310.
+#trabalhos 1
+writable on
+softcard 4
+idle 20
+disk 1 @A@
+disk 2 @B@
+boot
+run 1200
+gap 14
+caps on
+type wsu
+key RET
+run 900
+key d
+run 120
+type B:NOTA.TXT
+key RET
+run 700
+type wordstar 3.0 no cp/m da softcard
+key RET
+key RET
+type lista: disquetes, papel, fita da lx-310.
+key RET
+run 60
+text
+key CTRL-K
+run 60
+key D
+run 900
+key P
+run 300
+type B:NOTA.TXT
+key RET
+run 200
+key N
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key RET
+run 100
+key ESC
+run 3000
+text

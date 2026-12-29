@@ -17,6 +17,8 @@ pub const DEFAULT_SNAPSHOT_NAME: &str = "SaveState.aws.yaml";
 const EXT: &str = ".aws.yaml";
 /// Our own extension. Same document as `.aws.yaml`; only the name differs.
 const STAR: &str = ".star";
+/// YAML end of document, the last line AppleWin writes too.
+const END: &str = "...\n";
 
 /// The `# Date-stamp:` header line.
 pub fn date_stamp() -> String {
@@ -45,8 +47,10 @@ pub fn save_machine_with_rgb(
         ..Default::default()
     };
     let saved = apple2_savestate::save_aws_yaml(machine, &opts).map_err(|e| e.to_string())?;
+    let mut text = saved.text;
+    text.push_str(END);
     Ok(SavedState {
-        text: saved.text,
+        text,
         warnings: saved.warnings,
     })
 }
@@ -342,6 +346,15 @@ pub fn check_loadable(path: &Path) -> Result<(), String> {
     let name = path.to_string_lossy().to_ascii_lowercase();
     if name.ends_with(".aws") {
         return Err("Save-state v1 no longer supported. Please load using AppleWin 1.27, and re-save as a v2 state file.".into());
+    }
+    Ok(())
+}
+
+/// The loader reads a cut-off document as a smaller one. Every `.star` ends with [`END`], so one
+/// without it is refused (`.aws.yaml` files of earlier versions do not have it).
+pub fn check_complete(path: &Path, text: &str) -> Result<(), String> {
+    if is_snapshot(path) && !text.trim_end().ends_with(END.trim_end()) {
+        return Err(format!("{}: the file is incomplete", path.display()));
     }
     Ok(())
 }
