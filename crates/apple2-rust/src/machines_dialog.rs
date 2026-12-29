@@ -1,7 +1,10 @@
 //! The Machines dialog (first key of the toolbar): the saved machines on the left; model, aux
 //! memory, cards and disks of the chosen one on the right. Edits are drafts until Save or "Use
-//! this machine"; new, duplicate, rename and delete act on the files at once.
+//! this machine"; new, duplicate, rename and delete act on the files at once. The cards show in
+//! two ways: seated on the drawing of the motherboard (`board.rs`), when there is room, or as
+//! the list of slots.
 
+use crate::boards::Spot;
 use crate::icons::Icon;
 use crate::lang::{self, Lang};
 use crate::machines::{builtin_hint, builtin_name};
@@ -18,15 +21,25 @@ use apple2_config::machines::{
 };
 use apple2_config::{CardType, Settings, SlotCardSpec};
 use apple2_core::Model;
-use egui::{Context, Ui, Vec2};
+use egui::{Context, Rect, Ui, Vec2};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The dialog at its largest.
-const SIZE: Vec2 = Vec2::new(900.0, 600.0);
+const SIZE: Vec2 = Vec2::new(980.0, 680.0);
 const LIST_WIDTH: f32 = 260.0;
 const FLOPPY_EXTENSIONS: &[&str] = &["dsk", "do", "po", "nib", "woz", "2mg", "gz", "zip", "iie"];
 const HARD_DISK_EXTENSIONS: &[&str] = &["hdv", "po", "2mg", "2img", "gz", "zip"];
+
+/// How the cards of the selected machine are shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    /// Seated on the motherboard.
+    #[default]
+    Board,
+    /// The slots, one per line.
+    List,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Naming {
@@ -64,6 +77,15 @@ pub struct MachinesDialog {
     selected: String,
     /// The slot the cards are added to.
     slot: usize,
+    /// The drawing has the auxiliary slot chosen, not `slot`.
+    aux: bool,
+    view: View,
+    /// The chosen place changed: its panel goes back to the top, for this many frames.
+    rewind: u8,
+    /// There is room for the drawing: the choice of view is offered.
+    board_fits: bool,
+    /// Where the drawing put each place in the last frame: what takes the click and its number.
+    drawn: Vec<(Spot, Rect, Rect)>,
     question: Option<Question>,
     save_first: SaveFirst,
     errors: Vec<String>,
@@ -109,6 +131,24 @@ fn first_free_slot(s: &Settings) -> usize {
         .unwrap_or(1)
 }
 
+/// Where a machine opens: on the card that makes it what it is (own processor, then RamWorks),
+/// else on the first free slot.
+fn main_spot(s: &Settings) -> Spot {
+    let cpu = |c| {
+        matches!(
+            c,
+            CardType::Z80 | CardType::Module("applicard" | "ad8088" | "themill")
+        )
+    };
+    if let Some(n) = (1..8).find(|&i| cpu(s.slots.0[i].card_type())) {
+        Spot::Slot(n)
+    } else if board::card_at(s, Spot::Aux) == CardType::RamWorksIII {
+        Spot::Aux
+    } else {
+        Spot::Slot(first_free_slot(s))
+    }
+}
+
 impl MachinesDialog {
     /// `running` is what the emulator has; `saved` what goes to disk of it.
     pub fn open(&mut self, store: MachineStore, running: &Settings, saved: &Settings) {
@@ -119,6 +159,8 @@ impl MachinesDialog {
             saved: saved.clone(),
             selected: saved.current_machine.clone().unwrap_or_default(),
             reveal: 3,
+            // the way of seeing the cards stays from one opening to the next
+            view: self.view,
             ..Default::default()
         };
         self.reload();
@@ -159,8 +201,11 @@ impl MachinesDialog {
     pub fn select(&mut self, id: String) {
         self.selected = id;
         self.errors.clear();
+        self.aux = false;
         if let Some(d) = self.draft() {
+            // the list needs a slot even when the drawing opens on the auxiliary one
             self.slot = first_free_slot(&d);
+            self.pick(main_spot(&d));
         }
     }
 
@@ -406,6 +451,17 @@ impl MachinesDialog {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::new())
                     .show_inside(ui, |ui| {
+                        let room = ui.available_size();
+                        self.board_fits = room.x >= board::MIN_ROOM.x
+                            && room.y >= board::MIN_ROOM.y
+                            && self.draft().is_some();
+                        if self.board_fits && self.view == View::Board {
+                            egui::Frame::new()
+                                .inner_margin(space::LG)
+                                .show(ui, |ui| self.board_page(ui, lang));
+                            return;
+                        }
+                        self.drawn.clear();
                         egui::ScrollArea::vertical()
                             .id_salt(("machine", &self.selected))
                             .auto_shrink(false)
@@ -518,12 +574,7 @@ impl MachinesDialog {
             .ok()
             .and_then(|m| builtin_hint(lang, m.hint?));
         let error = entry.machine.as_ref().err().cloned();
-        ui.horizontal_wrapped(|ui| {
-            heading(ui, &name);
-            if self.current() == Some(&self.selected) {
-                state(ui, lang.machine_in_use());
-            }
-        });
+        self.title_row(ui, lang, &name);
         if let Some(error) = error {
             notice(ui, Level::Error, lang.machine_damaged_detail());
             data_block(ui, &error);
@@ -539,6 +590,24 @@ impl MachinesDialog {
         });
         self.card_rows(ui, lang, &draft);
         hint(ui, lang.card_options_elsewhere());
+    }
+
+    /// The name of the machine and, with room for the drawing, the choice of view.
+    fn title_row(&mut self, ui: &mut Ui, lang: Lang, name: &str) {
+        let title = |me: &Self, ui: &mut Ui| {
+            heading(ui, name);
+            if me.current() == Some(&me.selected) {
+                state(ui, lang.machine_in_use());
+            }
+        };
+        if self.board_fits {
+            ui.horizontal(|ui| {
+                title(self, ui);
+                self.view_tabs(ui, lang);
+            });
+        } else {
+            ui.horizontal_wrapped(|ui| title(self, ui));
+        }
     }
 
     fn memory_rows(&mut self, ui: &mut Ui, lang: Lang, draft: &Settings) {
@@ -610,7 +679,7 @@ impl MachinesDialog {
                     egui::RichText::new(model::card_name(ty))
                 };
                 if pick.clicked() {
-                    self.slot = slot;
+                    self.pick(Spot::Slot(slot));
                 }
                 ui.add(egui::Label::new(card).truncate());
                 if fixed {
@@ -618,8 +687,7 @@ impl MachinesDialog {
                 } else if ty != CardType::Empty {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(lang.remove_card()).clicked() {
-                            self.slot = slot;
-                            self.edit(|s| model::set_slot_card(s, slot, CardType::Empty));
+                            self.put(Spot::Slot(slot), CardType::Empty);
                         }
                     });
                 }
@@ -697,12 +765,10 @@ impl MachinesDialog {
 
     /// The cards to add to the chosen slot: the ones not installed, then the ones already in.
     fn card_rows(&mut self, ui: &mut Ui, lang: Lang, draft: &Settings) {
-        let model = draft.machine.model;
-        let types = model::current_types(draft);
         let slot = self.slot;
-        let installed = |c: CardType| types.contains(&c) || draft.aux.card.card_type() == c;
-        let (again, out): (Vec<_>, Vec<_>) =
-            model::all_cards().into_iter().partition(|&c| installed(c));
+        let (again, out): (Vec<_>, Vec<_>) = board::offers(draft, Spot::Slot(slot))
+            .into_iter()
+            .partition(|o| o.installed);
         let mut picked = None;
         for (title, cards) in [
             (lang.cards_out(slot), out),
@@ -713,18 +779,14 @@ impl MachinesDialog {
             }
             section(ui, &title, |ui| {
                 ui.spacing_mut().item_spacing.y = space::XS;
-                for card in cards {
-                    let why = model::unfit(slot, model, &types, card).map(|u| reason(lang, u));
-                    // the same card is already in this slot: nothing to add
-                    if why.is_none() && types[slot] == card {
-                        continue;
-                    }
+                for offer in cards {
+                    let why = offer.why.map(|u| reason(lang, u));
                     ui.horizontal(|ui| {
                         if ui
                             .add_enabled(why.is_none(), egui::Button::new(lang.add_card()))
                             .clicked()
                         {
-                            picked = Some(card);
+                            picked = Some(offer.card);
                         }
                         let p = palette(ui.visuals());
                         let color = if why.is_none() {
@@ -732,7 +794,7 @@ impl MachinesDialog {
                         } else {
                             p.text_disabled
                         };
-                        ui.label(egui::RichText::new(model::card_name(card)).color(color));
+                        ui.label(egui::RichText::new(model::card_name(offer.card)).color(color));
                         if let Some(why) = &why {
                             let text = egui::RichText::new(why).small().color(p.text_muted);
                             ui.add(egui::Label::new(text).wrap());
@@ -742,7 +804,7 @@ impl MachinesDialog {
             });
         }
         if let Some(card) = picked {
-            self.edit(|s| model::set_slot_card(s, slot, card));
+            self.put(Spot::Slot(slot), card);
         }
     }
 
@@ -874,5 +936,6 @@ fn choose(lang: Lang, dir: Option<&Path>, extensions: &[&str]) -> Option<PathBuf
     d.pick_file()
 }
 
+pub mod board;
 #[cfg(test)]
 mod tests;

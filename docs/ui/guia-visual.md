@@ -278,3 +278,37 @@ Com `reduce_motion` tudo é instantâneo.
 Grade de 24, traço de 2, uma cor só (branco, tingido pelo tema na hora de desenhar), com
 preenchimentos a 30% de opacidade como segundo tom. Regras completas e lista em
 [`assets/ui/README.md`](../../assets/ui/README.md).
+
+## 10. Placa-mãe e Cartas (tela Máquinas)
+
+Issue #130. Regras completas, cores e lista em
+[`assets/ui/boards/README.md`](../../assets/ui/boards/README.md); medidas em `tokens.toml`,
+seção `[boards]`.
+
+- **O que é:** um esquema, não uma foto. A placa-mãe do Modelo vista de cima, com o fundo do
+  computador em cima e o teclado embaixo, na proporção real (um ponto vale cerca de 0,03 pol.).
+  A do ][ / ][ Plus e a do //e são desenhos diferentes; clones usam a do parente mais próximo.
+- **Paleta:** a placa é `accent_soft`, o verde do fósforo esmaecido, nos dois temas. A Carta é
+  um tom acima, para se destacar da placa-mãe. Chips em `lamp_bezel` com legenda `key_legend`,
+  contatos em `lamp_amber`, chaves DIP em `lamp_red`: as cores fixas das teclas e das lâmpadas.
+  Serigrafia e trilhas em `text`. Nada de degradê, sombra ou brilho.
+- **Letras:** traço único, maiúsculas, como a serigrafia de uma placa. Só nomes técnicos (chip,
+  conector, Modelo de Carta).
+- **Slot vazio** mostra o conector; **ocupado** mostra a Carta em pé, vista de cima e um pouco
+  da direita, do comprimento real. Atrás da placa, uma fila com o número de cada slot.
+- **Estados** (nunca só pela cor):
+
+| Estado | Número do slot | Slot ou Carta no desenho |
+|---|---|---|
+| vazio | contorno `border_strong`, número em `text_muted` | conector à mostra |
+| ocupado | fundo `field`, número em `text` com um traço embaixo | a Carta |
+| hover | fundo `hover`, contorno `text` | contorno de 1 pt `text` |
+| selecionado | fundo `accent`, número `on_accent`, seta para o slot | contorno de 2 pt `accent` |
+| foco (teclado) | anel de 2 pt `accent` afastado 2 pt | o mesmo anel |
+
+- **Ao lado**, o slot escolhido: rótulo `label` (`SLOT 4`), nome em `heading`, a Carta de frente
+  em tamanho maior (até 0,4 pt por centésimo de polegada), uma ou duas frases em `body` e as
+  ações. As Cartas para colocar são linhas com o desenho em miniatura; as que não cabem ficam
+  esmaecidas, com o motivo.
+- **Sem espaço** (menos de 620 x 480 pt para o lado direito), a tela mostra só a lista.
+- **Movimento:** nenhum além do hover de 80 ms.
