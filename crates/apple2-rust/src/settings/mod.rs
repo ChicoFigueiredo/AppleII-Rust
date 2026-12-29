@@ -123,6 +123,15 @@ fn scan_interfaces() -> Vec<(String, String)> {
     apple2_hostio::interfaces::list_interfaces()
 }
 
+/// "Save state first..." of the restart question.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaveFirst {
+    No,
+    Asked,
+    /// The state is in the file: restart.
+    Saved,
+}
+
 pub struct SettingsDialog {
     pub open: bool,
     /// What is applied now; the baseline for restart detection.
@@ -132,6 +141,7 @@ pub struct SettingsDialog {
     speed: SpeedForm,
     sub: Option<Sub>,
     confirm: Option<Confirm>,
+    save_first: SaveFirst,
     errors: Vec<String>,
     hosts: Option<HostLists>,
     /// Result of the last "Import AppleWin settings...".
@@ -148,6 +158,7 @@ impl SettingsDialog {
             speed: SpeedForm::from_settings(settings),
             sub: None,
             confirm: None,
+            save_first: SaveFirst::No,
             errors: Vec::new(),
             hosts: None,
             import_note: String::new(),
@@ -169,6 +180,7 @@ impl SettingsDialog {
         self.speed = SpeedForm::from_settings(settings);
         self.sub = None;
         self.confirm = None;
+        self.save_first = SaveFirst::No;
         self.errors.clear();
         self.import_note.clear();
         self.open = true;
@@ -341,6 +353,17 @@ impl SettingsDialog {
         }
     }
 
+    /// The outcome of a save. The restart that waits for it goes on only if the file was written.
+    pub fn save_finished(&mut self, saved: bool) {
+        if self.save_first == SaveFirst::Asked {
+            self.save_first = if saved {
+                SaveFirst::Saved
+            } else {
+                SaveFirst::No
+            };
+        }
+    }
+
     fn draw_confirm(&mut self, ctx: &Context, ev: &mut Vec<UiEvent>) {
         let Some(c) = &self.confirm else { return };
         let (title, action, text) = match c {
@@ -385,10 +408,21 @@ impl SettingsDialog {
             Answer::Button(i) => Answer::Button(i + first),
             other => other,
         };
+        let answer = match std::mem::replace(&mut self.save_first, SaveFirst::No) {
+            SaveFirst::Saved if restart => Answer::Button(2),
+            SaveFirst::Asked if answer == Answer::Open => {
+                self.save_first = SaveFirst::Asked;
+                answer
+            }
+            _ => answer,
+        };
         match answer {
             Answer::Open => {}
-            // The question stays: saving or giving up on it decides nothing.
-            Answer::Button(0) => ev.push(UiEvent::Action(Action::SaveState)),
+            // The question stays until the state is saved.
+            Answer::Button(0) => {
+                self.save_first = SaveFirst::Asked;
+                ev.push(UiEvent::Action(Action::SaveState));
+            }
             Answer::Button(1) | Answer::Dismissed => self.confirm = None,
             Answer::Button(_) => match self.confirm.take() {
                 Some(Confirm::Restart {

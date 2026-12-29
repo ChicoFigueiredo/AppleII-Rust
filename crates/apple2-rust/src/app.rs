@@ -317,7 +317,7 @@ impl App {
         self.emu.send(Command::SetPaused(was_paused));
         let path = match picked {
             Ok(Some(p)) => p,
-            Ok(None) => return,
+            Ok(None) => return self.ui.settings.save_finished(false),
             Err(e) => {
                 self.ui.show_notice(e.clone(), true);
                 self.ui.message = e;

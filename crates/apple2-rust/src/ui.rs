@@ -380,6 +380,7 @@ impl UiState {
     }
 
     pub fn show_notice(&mut self, text: String, error: bool) {
+        self.settings.save_finished(!error);
         self.notice = Some((text, error, Instant::now()));
     }
 

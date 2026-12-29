@@ -5,6 +5,7 @@ mod screens;
 
 use apple2_config::{CardType, Settings, SlotCardSpec};
 use apple2_rust_shell::actions::Action;
+use apple2_rust_shell::app::window_size;
 use apple2_rust_shell::backend::{DriveActivity, DriveStatus};
 use apple2_rust_shell::emu::EmuStatus;
 use apple2_rust_shell::help::HelpViewer;
@@ -117,16 +118,21 @@ fn themes() -> [(Theme, &'static str); 2] {
 #[test]
 fn main_window() {
     for (theme, t) in themes() {
+        let scale = |n| {
+            let w = window_size(n, true);
+            [w.width as f32, w.height as f32]
+        };
         for (window, ppp, s) in [
             (SIZE, 1.0, "1280x720"),
-            ([1229.0, 802.0], 1.0, "2x"),
+            (scale(1), 1.0, "1x"),
+            (scale(2), 1.0, "2x"),
             ([640.0, 360.0], 2.0, "200"),
         ] {
             let mut host = Host::new(window, ppp, theme);
             let mut m = Main::new(&Settings::default());
             m.ui.printer_available = true;
             m.shot(&mut host, &format!("main-{s}-{t}"));
-            let key = if s == "200" {
+            let key = if window[1] < 700.0 {
                 size::KEY_COMPACT
             } else {
                 size::KEY
@@ -134,7 +140,7 @@ fn main_window() {
             assert!(host.whole_rects(key) >= 11, "{s}: a key is cut");
             // a narrow bar shortens the names, so that both drives fit
             let disk = match s {
-                "200" => "DOS 3.…er.dsk",
+                "1x" | "200" => "DOS 3.…er.dsk",
                 _ => "DOS 3.3 System Master.dsk",
             };
             assert!(host.has_text(disk) && host.has_text("D2"));
@@ -240,7 +246,7 @@ fn settings_pages() {
                 for b in ["OK", "Cancel", "Apply"] {
                     let (_, r) = host.texts().into_iter().find(|(x, _)| x == b).unwrap();
                     assert!(
-                        r.max.y < size[1] && r.max.x < size[0],
+                        r.max.y < window[1] && r.max.x < window[0],
                         "{page}: {b} at {r:?}"
                     );
                 }
@@ -314,7 +320,23 @@ fn questions_and_notices() {
         host.click("Save state first...", |c| m.draw(c));
         let saving = [UiEvent::Action(Action::SaveState)];
         assert_eq!(format!("{:?}", m.events), format!("{saving:?}"));
-        assert!(host.has_text("Restart needed"));
+        m.events.clear();
+        m.ui.settings.save_finished(false); // cancelled
+        m.settle(&mut host);
+        assert!(host.has_text("Restart needed") && m.events.is_empty());
+        host.click("Save state first...", |c| m.draw(c));
+        m.events.clear();
+        m.ui.show_notice("Save state failed: disk full".into(), true);
+        m.shot(&mut host, &format!("save-first-error-{t}"));
+        host.click("OK", |c| m.draw(c));
+        m.settle(&mut host);
+        assert!(host.has_text("Restart needed") && m.events.is_empty());
+        host.click("Save state first...", |c| m.draw(c));
+        m.events.clear();
+        m.ui.show_notice("State saved: Save-State-AppleRust.star".into(), false);
+        m.settle(&mut host);
+        assert!(matches!(m.events.as_slice(), [UiEvent::Apply(_)]));
+        assert!(!host.has_text("Restart needed"));
 
         let mut host = Host::new(SIZE, 1.0, theme);
         let mut m = Main::new(&set);
