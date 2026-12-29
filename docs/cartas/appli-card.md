@@ -4,7 +4,7 @@ Resumo do que os documentos guardados em `target/conformance-cache/cpu-cards/` d
 
 Fontes principais:
 - `applicard/a2applicard.cpp` — driver do MAME (BSD-3, R. Belmont). Código de referência mais preciso.
-- `applicard/STARCPM.DSK` — disco CP/M original da StarCard, com textos dos manuais em DOS 3.3 e CP/M. Idêntico a `pcpi-docs/STARCPM.DSK` (mesmo conteúdo).
+- `applicard/STARCPM.DSK` — disco CP/M original da StarCard, com textos de manuais em arquivos CP/M. Idêntico a `pcpi-docs/STARCPM.DSK` (mesmo conteúdo).
 - `pcpi-docs/aplicard.txt` — resenha de 1985 (Rick Thomas, por e-mail).
 - `pcpi-docs/PCPIDRVR.ZIP` e `PCPI.DRVR-READ.ME` — fontes de drivers.
 - `pcpi-docs/INDEX.TXT` — índice de arquivos de um acervo (1997).
@@ -25,7 +25,7 @@ Fontes principais:
 | `c0n1` | devolve o último byte enviado ao Z80 | envia byte ao Z80 e liga o flag "Z80 deve ler" |
 | `c0n2` | bit 7 = 1 enquanto o Z80 **não leu** o byte enviado pelo 6502 | — |
 | `c0n3` | bit 7 = 1 se o Z80 **mandou byte** que o 6502 ainda não leu | — |
-| `c0n5` | reinicia: seleciona ROM, limpa flags, reseta o Z80 | igual à leitura |
+| `c0n5` | reinicia: seleciona ROM, zera os dois bytes de dados (os flags ficam), reseta o Z80 | igual à leitura |
 | `c0n6` | IRQ ao Z80 via CTC: **não implementado** no MAME (gera erro fatal) | — |
 | `c0n7` | NMI direto ao Z80 | — |
 
@@ -48,23 +48,34 @@ Fontes principais:
 
 **Documentado (STARCPM.DSK, textos "STAR.DOC"/"STAR2.DOC"/"STAR3.DOC" e notas):**
 - O canal é um byte por vez. Os dois lados se falam pelos flags, sem memória compartilhada. Fonte: `aplicard.txt` ("the communication between the two cpu's is restricted to a single one-byte-wide I/O port and a couple of flag bits").
-- O lado 6502 chama rotinas residentes na Carta, em endereços como `$FFE0` (ler byte), `$FFE3` (escrever byte), `$FFE6` (ler palavra), `$FFE9` (escrever palavra) e `$FFEC` (ler bloco). Fonte: texto do disco, capítulo 1.
-- Comandos entre os dois lados (numeração do texto do disco): `#1` ler memória do Apple; `#2` escrever memória do Apple; `#3` executar sub-rotina na memória do Apple; `#4` escrever byte na porta de E/S da Carta; `#5` ler byte da porta de E/S; `#6` ler byte da memória da Carta; `#7` escrever byte na memória do Apple. **O texto numera `#5` de dois jeitos**: como "CONNECT a device driver" (capítulo 1) e como "READ one byte from STARCARD I/O port" (outro bloco). Fonte: textos do disco (blocos "HOW THE APPLE TALKS TO THE STARCARD" e "Other Commands"). Os números certos ficam para a ROM confirmar.
-- Nos exemplos do disco o Z80 chama `$FFE3` com o comando no registrador C (ex.: `6` = ler, `7` = escrever). Fonte: texto do disco, capítulo 1, e exemplo em C.
 
-**Deduzido:** os códigos de comando e as rotinas `$FFE0…$FFEC` ficam na ROM da Carta. Como o emulador vai usar a ROM de 2 KB, eles devem estar dentro dela. Não consegui confirmar isso só pelo disco, porque o código da ROM não foi desmontado.
+**Confirmado desmontando a ROM (`applicard-v9.bin`):** a ROM é um monitor que manda `0x5A` pela porta `00`, espera um comando e, sem resposta, passa ao teste de memória (salto para `$03EF`). Os comandos aceitos (tabela em `$02B0`) são, **do ponto de vista do Apple**:
+
+| Comando | Efeito | Parâmetros (palavras com o byte baixo primeiro) |
+|---|---|---|
+| `0` | envia 8 bytes da ROM a partir de `$0002` (identificação) | — |
+| `1` | lê a memória do Z80 | endereço, tamanho |
+| `2` | escreve a memória do Z80 | endereço, tamanho, dados |
+| `3` | executa no Z80 (`JP`) | endereço |
+| `4` | `OUT` numa porta do Z80 | porta, valor |
+| `5` | `IN` de uma porta do Z80 | porta |
+| `F0` | rotina de teste em `$0306` e volta ao início | — |
+
+As rotinas de byte usam a porta `40` como descrita acima: o envio espera o bit 0 cair, a recepção espera o bit 7 subir.
+
+**Confirmado rodando o STARCPM:** `$FFE0`…`$FFEC` **não estão na ROM**. São uma tabela de saltos (`JP $F8xx`/`$F9xx`) na RAM do Z80, instalada no boot do CP/M, e quem as chama é o próprio Z80. A numeração `#1…#7` do texto do disco é do protocolo entre o CP/M (Z80) e o programa do 6502, que vem do disco, não da ROM.
 
 **Documentado (aplicard.txt):** nos arquivos de disco, a transferência em bloco é mais rápida; caracteres de um byte por vez (tela de 80 colunas) são bem mais lentos.
 
 ## 3. Processo de boot
 
-**Documentado:**
-- Com o Apple ligado, o disco de boot é DOS 3.3. O texto diz: o sistema da StarCard (criado com `STARCPM` na instalação) carrega o DOS e depois carrega `DRIVERS` na memória do Apple; depois ajusta os saltos (JMP/JSR) dos drivers. Fonte: texto "PRINTER PROBLEMS AND THE STARCARD BOOT PROCESS" em `STARCPM.DSK`.
-- Há um comando de cold boot dentro do CP/M (`COLDBOOT`). Os programas `SBOOT` e `SCRASH` fazem reset com teclas específicas (reset+`R` e reset+`M`). Fonte: `STARCPM.DSK`.
-- Um disco de SoftCard ignora a StarCard, e vice-versa. Fonte: texto do disco.
-- No MAME, o reset do cartão mapeia a ROM em 0000 e reinicia o Z80. Fonte: `reset_from_bus` em `a2applicard.cpp`.
+**Confirmado no emulador e no disco:** `STARCPM.DSK` **não sobe DOS 3.3**. É um disco CP/M (imagem em ordem DOS, sem VTOC): o 6502 roda o carregador da trilha 0, que instala os drivers (`LOAD DRIVERS`), alimenta o Z80 pelas portas e o CP/M chega ao `A>` já com a ROM desmapeada. O "loads the DOS, and then loads the DRIVERS" do texto do disco se refere ao sistema da própria StarCard.
 
-**Deduzido:** o boot tem duas fases: o 6502 sobe o DOS e carrega os drivers; depois o Z80 é iniciado, com a ROM mapeada em 0000.
+**Documentado (STARCPM.DSK):**
+- Há um comando de cold boot dentro do CP/M (`COLDBOOT`). Os programas `SBOOT` e `SCRASH` fazem reset com teclas específicas (reset+`R` e reset+`M`).
+- Um disco de SoftCard ignora a StarCard, e vice-versa.
+
+No MAME, o reset do cartão mapeia a ROM em 0000 e reinicia o Z80 (`reset_from_bus`).
 
 ## 4. Slots e placas esperadas
 
@@ -74,6 +85,8 @@ Fontes principais:
 - Os drivers de RAM e de buffer da impressora dependem do slot; há regras de uso de `BUFFER.DVR` e `BUFFRAM.DVR` ao usar um ramcard no slot 0.
 
 **Documentado (a2applicard.cpp):** o driver é um cartão de slot Apple II comum (`device_a2bus_card_interface`), com a família de endereços `$C0n0`.
+
+**Confirmado no emulador:** o `STARCPM.DSK` chega ao `A>` com a Carta em qualquer um dos Slots 1, 2, 3, 4, 5 e 7 (Disk II no 6).
 
 ## 5. Memória e CP/M
 
@@ -140,13 +153,12 @@ Fontes principais:
 
 ## 11. O que não encontrei
 
-- **ROM de 2 KB em detalhe:** só tenho o binário (`applicard-v9.bin`). Não consegui desmontar nem confirmar as rotinas `$FFE0…$FFEC` e os comandos `#1…#7` no código da ROM.
+- **CTC e portas `80`–`83`/`E0`:** a ROM as acessa no início (deteção de CTC); o emulador as ignora, como o MAME.
 - **Arquivos compactados não lidos** (`strings` não serve; o conteúdo está em LBR, ARC ou "squeezed"): `pcpi.mon.lbr`, `pcpi.ram.lbr`, `pcpi.sio.lbr`, `pcpi.rtc.lbr`, `pcpi.ug.1z1…1z4` e `pcpi.ug.izf` (newsletters), `pcpigprt.lbr`, `pcpigrf2.lbr`, `pcpigrfx.lbr`, `pcpigrlr.lbr`, `pcpimmii.lbr`, `pcpiuni.lbr`, `pcpixfer.lbr`, `pcpibye1.lbr`, `pcpiclk2.lbr`, `pcpiclk3.lbr`, `pcpicolr.lbr`, `pcpifst6.ark` (velocidade), `pcpidvr6.lzt` (lista de drivers), `pcpi6502.mzp` e `pcpiz3v2.mzp` (mapas de memória), `pcpias11.azm`, `pcpibdos.mzc`, `pcpiboot.aqm`, `pcpivers.azm`, `pcpi.ws4.azm`, `pcpi.xy.bzs`.
 - **Nomes dos membros LBR** (lidos com `strings`): `pcpi.ram.lbr` tem `RAM.DVR` e `FILLRAM`; `pcpi.sio.lbr` tem `PCPISIO`, `IMPSIO` e `MDMSIO`; `pcpi.rtc.lbr` tem `GET-TIME`, `MAKE1` e `MAKE2`. Os demais não mostram nomes.
 - **`starcrd1.sdk` e `starcrd2.sdk`:** são imagens de disquete NuFile (ShrinkIt), não CP/M. Não abri. O `starcrd.txt` diz que contêm os discos mestres com CP/M 2.2 e PCPI v2.0.
-- **Diretório CP/M do disco:** `cpu-cards/cpmdir.py` não listou nenhum arquivo em `STARCPM.DSK`. O formato dele não bate com este disco. Os nomes de arquivo que li vieram de `strings` no catálogo DOS 3.3.
 - **Mapa de memória e saltos da ROM:** não encontrei documentação oficial de PCPI com o mapa completo; `pcpi6502.mzp` está compactado.
-- **Slot padrão e configuração de drivers para o emulador:** não encontrei nada que diga qual slot a PCPI recomenda.
+- **Slot recomendado pela PCPI:** nada o diz; nos testes qualquer Slot livre serve.
 - **Manual da PCPI:** não está entre os arquivos. A resenha diz que o manual é "cheio de erros" e pouco detalhado.
 
 ## Pontos úteis para emular
@@ -154,5 +166,5 @@ Fontes principais:
 1. Mapa de portas (seções 1 e 2) e flags de status: é o que mais falta para o protocolo. O MAME já tem isso em `a2applicard.cpp`.
 2. ROM de 2 KB com SHA-1 conhecido: já existe no acervo e bate com o driver MAME.
 3. Clock de 6 MHz, RAM de 64 KB própria e CP/M 2.2 com TPA de 57 KB.
-4. Boot pelo disco DOS 3.3 com `DRIVERS`; a emulação precisa seguir a mesma ordem (DOS, drivers, depois Z80).
-5. Lacunas principais: o conteúdo da ROM (rotinas `$FFE0…`), o formato do driver `.DVR` e a lista exata de comandos `#1…#7`.
+4. Boot pelo próprio disco CP/M: o carregador do 6502 sobe os drivers e depois o Z80.
+5. Lacunas principais: o formato do driver `.DVR` e o protocolo `#1…#7` entre o CP/M e o 6502 (não afetam o hardware).
