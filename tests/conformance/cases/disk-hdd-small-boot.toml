@@ -11,7 +11,7 @@ cycles = 3000000
 
 [hdd]
 path = "target/conformance-cache/applewin-test/v2/SmartPort-firmware/HDD-small.hdv"
-sha256 = "7a6124458e4db1954e5099729526cf76e180e7ae73a01205a2d31ebad9b8dc22"
+sha256 = "cf74cf7f7ed119a7b855d50797d45d63b6113c974ca1099df7f0e2f1953fee44"
 
 [oracle]
 kind = "trace-checkpoints"
