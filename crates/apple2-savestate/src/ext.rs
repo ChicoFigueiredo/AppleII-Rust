@@ -8,7 +8,9 @@
 //!
 //! The block holds the whole [`MachineState`] as JSON, deflated and hex-encoded in the same
 //! `address: bytes` line format as AppleWin's memory dumps (8-digit addresses, since it can pass
-//! 64K), plus the name of the card in every slot so cards AppleWin has no unit for can be recreated.
+//! 64K), plus the name of the card in every slot so cards AppleWin has no unit for can be recreated,
+//! and, for card modules, their id and state version: the loader refuses a module it does not have.
+//! The module's [`Card::save`](apple2_core::Card::save) bytes travel in the state's slots.
 
 use crate::yaml::{Map, Writer};
 use crate::Error;
@@ -34,6 +36,8 @@ pub struct Extension {
     pub state: MachineState,
     /// `(slot, Card::name)` of every inserted card.
     pub cards: Vec<(u8, String)>,
+    /// Some cards are modules: the state is useless without them.
+    pub has_modules: bool,
 }
 
 pub fn write(w: &mut Writer, state: &MachineState, cards: &[(u8, String)]) -> Result<(), Error> {
@@ -57,6 +61,23 @@ pub fn write(w: &mut Writer, state: &MachineState, cards: &[(u8, String)]) -> Re
                 w.string(&slot.to_string(), name);
             }
         });
+        let modules: Vec<_> = cards
+            .iter()
+            .filter_map(|(slot, name)| {
+                let m = apple2_cardkit::by_card_name(name)?;
+                m.build.map(|_| (slot, m))
+            })
+            .collect();
+        if !modules.is_empty() {
+            w.map("Modules", |w| {
+                for (slot, m) in modules {
+                    w.map(&slot.to_string(), |w| {
+                        w.string("Id", m.id);
+                        w.uint("Version", u64::from(m.version));
+                    });
+                }
+            });
+        }
         w.map("Data", |w| w.memory_wide(&data));
     });
     Ok(())
@@ -69,6 +90,32 @@ pub fn read(apple2_state: Map) -> Result<Option<Extension>, Error> {
     };
     if m.u32("Version")? != VERSION || m.string("Format")? != "json+zlib" {
         return Ok(None); // written by another version: fall back to the AppleWin units
+    }
+    // Refused before anything else: a state with a card this version cannot rebuild.
+    let modules = m.sub("Modules");
+    let has_modules = modules.is_some();
+    if let Some(modules) = modules {
+        for (slot, _) in modules.entries {
+            let entry = modules.need_sub(slot)?;
+            let id = entry.string("Id")?;
+            let version = entry.u32("Version")?;
+            match apple2_cardkit::find(&id) {
+                Some(known) if version <= known.version => {}
+                Some(known) => {
+                    return Err(Error::Unsupported(format!(
+                        "slot {slot}: card module '{}' was saved by a newer version (state \
+                         version {version}, this program reads {})",
+                        known.id, known.version
+                    )))
+                }
+                None => {
+                    return Err(Error::Unsupported(format!(
+                        "slot {slot} holds the card module '{id}', which this version does not \
+                         have"
+                    )))
+                }
+            }
+        }
     }
     let len = m.u64("Length")?;
     if len > MAX_COMPRESSED_LEN {
@@ -110,5 +157,9 @@ pub fn read(apple2_state: Map) -> Result<Option<Extension>, Error> {
             }
         }
     }
-    Ok(Some(Extension { state, cards }))
+    Ok(Some(Extension {
+        state,
+        cards,
+        has_modules,
+    }))
 }

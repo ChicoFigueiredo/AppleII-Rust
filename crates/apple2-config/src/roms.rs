@@ -18,8 +18,9 @@
 //! * `-f8rom`: reads 2K, fails only if fewer come (Memory.cpp:2145-2149).
 //! * `-videorom`: exactly 2K, 4K, 8K or 16K (Video.cpp:633); a 16K ROM uses its top 8K.
 //!
-//! AppleWin offers no way to replace the firmware of slot cards, so none is offered here; the
-//! report still lists the (embedded) slot firmware in use.
+//! AppleWin offers no way to replace the firmware of slot cards, so none is offered here for its
+//! cards; the report still lists the (embedded) slot firmware in use. The ROMs of card modules can
+//! be replaced (see [`crate::modules`]).
 
 use crate::settings::Settings;
 use apple2_core::{MachineConfig, Model};
@@ -135,7 +136,7 @@ pub struct RomInfo {
 }
 
 impl RomInfo {
-    fn embedded(role: RomRole, name: &'static str, bytes: &[u8]) -> Self {
+    pub(crate) fn embedded(role: RomRole, name: &'static str, bytes: &[u8]) -> Self {
         RomInfo {
             role,
             source: RomSource::Embedded(name),
@@ -145,7 +146,7 @@ impl RomInfo {
         }
     }
 
-    fn file(role: RomRole, path: &Path, bytes: &[u8]) -> Self {
+    pub(crate) fn file(role: RomRole, path: &Path, bytes: &[u8]) -> Self {
         RomInfo {
             role,
             source: RomSource::File(path.to_path_buf()),
@@ -494,8 +495,16 @@ impl Settings {
             report.push(i);
         }
 
-        // Firmware of the slot cards (always embedded).
+        // Firmware of the slot cards: always embedded for AppleWin's cards, replaceable for the
+        // modules.
         for (i, spec) in self.slots.0.iter().enumerate() {
+            if let crate::SlotCardSpec::Module { id, options } = spec {
+                if let Some(m) = apple2_cardkit::find(id) {
+                    let roms = crate::modules::module_roms(m, i as u8, options);
+                    report.extend(roms.report);
+                    warnings.extend(roms.warnings);
+                }
+            }
             if let Some((n, b)) = embedded_slot_rom(spec) {
                 report.push(RomInfo::embedded(RomRole::Slot(i as u8), n, b));
             }

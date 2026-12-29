@@ -1,14 +1,15 @@
 //! The card factory: turns [`Settings`] into a [`Machine`] with every peripheral AppleWin can
 //! put in a slot (`CardManager::InsertInternal`, CardManager.cpp:48).
 //!
-//! [`build_card`] matches [`SlotCardSpec`] exhaustively, so a new card type fails to compile
-//! until it is decided here. Cards that AppleWin models as a `DummyCard` (Generic Clock, Echo)
+//! [`build_card`] matches [`SlotCardSpec`] exhaustively. New cards are modules of
+//! `apple2-cardkit` and all go through its `Module` arm: nothing to add here. Cards that AppleWin models as a `DummyCard` (Generic Clock, Echo)
 //! and the RAM cards that live in the core's [`MachineConfig`] (Language Card, Saturn, 80-column
 //! and RamWorks aux cards) yield no slot card.
 
 use apple2_audio::ay8910::AyType;
 use apple2_audio::ssi263::SsiType;
 use apple2_audio::{AudioBus, MockingboardCard, SamCard, Sockets, Variant};
+use apple2_cardkit::Unique;
 use apple2_cards::snesmax::ButtonMap;
 use apple2_cards::{DongleKind, HostClock, NoSlotClock, WallTime};
 use apple2_config::card::{
@@ -372,6 +373,20 @@ pub fn build_card(
         ))),
         SlotCardSpec::VidHd => Some(Box::new(apple2_cards::VidHd::new())),
         SlotCardSpec::BreakpointCard => Some(Box::new(apple2_cards::BreakpointCard::new())),
+        SlotCardSpec::Module { id, options } => {
+            let Some(module) = apple2_cardkit::find(id) else {
+                warnings.push(format!(
+                    "slot {slot}: unknown card module '{id}', slot left empty"
+                ));
+                return None;
+            };
+            let roms = apple2_config::modules::module_roms(module, slot, options);
+            warnings.extend(roms.warnings);
+            module
+                .create(slot, s.machine.model, options, &roms.replaced, warnings)
+                .map_err(|e| warnings.push(format!("slot {slot}: {e}")))
+                .ok()
+        }
     }
 }
 
@@ -470,14 +485,17 @@ pub fn check_slots(s: &Settings) -> (Vec<String>, [bool; 8]) {
             .collect::<Vec<_>>()
             .join(", ")
     };
+    let name_of = |ty: CardType| match ty {
+        CardType::Module(_) => ty.module().map_or("?", |m| m.label).to_string(),
+        _ => format!("{ty:?}"),
+    };
+    let unique = |u: Unique| {
+        apple2_cardkit::all()
+            .filter(move |m| m.unique == u)
+            .map(|m| CardType::from_id(m.id))
+    };
     // The cards CardManager.cpp:64-117 refuses a second time.
-    for ty in [
-        CardType::MouseInterface,
-        CardType::Ssc,
-        CardType::GenericPrinter,
-        CardType::Z80,
-        CardType::VidHd,
-    ] {
+    for ty in unique(Unique::Machine) {
         let at = slots_of(ty);
         if let Some((first, rest)) = at.split_first() {
             for &n in rest {
@@ -485,23 +503,20 @@ pub fn check_slots(s: &Settings) -> (Vec<String>, [bool; 8]) {
             }
             if !rest.is_empty() {
                 warnings.push(format!(
-                    "{ty:?} can be plugged in only one slot: kept in slot {first}, slots {} left empty (as AppleWin)",
+                    "{} can be plugged in only one slot: kept in slot {first}, slots {} left empty (as AppleWin)",
+                    name_of(ty),
                     list(rest)
                 ));
             }
         }
     }
     // Only the slot dialog prevents these in AppleWin; the card manager builds them all.
-    for ty in [
-        CardType::FourPlay,
-        CardType::SnesMax,
-        CardType::Uthernet,
-        CardType::Uthernet2,
-    ] {
+    for ty in unique(Unique::Dialog) {
         let at = slots_of(ty);
         if at.len() > 1 {
             warnings.push(format!(
-                "{ty:?} is in several slots ({}); AppleWin's slot dialog would refuse this",
+                "{} is in several slots ({}); AppleWin's slot dialog would refuse this",
+                name_of(ty),
                 list(&at)
             ));
         }
@@ -574,6 +589,9 @@ pub fn build_machine_report(
         m.set_game_io(Some(Box::new(apple2_cards::Dongle::new(kind))));
     }
     m.power_cycle();
+    // A ROM problem of a module card is found both by the ROM report and by its construction.
+    let mut seen = std::collections::HashSet::new();
+    warnings.retain(|w| seen.insert(w.clone()));
     Ok((m, warnings))
 }
 
