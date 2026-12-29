@@ -1,0 +1,12 @@
+[package]
+name = "apple2-cpu8088"
+description = "Intel 8088 instruction interpreter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+flate2 = "1"
