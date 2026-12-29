@@ -38,6 +38,13 @@ pub fn config_dir() -> Option<PathBuf> {
         .map(|d| d.config_dir().to_path_buf())
 }
 
+/// Platform data directory for what the emulator makes for the user (`~/.local/share/apple2-rust`,
+/// ...), `None` when no home directory exists.
+pub fn data_dir() -> Option<PathBuf> {
+    directories::ProjectDirs::from("org", "AppleII-Rust", "apple2-rust")
+        .map(|d| d.data_dir().to_path_buf())
+}
+
 /// Config directory used before the product was renamed to `apple2-rust` (ADR 0007).
 pub fn legacy_config_dir() -> Option<PathBuf> {
     directories::ProjectDirs::from("org", "AppleII-Rust", "applewin-rs")

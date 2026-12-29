@@ -219,3 +219,126 @@ fn a_machine_opens_on_its_main_card() {
     assert_eq!(at(Builtin::RamWorks).0, Spot::Aux);
     assert_eq!(at(Builtin::Apple2e).1, CardType::Empty);
 }
+
+#[test]
+fn the_ms_dos_disk_is_offered_only_with_the_ad8088_and_hard_disk_1_empty() {
+    use apple2_config::machines::Builtin;
+    let of = |b: Builtin| {
+        let mut s = Settings::default();
+        b.hardware().apply(&mut s);
+        s
+    };
+    for b in Builtin::ALL {
+        let want = (b == Builtin::Ad8088).then_some(Some(7));
+        assert_eq!(msdos_offer(&of(b)), want, "{b:?}");
+    }
+    let mut s = of(Builtin::Ad8088);
+    if let SlotCardSpec::GenericHdd { images, .. } = &mut s.slots.0[7] {
+        images[0] = Some("/d/mine.hdv".into());
+    }
+    assert_eq!(msdos_offer(&s), None, "the user's disk stays");
+    s.slots.0[7] = SlotCardSpec::Empty;
+    assert_eq!(msdos_offer(&s), Some(None), "no controller");
+}
+
+/// The AD8088 machine, its copy not made yet.
+fn msdos_dialog(tag: &str) -> (MachinesDialog, MachineStore, PathBuf, PathBuf) {
+    let (mut d, store, _, dir) = dialog(tag);
+    // `dialog` names the built-in machines after their variants
+    d.select("ad8088".into());
+    let disk = d.msdos_path().unwrap();
+    assert!(
+        disk.starts_with(&dir),
+        "beside the settings in use: {disk:?}"
+    );
+    (d, store, disk, dir)
+}
+
+fn hard_disk_1(h: &Hardware) -> Option<PathBuf> {
+    match &h.slots.0[7] {
+        SlotCardSpec::GenericHdd { images, .. } => images[0].clone(),
+        _ => None,
+    }
+}
+
+#[test]
+fn cancel_leaves_the_machine_and_the_disk_alone() {
+    let (mut d, store, disk, dir) = msdos_dialog("msdos-cancel");
+    let id = d.selected().to_string();
+    let before = store.load(&id).unwrap();
+    d.insert_msdos(7);
+    assert!(d.modified(&id));
+    assert_eq!(msdos_offer(&d.draft().unwrap()), None);
+    d.open = false;
+    assert_eq!(store.load(&id).unwrap(), before);
+    assert!(!disk.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn saving_makes_the_copy_and_keeps_an_existing_one() {
+    for existing in [None, Some(&b"the user's files"[..])] {
+        let (mut d, store, disk, dir) = msdos_dialog("msdos-save");
+        if let Some(content) = existing {
+            std::fs::create_dir_all(disk.parent().unwrap()).unwrap();
+            std::fs::write(&disk, content).unwrap();
+        }
+        let id = d.selected().to_string();
+        d.insert_msdos(7);
+        d.save(&mut Vec::new());
+        assert!(!d.open && d.errors.is_empty(), "{:?}", d.errors);
+        assert_eq!(
+            hard_disk_1(&store.load(&id).unwrap().hardware),
+            Some(disk.clone())
+        );
+        match existing {
+            Some(content) => assert_eq!(std::fs::read(&disk).unwrap(), content),
+            None => assert!(disk.is_file()),
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[test]
+fn a_disk_that_cannot_be_made_is_told_and_nothing_points_to_it() {
+    let (mut d, store, disk, dir) = msdos_dialog("msdos-fail");
+    // a file where the folder of the copy should be
+    std::fs::write(disk.parent().unwrap(), b"").unwrap();
+    let id = d.selected().to_string();
+    let before = store.load(&id).unwrap();
+    d.insert_msdos(7);
+    let failed = |d: &MachinesDialog| {
+        assert!(d.open);
+        assert!(
+            d.errors[0].contains(&disk.display().to_string()),
+            "{:?}",
+            d.errors
+        );
+    };
+    let mut ev = Vec::new();
+    d.save(&mut ev);
+    failed(&d);
+    d.errors.clear();
+    d.restart(Some(id.clone()), &mut ev);
+    failed(&d);
+    d.errors.clear();
+    d.name_given(Naming::Duplicate, "Copy").unwrap();
+    failed(&d);
+    assert!(ev.is_empty() && store.load("copy").is_err());
+    assert_eq!(store.load(&id).unwrap(), before);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_disk_taken_out_again_makes_no_copy() {
+    let (mut d, _, disk, dir) = msdos_dialog("msdos-eject");
+    d.insert_msdos(7);
+    d.edit(|s| {
+        if let SlotCardSpec::GenericHdd { images, .. } = &mut s.slots.0[7] {
+            images[0] = None;
+        }
+    });
+    d.save(&mut Vec::new());
+    assert!(!disk.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
