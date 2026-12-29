@@ -16,6 +16,9 @@ pub enum Button {
     Fullscreen,
     Debug,
     Settings,
+    /// Not in [`Button::ALL`] (F1..F8): these two are F11 and F12.
+    SaveState,
+    LoadState,
     /// Printer Center (virtual printer window). Not in [`Button::ALL`]: it exists only while a
     /// Generic Printer is configured, and it has no F-key (F9 is the video mode in AppleWin).
     Printer,
@@ -36,6 +39,11 @@ impl Button {
 
     /// `None` for the Printer button: F9..F12 already do other things in AppleWin.
     pub fn fkey(self) -> Option<u8> {
+        match self {
+            Button::SaveState => return Some(11),
+            Button::LoadState => return Some(12),
+            _ => {}
+        }
         Button::ALL
             .iter()
             .position(|b| *b == self)
@@ -52,6 +60,8 @@ impl Button {
             Button::Fullscreen => "Full",
             Button::Debug => "Debug",
             Button::Settings => "Config",
+            Button::SaveState => "Save state",
+            Button::LoadState => "Load state",
             Button::Printer => "Printer",
         }
     }
@@ -67,6 +77,8 @@ impl Button {
             Button::Fullscreen => Icon::Fullscreen,
             Button::Debug => Icon::Debug,
             Button::Settings => Icon::Setup,
+            Button::SaveState => Icon::SaveState,
+            Button::LoadState => Icon::LoadState,
             Button::Printer => Icon::Printer,
         }
     }
@@ -82,6 +94,8 @@ impl Button {
             Button::Fullscreen => Action::ToggleFullscreen,
             Button::Debug => Action::ToggleDebugger,
             Button::Settings => Action::Settings,
+            Button::SaveState => Action::SaveState,
+            Button::LoadState => Action::LoadState,
             Button::Printer => Action::PrinterCenter,
         }
     }
@@ -208,7 +222,10 @@ mod tests {
         assert!(!Button::ALL.contains(&Button::Printer));
         // Every F1-F8 binding in `actions` matches the toolbar button of the same number.
         use crate::keymap::{HostKey, Mods};
-        for b in Button::ALL {
+        for b in Button::ALL
+            .into_iter()
+            .chain([Button::SaveState, Button::LoadState])
+        {
             let key = HostKey::F(b.fkey().unwrap());
             assert_eq!(
                 crate::actions::action_for(key, Mods::default()),

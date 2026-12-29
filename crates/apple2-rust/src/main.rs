@@ -72,11 +72,12 @@ pub fn main() {
             std::process::exit(1);
         }
     }
-    // `-load-state` is the current save-state file for this session (Snapshot_SetFilename).
+    // `-load-state` is the current save-state file for this session (Snapshot_SetFilename),
+    // except a `.star` snapshot, which "save state on exit" must not write over.
     let apply = |settings: &mut Settings, cmd: &CmdLine| {
         cmd.apply(settings);
         if let Some(p) = &cmd.load_state {
-            settings.storage.savestate_filename = Some(p.clone());
+            apple2_rust_shell::state_io::note_used(settings, p);
         }
     };
 

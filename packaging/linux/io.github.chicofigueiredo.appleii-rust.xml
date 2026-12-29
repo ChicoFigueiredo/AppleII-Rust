@@ -16,5 +16,6 @@
     <sub-class-of type="application/x-yaml"/>
     <icon name="io.github.chicofigueiredo.appleii-rust"/>
     <glob pattern="*.aws.yaml" weight="60"/>
+    <glob pattern="*.star"/>
   </mime-type>
 </mime-info>

@@ -13,6 +13,7 @@ use apple2_rust_shell::printer_model::{
 };
 use apple2_rust_shell::printer_panels::{CenterUi, Tab};
 use apple2_rust_shell::printer_window::{demo_view_model, draw_center, PreviewCache, PreviewState};
+use apple2_rust_shell::theme::size;
 use apple2_rust_shell::ui::{UiEvent, UiState};
 use apple2_rust_shell::video::Frame;
 use egui::{Context, Key, Theme};
@@ -116,15 +117,21 @@ fn themes() -> [(Theme, &'static str); 2] {
 #[test]
 fn main_window() {
     for (theme, t) in themes() {
-        for (size, ppp, s) in [
+        for (window, ppp, s) in [
             (SIZE, 1.0, "1280x720"),
             ([1229.0, 802.0], 1.0, "2x"),
             ([640.0, 360.0], 2.0, "200"),
         ] {
-            let mut host = Host::new(size, ppp, theme);
+            let mut host = Host::new(window, ppp, theme);
             let mut m = Main::new(&Settings::default());
             m.ui.printer_available = true;
             m.shot(&mut host, &format!("main-{s}-{t}"));
+            let key = if s == "200" {
+                size::KEY_COMPACT
+            } else {
+                size::KEY
+            };
+            assert!(host.whole_rects(key) >= 11, "{s}: a key is cut");
             // a narrow bar shortens the names, so that both drives fit
             let disk = match s {
                 "200" => "DOS 3.…er.dsk",
@@ -221,8 +228,8 @@ fn all_cards() -> Vec<(&'static str, SlotCardSpec)> {
 fn settings_pages() {
     for (theme, t) in themes() {
         for page in ["Configuration", "Input", "Sound", "Slots", "Advanced"] {
-            for (size, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
-                let mut host = Host::new(size, ppp, theme);
+            for (window, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
+                let mut host = Host::new(window, ppp, theme);
                 let set = Settings::default();
                 let mut m = Main::new(&set);
                 m.ui.settings.open_at(&set, page);
@@ -309,6 +316,19 @@ fn questions_and_notices() {
         assert_eq!(format!("{:?}", m.events), format!("{saving:?}"));
         assert!(host.has_text("Restart needed"));
 
+        let mut host = Host::new(SIZE, 1.0, theme);
+        let mut m = Main::new(&set);
+        m.ui.show_notice("State saved: Save-State-AppleRust.star".into(), false);
+        m.shot(&mut host, &format!("state-saved-{t}"));
+        m.ui.show_notice("Load state failed: bad header".into(), true);
+        m.shot(&mut host, &format!("state-error-{t}"));
+        host.click("OK", |c| m.draw(c));
+        m.settle(&mut host);
+        assert!(!host.has_text("Load state failed: bad header"));
+
+        let mut host = Host::new(SIZE, 1.0, theme);
+        let mut m = Main::new(&set);
+
         m.ui.settings.open_at(&set, "slots");
         m.ui.settings.draft.slots.0[3] = SlotCardSpec::new(CardType::Ssc);
         m.settle(&mut host);
@@ -338,8 +358,8 @@ fn disk_menu() {
 #[test]
 fn help_window() {
     for (theme, t) in themes() {
-        for (size, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
-            let mut host = Host::new(size, ppp, theme);
+        for (window, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
+            let mut host = Host::new(window, ppp, theme);
             let mut m = Main::new(&Settings::default());
             m.help.toggle();
             m.shot(&mut host, &format!("help{s}-{t}"));

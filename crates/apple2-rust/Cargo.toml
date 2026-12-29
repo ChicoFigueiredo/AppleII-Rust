@@ -71,4 +71,4 @@ winresource = "0.1"
 bundle-id = "io.github.chicofigueiredo.appleii-rust"
 display-name = "AppleII-Rust"
 categories = "Emulator;Game;"
-disk-extensions = ["dsk", "do", "po", "nib", "woz", "2mg", "hdv", "aws.yaml"]
+disk-extensions = ["dsk", "do", "po", "nib", "woz", "2mg", "hdv", "aws.yaml", "star"]

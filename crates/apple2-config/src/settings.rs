@@ -426,6 +426,8 @@ pub struct StorageSettings {
     pub hdv_dir: Option<PathBuf>,
     /// "Save State Filename".
     pub savestate_filename: Option<PathBuf>,
+    /// Last state file saved or loaded through the dialog (its folder and preselection).
+    pub savestate_last: Option<PathBuf>,
     /// "Save State On Exit".
     pub save_state_on_exit: bool,
     /// "CiderPress Location".
@@ -448,6 +450,7 @@ impl Default for StorageSettings {
             disk_dir: None,
             hdv_dir: None,
             savestate_filename: None,
+            savestate_last: None,
             save_state_on_exit: false,
             ciderpress_path: None,
             new_disk_copy_bitsy_boot: false,

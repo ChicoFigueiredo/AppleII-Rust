@@ -165,7 +165,7 @@ pub fn paint(ctx: &Context, rect: Rect, o: &Overlay) {
         );
         let lamp = rect.left_top() + egui::vec2(18.0, y + 8.0);
         match d.led {
-            Led::Off => painter.circle_stroke(lamp, 3.5, (1.5, led_color(d.led))),
+            Led::Off => painter.circle_stroke(lamp, 3.5, (1.5, fixed::LAMP_OFF)),
             Led::Green => painter.circle_filled(lamp, 4.0, led_color(d.led)),
             Led::Red => {
                 let square = Rect::from_center_size(lamp, egui::Vec2::splat(7.0));

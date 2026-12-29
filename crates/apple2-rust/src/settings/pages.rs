@@ -597,7 +597,7 @@ impl SettingsDialog {
                     ui,
                     "Save state file",
                     &mut self.draft.storage.savestate_filename,
-                    Some(("Save states", &["aws.yaml", "yaml", "json"])),
+                    Some(("Save states", &["star", "aws.yaml", "yaml", "json"])),
                 );
             });
             checkbox(
@@ -760,6 +760,10 @@ impl SettingsDialog {
 
     fn state_action(&mut self, action: crate::actions::Action, ev: &mut Vec<UiEvent>) {
         let mut s = self.original.clone();
+        if s.storage.savestate_filename != self.draft.storage.savestate_filename {
+            // A file typed here is what the dialog must preselect.
+            s.storage.savestate_last = self.draft.storage.savestate_filename.clone();
+        }
         s.storage.savestate_filename = self.draft.storage.savestate_filename.clone();
         ev.push(UiEvent::ApplyLive(Box::new(s.clone())));
         self.original = s;

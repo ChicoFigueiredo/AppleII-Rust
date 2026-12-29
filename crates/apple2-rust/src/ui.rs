@@ -8,20 +8,25 @@ use crate::emu::EmuStatus;
 use crate::icons::{self, Icon};
 use crate::settings::SettingsDialog;
 use crate::theme::widgets::{
-    badge, caption, hint, ring, Answer, ButtonKind, Dialog, Tone, ToolKey,
+    badge, caption, hint, notice, ring, Answer, ButtonKind, Dialog, Level, Tone, ToolKey,
 };
 use crate::theme::{fixed, font, palette, size, space};
 use crate::toolbar::{self, Button};
 use crate::video::Frame;
 use apple2_config::Settings;
 use egui::{Color32, Context, Rect, TextureHandle, TextureOptions};
+use std::time::{Duration, Instant};
+
+/// How long the confirmation of a saved or loaded state stays up.
+const NOTICE_TIME: Duration = Duration::from_secs(4);
 
 /// The buttons of the toolbar, by group.
-const KEY_GROUPS: [&[Button]; 5] = [
+const KEY_GROUPS: [&[Button]; 6] = [
     &[Button::Help],
     &[Button::Run],
     &[Button::Drive1, Button::Drive2, Button::Swap],
     &[Button::Fullscreen, Button::Debug, Button::Settings],
+    &[Button::SaveState, Button::LoadState],
     &[Button::Printer],
 ];
 
@@ -65,6 +70,8 @@ pub struct UiState {
     /// Where the Drive 1 / Drive 2 buttons were drawn (drag-and-drop targets).
     pub drive_rects: [Option<Rect>; 2],
     pub message: String,
+    /// Save / load state confirmation drawn over the screen: text, is an error, when shown.
+    notice: Option<(String, bool, Instant)>,
     pub drive_menu: Option<usize>,
     /// The manual is on screen (set by the shell): its key is lit.
     pub help_open: bool,
@@ -108,6 +115,7 @@ impl UiState {
             screen_rect: None,
             drive_rects: [None; 2],
             message: String::new(),
+            notice: None,
             drive_menu: None,
             help_open: false,
             confirm_reboot: false,
@@ -182,6 +190,7 @@ impl UiState {
             &mut ev,
         );
         self.settings.show(ctx, &mut self.integer_scale, &mut ev);
+        self.notice_area(ctx);
         self.reboot_window(ctx, &mut ev);
         self.benchmark_window(ctx);
         for e in &ev {
@@ -220,11 +229,11 @@ impl UiState {
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.spacing_mut().interact_size.y = key.y;
                         ui.add_space(margin);
                         for group in &groups {
                             for b in group {
                                 ui.horizontal(|ui| {
-                                    ui.spacing_mut().interact_size.y = key.y;
                                     ui.add_space((size::RAIL_WIDTH - key.x) / 2.0);
                                     self.key(ui, *b, compact, status, ev);
                                 });
@@ -324,7 +333,7 @@ impl UiState {
             Button::Run if status.paused => "Run (paused)",
             _ => b.label(),
         };
-        let printing = self.printer_activity.is_active(std::time::Instant::now());
+        let printing = self.printer_activity.is_active(Instant::now());
         let lamp = match (b, drive) {
             (_, Some(d)) => Some(toolbar::led_icon(&status.drives[d])),
             (Button::Printer, _) if printing => Some(Icon::LedRead),
@@ -368,6 +377,48 @@ impl UiState {
                 self.drive_menu = Some(d);
             }
         }
+    }
+
+    pub fn show_notice(&mut self, text: String, error: bool) {
+        self.notice = Some((text, error, Instant::now()));
+    }
+
+    fn notice_area(&mut self, ctx: &Context) {
+        let Some((text, error, at)) = &self.notice else {
+            return;
+        };
+        if *error {
+            let icon = Some((Icon::DlgError, Tone::Danger));
+            let answer = Dialog::question("State file", icon, &[(ButtonKind::Primary, "OK")]).show(
+                ctx,
+                |ui| {
+                    ui.label(text);
+                },
+            );
+            if answer != Answer::Open {
+                self.notice = None;
+            }
+            return;
+        }
+        let Some(left) = NOTICE_TIME.checked_sub(at.elapsed()) else {
+            self.notice = None;
+            return;
+        };
+        egui::Area::new(egui::Id::new("state-notice"))
+            .anchor(egui::Align2::CENTER_TOP, [0.0, space::SM])
+            .order(egui::Order::Foreground)
+            .interactable(false)
+            .show(ctx, |ui| {
+                let width = ui.fonts(|f| {
+                    let font = egui::TextStyle::Body.resolve(ui.style());
+                    f.layout_no_wrap(text.clone(), font, Color32::WHITE)
+                        .size()
+                        .x
+                });
+                ui.set_width((width + 56.0).min(ctx.screen_rect().width() * 0.8));
+                notice(ui, Level::Ok, text);
+            });
+        ctx.request_repaint_after(left);
     }
 
     /// F2 / the Run button (WinFrame.cpp:1440, 1997-2010): unless "Confirm reboot" is off, ask

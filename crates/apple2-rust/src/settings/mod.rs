@@ -321,6 +321,26 @@ impl SettingsDialog {
         self.draw_confirm(ctx, ev);
     }
 
+    /// A state was saved or loaded while the dialog was open: applying it must not put the
+    /// previous state file back.
+    pub fn state_used(&mut self, now: &Settings) {
+        let current = &now.storage.savestate_filename;
+        let changed = self.original.storage.savestate_filename != *current;
+        let pending = match &mut self.confirm {
+            Some(Confirm::Restart { settings, .. }) => Some(&mut **settings),
+            _ => None,
+        };
+        for s in [Some(&mut self.original), Some(&mut self.draft), pending]
+            .into_iter()
+            .flatten()
+        {
+            s.storage.savestate_last = now.storage.savestate_last.clone();
+            if changed {
+                s.storage.savestate_filename = current.clone();
+            }
+        }
+    }
+
     fn draw_confirm(&mut self, ctx: &Context, ev: &mut Vec<UiEvent>) {
         let Some(c) = &self.confirm else { return };
         let (title, action, text) = match c {
@@ -414,6 +434,21 @@ mod tests {
             ApplyPlan::Live(s) => assert_eq!(*s, Settings::default()),
             p => panic!("{p:?}"),
         }
+    }
+
+    #[test]
+    fn a_state_saved_from_the_restart_question_is_not_forgotten() {
+        let mut d = dlg();
+        d.draft.machine.no_slot_clock ^= true;
+        d.do_apply(true, &mut Vec::new());
+        let mut now = Settings::default();
+        now.storage.savestate_last = Some("a.star".into());
+        d.state_used(&now);
+        let Some(Confirm::Restart { settings, .. }) = &d.confirm else {
+            panic!("no question");
+        };
+        assert_eq!(settings.storage.savestate_last, now.storage.savestate_last);
+        assert_eq!(d.draft.storage, now.storage);
     }
 
     #[test]

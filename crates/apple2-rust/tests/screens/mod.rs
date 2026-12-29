@@ -103,6 +103,19 @@ impl Host {
         out
     }
 
+    /// Rectangles of exactly `size` drawn without being cut by their panel.
+    pub fn whole_rects(&self, size: Vec2) -> usize {
+        self.shapes
+            .iter()
+            .filter(|c| match &c.shape {
+                egui::Shape::Rect(r) => {
+                    (r.rect.size() - size).length() < 0.1 && c.clip_rect.contains_rect(r.rect)
+                }
+                _ => false,
+            })
+            .count()
+    }
+
     pub fn has_text(&self, text: &str) -> bool {
         self.texts().iter().any(|(t, _)| t == text)
     }

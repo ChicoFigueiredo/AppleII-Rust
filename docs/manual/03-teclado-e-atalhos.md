@@ -41,8 +41,8 @@ O teclado numérico só chega ao Apple se a emulação de joystick não estiver 
 | Shift+F9 | Modo de vídeo anterior |
 | Ctrl+Shift+F9 | Liga e desliga as linhas de varredura a 50% |
 | F10 | //e e //e Enhanced: chave "rocker" da ROM de vídeo europeia. Pravets 8A: Caps Lock |
-| F11 | Salva o estado (save-state) |
-| F12 | Carrega o estado |
+| F11 | Salva o estado (save-state); sugere um arquivo `.star` com data e hora |
+| F12 | Carrega o estado (`.star` ou `.aws.yaml`) |
 | Pause | Pausa e retoma a emulação |
 | Scroll Lock | Velocidade máxima (veja abaixo). No TK3000 //e é também a tecla Mode |
 | Ctrl+0 | Alterna entre a velocidade configurada e a máxima |
@@ -53,7 +53,7 @@ O teclado numérico só chega ao Apple se a emulação de joystick não estiver 
 | Ctrl+Print Screen | Copia o texto da tela (40 ou 80 colunas, incluindo a memória auxiliar, e a página 2) para a área de transferência |
 | Shift+Insert ou Ctrl+Shift+V | Cola o texto da área de transferência (Ctrl+V sozinho envia ^V ao Apple) |
 
-Os atalhos F1 a F8 são os mesmos botões da barra. As teclas com auto-repetição do sistema não disparam o atalho de novo.
+Os atalhos F1 a F8 são os mesmos botões da barra; F11 e F12 são os botões **Save state** e **Load state**. As teclas com auto-repetição do sistema não disparam o atalho de novo.
 
 ### Modo F9
 
