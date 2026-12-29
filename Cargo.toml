@@ -13,6 +13,11 @@ authors = ["Chico Figueiredo", "Contributors of AppleWin (https://github.com/App
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
 
+# Without optimization the emulator cannot go much past 1 MHz. Level 1 keeps the overflow and
+# debug checks (#124).
+[profile.dev]
+opt-level = 1
+
 [profile.release]
 opt-level = 3
 lto = "thin"
