@@ -70,6 +70,7 @@ fn intr_waits_for_if_and_reports_acknowledge() {
     assert_eq!((cpu.last_interrupt(), cpu.ip), (None, 3));
     cpu.step(&mut ram);
     assert_eq!(cpu.last_interrupt(), Some(0x21));
+    assert!(cpu.intr_acknowledged());
     assert_eq!((cpu.cs, cpu.ip), (0x4000, vector_ip(0x21)));
     assert_eq!(cpu.flags() & (IF | TF), 0);
     assert_eq!(stacked(&cpu, &ram, 0), 4);
@@ -281,6 +282,7 @@ fn ports_and_divide_error() {
     assert_eq!(ram.0[0x8_0007], 0x40);
     cpu.step(&mut ram);
     assert_eq!(cpu.last_interrupt(), Some(0));
+    assert!(!cpu.intr_acknowledged());
     assert_eq!(stacked(&cpu, &ram, 0), 6);
     assert_eq!(cpu.ax, 0x4140);
     assert_eq!(cpu.flags() & CF, 0);

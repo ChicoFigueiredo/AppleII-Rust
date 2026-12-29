@@ -1,0 +1,9 @@
+[package]
+name = "apple2-cpu6809"
+description = "Motorola MC6809E interpreter for The Mill card"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
