@@ -8,10 +8,11 @@
 //! All three run on an Apple II+ with a Language Card and The Mill in slot 2: the demo takes the
 //! II+ IRQ vector (`$40FA`) as the 6809 reset vector.
 
-use apple2_cards::themill::{Mapping, Mill};
+use apple2_cardkit::OptionValue;
+use apple2_cards::themill::Mill;
 use apple2_config::{Settings, SlotCardSpec};
 use apple2_core::text_screen::text_screen;
-use apple2_core::{Card, Model};
+use apple2_core::Model;
 use apple2_rust_shell::backend::DefaultBackend;
 use apple2_rust_shell::emu::{Command, Emulator};
 use apple2_rust_shell::keymap::KeyEvent;
@@ -44,27 +45,32 @@ fn disc(name: &str) -> Option<PathBuf> {
 
 struct Session {
     emu: Emulator,
-    mapping: Mapping,
+    settings: Settings,
+}
+
+fn settings(mapping: &str) -> Settings {
+    let mut s = Settings::default();
+    s.machine.model = Model::Apple2Plus;
+    s.machine.memory_seed = Some(1);
+    s.slots.0[0] = SlotCardSpec::LanguageCard;
+    s.slots.0[usize::from(SLOT)] = SlotCardSpec::Module {
+        id: "themill".into(),
+        options: [("mapping".to_string(), OptionValue::Text(mapping.into()))].into(),
+    };
+    s
 }
 
 impl Session {
-    fn boot(disk: &Path, mapping: Mapping) -> Session {
-        let mut s = Settings::default();
-        s.machine.model = Model::Apple2Plus;
-        s.slots.0[0] = SlotCardSpec::LanguageCard;
-        s.slots.0[usize::from(SLOT)] = SlotCardSpec::Empty;
-        s.machine.memory_seed = Some(1);
-        let mut emu = Emulator::new(s, Box::new(DefaultBackend), 48_000).unwrap();
+    fn boot(disk: &Path, mapping: &str) -> Session {
+        let settings = settings(mapping);
+        let mut emu = Emulator::new(settings.clone(), Box::new(DefaultBackend), 48_000).unwrap();
         emu.apply(Command::InsertDisk {
             drive: 0,
             path: disk.into(),
             read_only: false,
         });
-        assert!(emu
-            .machine
-            .insert_card(SLOT, Box::new(Mill::new(SLOT, mapping))));
         emu.apply(Command::PowerCycle);
-        Session { emu, mapping }
+        Session { emu, settings }
     }
 
     fn run(&mut self, frames: u32) {
@@ -88,7 +94,7 @@ impl Session {
     }
 
     fn line(&mut self, text: &str) {
-        for c in text.bytes().chain([b'\r']) {
+        for c in text.bytes().chain(*b"\r") {
             self.emu.apply(Command::Key(KeyEvent::Ascii(c)));
             self.run(8);
         }
@@ -98,13 +104,18 @@ impl Session {
         self.emu.machine.card_mut::<Mill>(SLOT).unwrap()
     }
 
-    /// Replaces the card with a new one restored from its saved state.
-    fn reload_card(&mut self) {
-        let mapping = self.mapping;
-        let card = self.mill();
-        let state = Card::save(card);
-        *card = Mill::new(SLOT, mapping);
-        assert!(Card::load(card, &state));
+    /// Saves the machine to `path` and returns a new emulator that loaded it.
+    fn resume(&mut self, path: &Path) -> Session {
+        self.emu.apply(Command::SaveState(path.into()));
+        let mut emu =
+            Emulator::new(self.settings.clone(), Box::new(DefaultBackend), 48_000).unwrap();
+        emu.apply(Command::LoadState(path.into()));
+        let message = emu.status().message.clone();
+        assert!(message.starts_with("State loaded"), "{message}");
+        Session {
+            emu,
+            settings: self.settings.clone(),
+        }
     }
 
     fn memory(&self) -> Vec<u8> {
@@ -113,7 +124,7 @@ impl Session {
 }
 
 fn start_demo(disk: &Path) -> Session {
-    let mut s = Session::boot(disk, Mapping::Original);
+    let mut s = Session::boot(disk, "original");
     s.run(600);
     s.line("-DEMO1");
     s.wait("HIT CR TO START 6809");
@@ -124,25 +135,22 @@ fn start_demo(disk: &Path) -> Session {
 }
 
 #[test]
-fn demo1_counts_and_survives_a_card_reload() {
+fn demo1_counts_and_resumes_from_a_save_state() {
     let Some(disk) = disc("Stellation The Mill Disk.po") else {
         return;
     };
-    let (mut a, mut b) = (start_demo(&disk), start_demo(&disk));
+    let mut a = start_demo(&disk);
     a.wait("6809 COUNTING");
     let before = a.screen();
     a.run(60);
     assert_ne!(a.screen(), before, "the counter runs:\n{before}");
-    b.wait("6809 COUNTING");
-    b.run(60);
-    a.run(1);
-    b.run(1);
-    assert!(a.memory() == b.memory(), "the two runs are deterministic");
-    b.reload_card();
+    let mut b = a.resume(&disk.with_extension("yaml"));
+    assert_eq!(a.mill().cpu(), b.mill().cpu());
     a.run(120);
     b.run(120);
-    assert!(a.memory() == b.memory(), "same RAM after the reload");
+    assert!(a.memory() == b.memory(), "same RAM after the resume");
     assert_eq!(a.mill().cpu(), b.mill().cpu());
+    eprintln!("{}", b.screen());
 }
 
 #[test]
@@ -150,7 +158,7 @@ fn os9_boots_runs_commands_and_basic09() {
     let Some(disk) = disc("Stellation The Mill OS9.po") else {
         return;
     };
-    let mut s = Session::boot(&disk, Mapping::Os9);
+    let mut s = Session::boot(&disk, "os9");
     s.wait("OS9:");
     s.line("MDIR");
     s.wait("MODULE DIRECTORY");
@@ -174,7 +182,7 @@ fn os9_boots_runs_commands_and_basic09() {
         s.line(l);
         s.run(200);
     }
-    s.reload_card();
+    let mut s = s.resume(&disk.with_extension("yaml"));
     s.line("RUN");
     s.wait("25.");
     eprintln!("{}", s.screen());
@@ -188,6 +196,6 @@ fn excel_flex_9_is_for_another_board() {
     let Some(disk) = disc("Stellation The Mill Excel Flex 9.po") else {
         return;
     };
-    let mut s = Session::boot(&disk, Mapping::Original);
+    let mut s = Session::boot(&disk, "original");
     s.wait("CAN'T FIND EXCEL-9 BOARD");
 }

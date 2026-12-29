@@ -836,7 +836,9 @@ mod tests {
                 Uthernet,
                 Uthernet2,
                 VidHd,
-                Z80
+                Z80,
+                // Card modules AppleWin does not have, in registry order.
+                Module("themill"),
             ]
         );
     }

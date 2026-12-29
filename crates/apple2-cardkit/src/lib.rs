@@ -12,6 +12,7 @@ mod builtin;
 mod module;
 mod options;
 mod registry;
+mod themill;
 
 pub use module::{BuildCtx, BuildFn, Module, RomDesc, Slots, Unique};
 pub use options::{OptionDesc, OptionKind, OptionValue, Options};

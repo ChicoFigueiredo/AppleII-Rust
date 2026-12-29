@@ -268,7 +268,8 @@ impl Mill {
 
     pub fn save(&self) -> Vec<u8> {
         let mut e = Enc::default();
-        e.u8(self.board.latch)
+        e.bool(self.board.mapping == Mapping::Os9)
+            .u8(self.board.latch)
             .bool(self.board.nmi_edge)
             .bool(self.board.need_reset)
             .i32(self.credit)
@@ -276,19 +277,25 @@ impl Mill {
         e.0
     }
 
-    /// False, and nothing changed, if `state` is not from [`Mill::save`]. The mapping and the ROM
-    /// are configuration and are not part of it.
+    /// False, and nothing changed, if `state` is not from [`Mill::save`]. The mapping travels in
+    /// the state; the ROM is configuration and does not.
     pub fn load(&mut self, state: &[u8]) -> bool {
         let mut d = Dec::new(state);
         let mut cpu = [0; Cpu6809::STATE_LEN];
-        let (Some(latch), Some(nmi_edge), Some(need_reset), Some(credit), Some(())) =
-            (d.u8(), d.bool(), d.bool(), d.i32(), d.bytes(&mut cpu))
-        else {
+        let (Some(os9), Some(latch), Some(nmi_edge), Some(need_reset), Some(credit), Some(())) = (
+            d.bool(),
+            d.u8(),
+            d.bool(),
+            d.bool(),
+            d.i32(),
+            d.bytes(&mut cpu),
+        ) else {
             return false;
         };
         if !d.done() || self.cpu.load(&cpu).is_none() {
             return false;
         }
+        self.board.mapping = if os9 { Mapping::Os9 } else { Mapping::Original };
         self.board.latch = latch;
         self.board.nmi_edge = nmi_edge;
         self.board.need_reset = need_reset;
@@ -329,12 +336,9 @@ impl Card for Mill {
     }
 
     fn run_autonomous(&mut self, cycles: u32, apple: &mut AppleBus<'_>) {
-        if self.board.running() {
-            self.clock(cycles, apple);
-            apple.set_irq(self.irq());
-        } else {
-            self.credit = 0;
-        }
+        self.clock(cycles, apple);
+        // Always: a state restore does not bring the line back by itself.
+        apple.set_irq(self.irq());
     }
 
     fn save(&self) -> Vec<u8> {
@@ -532,7 +536,7 @@ mod tests {
         start(&mut mill);
         mill.clock(33, &mut ram);
         let state = mill.save();
-        let mut copy = Mill::new(2, Mapping::Original);
+        let mut copy = Mill::new(2, Mapping::Os9);
         assert!(copy.load(&state));
         assert!(!copy.load(&state[1..]));
         let mut ram2 = Ram(ram.0.clone());
