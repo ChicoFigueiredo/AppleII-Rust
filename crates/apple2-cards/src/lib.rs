@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod ad8088;
 pub mod breakpoint;
 pub mod dongles;
 pub mod fourplay;
@@ -19,6 +20,7 @@ pub mod time;
 pub mod vidhd;
 pub mod z80;
 
+pub use ad8088::{Ad8088, Ad8088Ram};
 pub use breakpoint::BreakpointCard;
 pub use dongles::{Dongle, DongleKind};
 pub use fourplay::FourPlay;

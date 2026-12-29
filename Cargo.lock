@@ -127,10 +127,13 @@ version = "0.1.0"
 dependencies = [
  "apple2-core",
  "apple2-cpu",
+ "apple2-cpu8088",
  "apple2-roms",
+ "apple2-storage",
  "apple2-video",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
