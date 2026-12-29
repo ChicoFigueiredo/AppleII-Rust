@@ -919,7 +919,7 @@ Disks:
   -h1 <img> | -h2 <img>            Hard disk 1/2 image in slot 7
   -sN <card>                       Card in slot N (1-7): empty diskii diskii13 hdc hdc-sp hdc-bm2 hdc-bm4
                                    parallel ssc vidhd saturn(128) megaaudio sdmusic breakpointcard
-                                   z80|softcard
+                                   z80|softcard applicard themill ad8088
   -sN-opt <key>=<value>            Option of the card module in slot N (rom-<name>=<file> replaces a ROM)
   -s0 <card>                       Slot 0 (][ and ][+): empty lc|languagecard saturn|saturn128 saturn64
   -sNdD <img>                      Disk II image (N = 1-7, D = 1|2)
@@ -1001,6 +1001,9 @@ mod tests {
             }
         }
         assert!(HELP.contains("z80|softcard"));
+        for card in ["applicard", "themill", "ad8088"] {
+            assert!(apple2_cardkit::by_cli_name(card).is_some() && HELP.contains(card));
+        }
     }
 
     #[test]

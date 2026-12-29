@@ -36,7 +36,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 ## 0.3.0: o que falta
 
 - #116: Módulos de Carta. Falta o CA-05, medir o desempenho com a máquina ociosa (o cenário `cpu` oscilou de -10% a 0% com a máquina carregada). O épico #113 continua aberto.
-- #125: interface em português e inglês, com opção de idioma, e manual da Ajuda em inglês.
+- Idiomas (#125): falta traduzir o manual da Ajuda para o inglês, os avisos do spool da impressora e os detalhes de erro que vêm dos outros crates.
 
 ## Cartas e emulação
 

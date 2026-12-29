@@ -409,16 +409,16 @@ Cuidados:
 | `file_always_7bit` | settings/options.rs | The file above (Printer.txt) always receives 7-bit, filtered text. | O arquivo acima (Printer.txt) sempre recebe texto de 7 bits, filtrado. |
 | `printer_group` | settings/options.rs | Printer | Impressora |
 | `printer_profile` | settings/options.rs | Printer profile: | Perfil de impressora: |
-| `model_jx80_cfg` | settings/options.rs | Epson JX-80 (colour) | Epson JX-80 (colorida) |
+| `model_jx80_cfg` | settings/options.rs | Epson JX-80 (color) | Epson JX-80 (colorida) |
 | `next_job_note` | settings/options.rs | Profile, paper and ribbon changes apply from the next print job. | Perfil, papel e fita valem a partir do próximo Trabalho de impressão. |
 | `ribbon_colon` | settings/options.rs | Ribbon: | Fita: |
 | `ribbon_new_cfg` | settings/options.rs | New | Nova |
 | `ribbon_worn_cfg` | settings/options.rs | Worn | Usada |
-| `ribbon_colour` | settings/options.rs | Ribbon colour: | Cor da fita: |
+| `ribbon_color` | settings/options.rs | Ribbon color: | Cor da fita: |
 | `ink_black` | settings/options.rs | Black | Preto |
 | `ink_blue` | settings/options.rs | Blue | Azul |
 | `ink_purple` | settings/options.rs | Purple | Roxo |
-| `jx80_ink_note_cfg` | settings/options.rs | The JX-80 takes its colours from the program (ESC r); the ribbon colour does not apply. | Na JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica. |
+| `jx80_ink_note_cfg` | settings/options.rs | The JX-80 takes its colors from the program (ESC r); the ribbon color does not apply. | Na JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica. |
 | `character_table` | settings/options.rs | Character table | Tabela de caracteres |
 | `table_italic` | settings/options.rs | Italic | Itálico |
 | `international_set` | settings/options.rs | International set (ESC R): | Conjunto internacional (ESC R): |
@@ -583,7 +583,7 @@ Cuidados:
 | `paper_plain` | printer_panels.rs | Plain continuous form | Contínuo liso |
 | `paper_a4` | printer_panels.rs | A4 | A4 |
 | `paper_letter` | printer_panels.rs | Letter | Carta |
-| `ink_ignored` | printer_panels.rs | On the Epson JX-80 the colours come from the program (ESC r); the ribbon colour does not apply. | Na Epson JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica. |
+| `ink_ignored` | printer_panels.rs | On the Epson JX-80 the colors come from the program (ESC r); the ribbon color does not apply. | Na Epson JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica. |
 | `ribbon_new` | printer_panels.rs | New | Nova |
 | `ribbon_worn` | printer_panels.rs | Worn | Usada |
 | `country_usa` | printer_panels.rs | USA | EUA |
@@ -603,11 +603,11 @@ Cuidados:
 | `no_printer_card` | printer_panels.rs | No Generic Printer card is sending to the virtual printer | Sem Carta Generic Printer enviando à impressora virtual |
 | `printer_colon` | printer_panels.rs | Printer: | Impressora: |
 | `paper_colon` | printer_panels.rs | Paper: | Papel: |
-| `colour_colon` | printer_panels.rs | Colour: | Cor: |
+| `color_colon` | printer_panels.rs | Color: | Cor: |
 | `table_colon` | printer_panels.rs | Table: | Tabela: |
 | `country_colon` | printer_panels.rs | Country: | País: |
 | `insert_printer_card` | printer_panels.rs | Put a Generic Printer card (virtual printer) in a slot. | Insira uma Carta Generic Printer (impressora virtual) num slot. |
-| `setup_note` | printer_panels.rs | Printer, paper, ribbon, colour and table apply to the next job; the running job keeps those it started with. | Impressora, papel, fita, cor e tabela valem para o próximo Trabalho; o Trabalho em andamento continua com os que tinha ao começar. |
+| `setup_note` | printer_panels.rs | Printer, paper, ribbon, color and table apply to the next job; the running job keeps those it started with. | Impressora, papel, fita, cor e tabela valem para o próximo Trabalho; o Trabalho em andamento continua com os que tinha ao começar. |
 | `no_job_to_save` | printer_panels.rs | There is no job to save. | Não há Trabalho para salvar. |
 | `wait_reading` | printer_panels.rs | Wait: the job is being read from the archive. | Aguarde: o Trabalho está sendo lido do Arquivo. |
 | `job_has_no_pages` | printer_panels.rs | The job has no pages yet. | O Trabalho ainda não tem páginas. |
@@ -618,7 +618,7 @@ Cuidados:
 | `jobs_heading` | printer_panels.rs | Jobs | Trabalhos |
 | `no_jobs` | printer_panels.rs | No print jobs. | Nenhum Trabalho de impressão. |
 | `archive_id` | printer_panels.rs | Archive id: {id} | Id no Arquivo: {id} |
-| `ink_colour` | printer_panels.rs | colour | colorida |
+| `ink_color` | printer_panels.rs | color | colorida |
 | `job_options` | printer_panels.rs | {model}, {paper}, {ribbon} ribbon, {ink}, {table}/{country} | {model}, {paper}, fita {ribbon}, {ink}, {table}/{country} |
 | `archive_heading` | printer_panels.rs | Print archive | Arquivo de impressões |
 | `archive_count` | printer_panels.rs | {n} job(s); nothing is deleted unless you ask | {n} Trabalho(s); nada é apagado sem o seu pedido |
@@ -648,7 +648,7 @@ Cuidados:
 | `version_has_no_pages` | printer_panels.rs | This version has no pages. | Esta versão não tem páginas. |
 | `raw_saved_entry` | printer_panels.rs | Raw bytes saved: {path} | Bytes brutos salvos: {path} |
 | `pdf_saved_entry` | printer_panels.rs | PDF saved (version {version}): {path} | PDF salvo (versão {version}): {path} |
-| `reprint_heading` | printer_panels.rs | Reprint with another printer, paper, ribbon, colour, table or country (creates a new version) | Reimprimir com outra impressora, papel, fita, cor, tabela ou país (gera uma nova versão) |
+| `reprint_heading` | printer_panels.rs | Reprint with another printer, paper, ribbon, color, table or country (creates a new version) | Reimprimir com outra impressora, papel, fita, cor, tabela ou país (gera uma nova versão) |
 | `ribbon_named` | printer_panels.rs | Ribbon {ribbon} | Fita {ribbon} |
 | `table_named` | printer_panels.rs | Table {table} | Tabela {table} |
 | `country_named` | printer_panels.rs | Country {country} | País {country} |

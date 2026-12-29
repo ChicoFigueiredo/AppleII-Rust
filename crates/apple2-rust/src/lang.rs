@@ -1029,7 +1029,7 @@ texts! {
         "Printer profile:",
         "Perfil de impressora:";
     model_jx80_cfg =>
-        "Epson JX-80 (colour)",
+        "Epson JX-80 (color)",
         "Epson JX-80 (colorida)";
     next_job_note =>
         "Profile, paper and ribbon changes apply from the next print job.",
@@ -1047,7 +1047,7 @@ texts! {
         "Worn",
         "Usada";
     ribbon_colour =>
-        "Ribbon colour:",
+        "Ribbon color:",
         "Cor da fita:";
     ink_black =>
         "Black",
@@ -1059,7 +1059,7 @@ texts! {
         "Purple",
         "Roxo";
     jx80_ink_note_cfg =>
-        "The JX-80 takes its colours from the program (ESC r); the ribbon colour does not apply.",
+        "The JX-80 takes its colors from the program (ESC r); the ribbon color does not apply.",
         "Na JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica.";
     character_table =>
         "Character table",
@@ -1314,7 +1314,7 @@ texts! {
         "Letter",
         "Carta";
     ink_ignored =>
-        "On the Epson JX-80 the colours come from the program (ESC r); the ribbon colour does not apply.",
+        "On the Epson JX-80 the colors come from the program (ESC r); the ribbon color does not apply.",
         "Na Epson JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica.";
     ribbon_new =>
         "New",
@@ -1374,7 +1374,7 @@ texts! {
         "Paper:",
         "Papel:";
     colour_colon =>
-        "Colour:",
+        "Color:",
         "Cor:";
     table_colon =>
         "Table:",
@@ -1386,7 +1386,7 @@ texts! {
         "Put a Generic Printer card (virtual printer) in a slot.",
         "Insira uma Carta Generic Printer (impressora virtual) num slot.";
     setup_note =>
-        "Printer, paper, ribbon, colour and table apply to the next job; the running job keeps those it started with.",
+        "Printer, paper, ribbon, color and table apply to the next job; the running job keeps those it started with.",
         "Impressora, papel, fita, cor e tabela valem para o próximo Trabalho; o Trabalho em andamento continua com os que tinha ao começar.";
     no_job_to_save =>
         "There is no job to save.",
@@ -1422,7 +1422,7 @@ texts! {
         "Archive id: {id}",
         "Id no Arquivo: {id}";
     ink_colour =>
-        "colour",
+        "color",
         "colorida";
     job_options(model: &str, paper: &str, ribbon: &str, ink: &str, table: &str, country: &str) =>
         "{model}, {paper}, {ribbon} ribbon, {ink}, {table}/{country}",
@@ -1518,7 +1518,7 @@ texts! {
         "PDF saved (version {version}): {path}",
         "PDF salvo (versão {version}): {path}";
     reprint_heading =>
-        "Reprint with another printer, paper, ribbon, colour, table or country (creates a new version)",
+        "Reprint with another printer, paper, ribbon, color, table or country (creates a new version)",
         "Reimprimir com outra impressora, papel, fita, cor, tabela ou país (gera uma nova versão)";
     ribbon_named(ribbon: &str) =>
         "Ribbon {ribbon}",
