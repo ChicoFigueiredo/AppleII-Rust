@@ -33,6 +33,7 @@ pub static MODULES: &[&Module] = &[
     &b::MEGA_AUDIO,
     &b::SD_MUSIC,
     &b::BREAKPOINT,
+    &crate::themill::THE_MILL,
     &crate::ad8088::AD8088,
 ];
 

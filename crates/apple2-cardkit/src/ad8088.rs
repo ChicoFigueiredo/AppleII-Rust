@@ -23,7 +23,7 @@ pub static AD8088: Module = Module {
     card_names: &["ALF AD8088"],
     cli_names: &["ad8088"],
     slots: Slots::PERIPHERAL,
-    unique: Unique::No,
+    unique: Unique::Machine,
     listed: true,
     options: &[OptionDesc {
         key: "ram",

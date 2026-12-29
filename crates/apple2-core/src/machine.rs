@@ -704,7 +704,8 @@ impl Machine {
         self.board.keyboard.press_nav(self.config.model, key)
     }
 
-    /// Queues `text` for pasting, one character per strobe clear; false if one is pending.
+    /// Queues `text` for pasting, one character per strobe clear; false if one is pending. Once
+    /// an alternate CPU has run, each character also waits for the program to ask for it.
     pub fn paste(&mut self, text: &str) -> bool {
         self.board.keyboard.paste(text)
     }
@@ -888,6 +889,7 @@ impl Machine {
             .as_deref_mut()?
             .take_alt_cpu()?;
         self.board.opcode_ticks = 0;
+        self.board.keyboard.pace_paste();
         let n = cpu.step(&mut self.board);
         self.board.slots.cards[slot as usize]
             .as_deref_mut()?

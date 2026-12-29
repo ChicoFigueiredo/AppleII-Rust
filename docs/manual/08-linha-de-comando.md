@@ -64,6 +64,7 @@ Nomes de carta aceitos por `-sN`:
 | `saturn`, `saturn128` | Saturn 128K |
 | `megaaudio`, `sdmusic` | MegaAudio, SD Music |
 | `breakpointcard` | Breakpoint card |
+| `z80`, `softcard` | Z80 SoftCard, para CP/M (uma só) |
 | `parallel` | Impressora paralela (uma só) |
 | `ssc` | Super Serial Card (uma só) |
 | `vidhd` | VidHD (uma só) |
@@ -72,7 +73,7 @@ Nomes de carta aceitos por `-sN`:
 | `socket0=chip`, `socket1=chip` | Chip de fala: `empty`, `ssi263p`, `ssi263ap` |
 | `6522a-bad`, `6522b-bad` | 6522 defeituoso |
 
-As cartas sem nome em `-sN` (mouse, SAM, Z80, Uthernet, 4Play, SNES MAX, Mockingboard, Phasor) são escolhidas na configuração; nomes desconhecidos viram um aviso, não um erro.
+As cartas sem nome em `-sN` (mouse, SAM, Uthernet, 4Play, SNES MAX, Mockingboard, Phasor) são escolhidas na configuração; nomes desconhecidos viram um aviso, não um erro.
 
 ## Discos
 
@@ -144,7 +145,7 @@ Estas opções existem só no AppleII-Rust, não no AppleWin. Servem para testes
 | `--no-audio` | Não abre dispositivo de áudio |
 | `--headless-frames N` | Roda N Quadros sem janela e sai |
 | `--dump-screen arquivo` | Em modo sem janela, salva a tela em PNG |
-| `--dump-text` | Em modo sem janela, imprime a tela de texto |
+| `--dump-text` | Em modo sem janela, imprime a tela de texto (40 ou 80 colunas) |
 | `--type "texto"` | Digita o texto no Apple (`\r` ou `\n` viram Return) |
 | `--type-at-frame N` | Quadro em que `--type` começa (padrão 180) |
 | `--dump-window arquivo` | Com janela: salva o PNG após alguns Quadros e sai |
@@ -160,6 +161,9 @@ apple2-rust -d1 dos33.dsk -power-on
 
 # ][+ com Language Card e Mockingboard no slot 4 (configurada), vídeo PAL
 apple2-rust -model apple2p -s0 lc -50hz
+
+# CP/M: Z80 SoftCard no slot 4
+apple2-rust -model apple2p -s4 z80 -d1 cpm.dsk -power-on
 
 # Disco rígido ProDOS no slot 7 com SmartPort
 apple2-rust -s7 hdc-sp -s7h1 meu.hdv
