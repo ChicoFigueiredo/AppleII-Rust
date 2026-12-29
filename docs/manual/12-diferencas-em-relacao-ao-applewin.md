@@ -1,16 +1,17 @@
 # Diferenças em relação ao AppleWin
 
-O objetivo do projeto é a paridade com o AppleWin atual nas três plataformas. Esta página é a lista honesta do que ainda falta ou é diferente. Ela descreve o estado deste código na versão 0.2.0-rc.1 (pré-lançamento para Linux). Os números e as provas estão na pasta `docs/conformance` do repositório (veja `relatorio-final.md` e `gaps-and-known-limitations.md`); aqui fica o que importa para quem usa o programa.
+O objetivo do projeto é a paridade com o AppleWin atual nas três plataformas. Esta página é a lista honesta do que ainda falta ou é diferente. Ela descreve o estado deste código na 0.3.0-alpha.1 e nas mudanças ainda não lançadas que estão no [CHANGELOG](../../CHANGELOG.md). A 0.3.0-alpha.1 é um marco de desenvolvimento, sem pacotes publicados. Os números e as provas estão na pasta `docs/conformance` do repositório (veja `relatorio-final.md` e `gaps-and-known-limitations.md`); aqui fica o que importa para quem usa o programa.
 
 ## O que foi medido contra o AppleWin
 
-"Medido" quer dizer que um teste automático rodou o AppleWin (um Oráculo executável, baseado no fork Linux do audetto) e o AppleII-Rust com a mesma configuração e comparou o resultado. No Windows, os testes automáticos passam num Windows 11 em máquina virtual, mas o uso com placa de vídeo, som e controles reais ainda **não** foi verificado; o macOS **não** foi testado.
+"Medido" quer dizer que um teste automático rodou o AppleWin (um Oráculo executável, baseado no fork Linux do audetto) e o AppleII-Rust com a mesma configuração e comparou o resultado. No Windows, os testes automáticos passam num Windows 11 em máquina virtual, mas o uso com placa de vídeo, som e controles reais ainda **não** foi verificado; o macOS **não** foi testado. A janela com a interface nova (a partir da 0.3.0-alpha.1, inclusive a tela Máquinas) **não** foi testada no Windows nem no macOS.
 
 - **CPU e temporização.** Trace instrução a instrução idêntico (ciclo, PC, registradores e flags) em 2 a 5 milhões de ciclos nos Modelos ][, ][+, //e e //e Enhanced, inclusive o boot do DOS 3.3; mais de 10 milhões de vetores de hardware do 6502 e do 65C02.
 - **Vídeo.** 1.573 telas completas comparadas pixel a pixel (todos os modos, os 9 tipos de vídeo, NTSC e PAL, cartas RGB e VidHD). Isso inclui a cena de floating bus do Ansi Story no Color Monitor PAL (AppleWin #241), que antes diferia em 1 pixel.
 - **Disco.** 56 casos de Disk II e disco rígido, mais de 103 milhões de instruções comparadas, com a imagem final conferida. Inclui WOZ reais do corpus do AppleWin.
 - **Save-states.** 88 de 115 arquivos `.aws.yaml` reais (do AppleWin 1.32.1.0 e do corpus AppleWin-Test) importam e rodam 100.000 ciclos com o mesmo trace do AppleWin; nenhum diverge. Os outros 27 não puderam ser comparados (imagem de disco ausente do corpus, rede ou serial reais, hora real, Shift Key Mod, Z80).
 - **Áudio.** As escritas nos chips, os timers e as interrupções do Mockingboard, do Phasor e do SSI263 têm eventos idênticos aos do AppleWin, ciclo a ciclo. A forma de onda (PCM) não é idêntica (veja "Limitações aceitas"). O IRQ do 6522 no último ciclo do opcode (AppleWin #1176) é tratado como no AppleWin.
+- **Cartas que o AppleWin não tem.** PCPI Appli-Card, The Mill (6809) e ALF AD8088 (8088) só têm testes do próprio projeto: não há Oráculo para elas.
 - **Z80.** O núcleo passa nos 1.604.000 vetores do SingleStepTests e nos testes ZEXDOC e ZEXALL. Não foi comparado com o Z80 do AppleWin.
 - **Depurador.** Das 91 issues do AppleWin sobre o depurador que se aplicam, 79 têm teste que passa (inclusive as seis Divergências aprovadas), 7 dependem de janela e de entrada e não têm Oráculo, e 5 ficam como no AppleWin (veja abaixo).
 
@@ -54,7 +55,7 @@ O AppleII-Rust segue o AppleWin onde ele difere do hardware real (ADR 0004). Nen
 
 ## Fábrica de cartas
 
-O frontend cria, a partir da configuração, todas as cartas que o AppleWin aceita: Disk II (inclusive o firmware de 13 setores), controlador de disco rígido (imagens da configuração), Super Serial Card (TCP, porta COM com o recurso `serialport`, ou laço local), impressora paralela (arquivo `Printer.txt` ou o escolhido), Uthernet I e II (rede real exige o recurso `pcap`; sem ele a carta fica sem rede, mas o DNS virtual do Uthernet II funciona), Mockingboard C, Phasor, MegaAudio, SD Music, SAM, mouse, Z80 SoftCard, 4Play, SNES MAX, VidHD (a tela passa a 640x400 e o Super Hi-Res é desenhado), Breakpoint card, No-Slot Clock, dongles da porta de jogos, Language Card, Saturn, RamWorks e a carta AUX. Generic Clock e Echo são cartas "vazias" também no AppleWin.
+O frontend cria, a partir da configuração, as três Cartas com processador próprio (que o AppleWin não tem) e todas as cartas que o AppleWin aceita: Disk II (inclusive o firmware de 13 setores), controlador de disco rígido (imagens da configuração), Super Serial Card (TCP, porta COM com o recurso `serialport`, ou laço local), impressora paralela (arquivo `Printer.txt` ou o escolhido), Uthernet I e II (rede real exige o recurso `pcap`; sem ele a carta fica sem rede, mas o DNS virtual do Uthernet II funciona), Mockingboard C, Phasor, MegaAudio, SD Music, SAM, mouse, Z80 SoftCard, 4Play, SNES MAX, VidHD (a tela passa a 640x400 e o Super Hi-Res é desenhado), Breakpoint card, No-Slot Clock, dongles da porta de jogos, Language Card, Saturn, RamWorks e a carta AUX. Generic Clock e Echo são cartas "vazias" também no AppleWin.
 
 Limitações: o ThunderClock Plus existe na biblioteca, mas não há como escolhê-lo na configuração (o AppleWin também não o oferece). A Breakpoint card recebe os breakpoints do depurador. O Mockingboard tem um tipo de AY por soquete (os quatro soquetes do Phasor e as chaves `6522a-bad` e `6522b-bad` existem). No SNES MAX, os controles do computador e as opções `-snes-max-*` estão ligados; o estado real `SNES_MAX-slot4` do corpus do AppleWin ainda difere no primeiro acesso ao controle.
 
@@ -65,6 +66,7 @@ Limitações: o ThunderClock Plus existe na biblioteca, mas não há como escolh
 - **Idioma.** Os textos da interface são em inglês; este manual está em português do Brasil.
 - **Ajuda.** F1 abre este manual dentro do emulador, no lugar do arquivo CHM do AppleWin.
 - **Discos.** O menu do drive (Ctrl+F3/F4 ou botão direito) tem inserir, ejetar, proteção contra escrita, imagens recentes, trocar drives e "Create new disk" (em branco, DOS 3.3 ou ProDOS). Os discos rígidos aparecem no mesmo menu e a troca vale na hora. "Open as Read Only" é um botão do menu do drive (o seletor de arquivos do sistema não tem a caixa). Soltar um arquivo segue o AppleWin (drive 2 se solto sobre o botão do drive 2; reinicia, menos se solto sobre o botão do drive 1); no Windows o winit não informa a posição do arquivo solto, então vale a última posição do cursor. Não há o menu "Send to CiderPress". O que vale na hora e o que pede reinício está em "Imagens de disco".
+- **Tela Máquinas.** A primeira tecla da barra (**Machines** / **Máquinas**) abre a lista de **máquinas salvas**, configurações com nome que o AppleWin não tem: Modelo, memória, Cartas com opções e ROMs, e discos. Ela mostra a placa-mãe do Modelo vista de cima, com cada Carta no seu slot; a lista de slots fica na aba **List** / **Lista**. Cada máquina é um arquivo TOML na pasta `machines/`, ao lado do `settings.toml`.
 - **Registro de tipos de arquivo.** O AppleWin registra as extensões de disco no Windows; este programa não.
 - **Tela cheia.** Alt+Enter alterna a tela cheia; com `-alt-enter=open-apple-enter` (ou desmarcando a opção) vira Open Apple + Return, como no AppleWin.
 - **Status de trilha e setor** dos drives (2x) é mostrado na linha de status, não numa dica sobre o LED. O setor (`S??`) é o da RWTS do DOS 3.3 ou do ProDOS, como no AppleWin.
@@ -88,6 +90,7 @@ Limitações: o ThunderClock Plus existe na biblioteca, mas não há como escolh
 - **Formato de configuração.** O AppleWin guarda a configuração no Registro do Windows (ou num INI no Linux). Este programa usa um arquivo TOML. O módulo `apple2-config` sabe importar um `.reg` e um INI do AppleWin; a interface ainda não oferece um comando de importação.
 - **`-conf arquivo`**: um `.ini` ou `.reg` do AppleWin é importado na partida; qualquer outro arquivo é lido e gravado como `settings.toml` alternativo. `-current-dir`, `-load-state`, `-screenshot-and-exit` (grava um PNG e sai) e `-debugger-auto-run` funcionam. `-power-on` é aceito (o programa já inicia em execução, sem tela de logo).
 - **`--help`, `-h` e `--version`** imprimem o texto e saem.
+- **Linha de comando.** Cartas, discos e demais itens de hardware passados na linha de comando valem só naquela execução e não são gravados (veja "Linha de comando").
 - **Save-state.** F11 e F12 (e os botões Save state e Load state) abrem o seletor de arquivos, como no AppleWin, e usam o formato YAML do AppleWin; ao salvar, o nome sugerido é um `.star` com data e hora (o AppleWin sugere o arquivo atual). O arquivo de "Save State On Exit" continua sendo `SaveState.aws.yaml` ou o nome do disco inserido. "Save State On Exit" é respeitado. Soltar um `.star` ou `.aws.yaml` na janela o carrega. O nome padrão não muda sozinho ao trocar de disco durante a sessão.
 - **`DELREG.INF`.** Não existe; para restaurar os padrões, apague `settings.toml`.
 
@@ -106,6 +109,11 @@ Limitações: o ThunderClock Plus existe na biblioteca, mas não há como escolh
 
 ## Extensões que o AppleWin não tem
 
+- **Módulos de Carta**: um registro único descreve cada Carta para as telas, a linha de comando (`-sN-opt`), o TOML e o save-state ([arquitetura](../arquitetura-cartas.md)).
+- **Cartas com processador próprio**: PCPI Appli-Card, The Mill (6809) e ALF AD8088 (8088, com CP/M-86 e MS-DOS 2.0). Veja "Cartas por slot".
+- **Máquinas salvas** e a tela **Máquinas** com a placa-mãe desenhada.
+- **Arquivos `.star`**: o nome sugerido ao salvar um estado é `Save-State-AppleRust-yyyymmdd-hhmmss.star`; o conteúdo é o mesmo YAML, e `.aws.yaml` continua valendo.
+- **Impressora virtual** Epson LX-310 e JX-80, com prévia, PDF e arquivo de impressões (capítulo 17).
 - Camada de execução sem janela (`--headless-frames`, `--dump-screen`, `--dump-text`, `--type`) para testes e integração contínua.
 - Bloco de extensão no YAML do save-state, que permite retomar de forma exata.
 - Relógio ThunderClock Plus emulado de verdade (no AppleWin é um esqueleto).

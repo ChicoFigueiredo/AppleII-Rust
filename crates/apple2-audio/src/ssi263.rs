@@ -298,12 +298,12 @@ impl Ssi263 {
             samples: self.input_len as u32,
         });
         self.play_start = now;
-        self.end_cycle = now
-            + clk
-                .cycles_for_samples(self.wave.len() as u64, SSI_RATE)
-                .max(1);
+        self.end_cycle = now.wrapping_add(
+            clk.cycles_for_samples(self.wave.len() as u64, SSI_RATE)
+                .max(1),
+        );
         self.phase = Phase::Playing;
-        Some((self.end_cycle - now) as i32)
+        Some(self.end_cycle.wrapping_sub(now) as i32)
     }
 
     /// The averaging/decimation loop of `Update` (cpp:624-660) run ahead of time.
@@ -376,7 +376,9 @@ impl Ssi263 {
                 self.current_active |= LEADOUT_FLAG;
                 self.set_speech_irq(pcr, &mut out);
                 self.phase = Phase::Leadout;
-                self.end_cycle += clk.cycles_for_samples(self.leadout, SSI_RATE);
+                self.end_cycle = self
+                    .end_cycle
+                    .wrapping_add(clk.cycles_for_samples(self.leadout, SSI_RATE));
             }
             Phase::Leadout => {
                 // RepeatPhoneme: the same phoneme again unless powered down.

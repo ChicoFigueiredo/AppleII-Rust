@@ -39,7 +39,7 @@ impl Board {
     /// AppleWin runs the handler before adding the opcode's cycles to `uExecutedCycles`
     /// (cpu6502.h: `ABS STA CYC(4)`), like the video scanner.
     pub(super) fn access_cycle(&self) -> u64 {
-        self.cycles - self.opcode_ticks as u64
+        self.cycles.wrapping_sub(self.opcode_ticks as u64)
     }
 
     /// `SpkrToggle` ($C030-$C03F, read or write, Speaker.cpp:372).

@@ -14,8 +14,12 @@ Combinado com o usuário em 2026-10-19: Opus supervisiona e revisa, agentes Sonn
 | `apple2-audio` | Síntese do alto-falante, Mockingboard/Phasor (6522, AY8910, SSI263, SC01), SAM, MegaAudio, SDMusic | Speaker, Mockingboard*, 6522, AY8910, SSI263, SAM, SoundCore |
 | `apple2-cards` | Mouse, Z80 SoftCard, relógios, No-Slot-Clock, 4Play, SNES MAX, VidHD, Breakpoint card, dongles | MouseInterface, 6821, z80emu/Z80VICE, Peripheral_Clock_*, NoSlotClock, FourPlay, SNESMAX, VidHD, CopyProtectionDongles |
 | `apple2-hostio` | Cartas ligadas ao hospedeiro: SSC (serial/TCP), impressora paralela, Uthernet I (CS8900A) e II (W5100) | SerialComms, ParallelPrinter, Uthernet1/2, Tfe/ |
+| `apple2-cardkit` | Módulos de Carta: o registro único que descreve cada Carta | extensão |
+| `apple2-cpu6809`, `apple2-cpu8088` | Núcleos 6809 e 8088 das Cartas The Mill e AD8088 | extensão |
+| `apple2-printer` | Impressora virtual Epson LX-310 e JX-80 | extensão |
+| `apple2-config`, `apple2-savestate` | Configuração, linha de comando, máquinas salvas; save-state YAML | Configuration/, CmdLine, SaveState, Registry |
 | `apple2-debugger` | Debugger completo sem UI: disassembler, assembler, símbolos, breakpoints, console de comandos | Debugger/ |
-| `applewin` (bin) | Frontend winit + wgpu + egui + cpal + gilrs: janela, toolbar, configuração, CLI, save-state YAML do AppleWin, UI do debugger | Windows/, Configuration/, CmdLine, SaveState, Registry, Frame* |
+| `apple2-rust` (bin) | Frontend winit + wgpu + egui + cpal + gilrs: janela, toolbar, configuração, CLI, save-state YAML do AppleWin, UI do debugger | Windows/, Configuration/, CmdLine, SaveState, Registry, Frame* |
 
 ## Regras para os agentes
 
@@ -29,6 +33,12 @@ Combinado com o usuário em 2026-10-19: Opus supervisiona e revisa, agentes Sonn
 1. **Onda 1** (6 em paralelo): vídeo, storage, áudio, cartas, cartas de host, debugger.
 2. **Onda 2**: frontend (shell, render, áudio, entrada), configuração e CLI, save-state YAML, UI do debugger, CI e empacotamento para Windows, Linux e macOS, testes de integração com imagens reais (DOS 3.3 e ProDOS dando boot).
 3. **Revisão final** e publicação.
+
+## Situação em 29/12/2026
+
+- As ondas 1 e 2 estão na `main`. A única publicação no GitHub é a `v0.1.0` (20/10/2026). A `v0.3.0-alpha.1` é só uma tag, um marco de desenvolvimento sem pacotes publicados.
+- Depois das ondas entraram a impressora virtual, a interface redesenhada, as Cartas com processador próprio (épico #113, ainda aberto) e as máquinas salvas.
+- O que falta está em [pendencias.md](pendencias.md).
 
 ## Auditoria de paridade e conformidade
 
