@@ -231,6 +231,7 @@ impl MachinesDialog {
                     if let Some(tip) = tip {
                         notice(ui, Level::Info, tip);
                     }
+                    self.msdos_rows(ui, lang, &draft);
                     self.memory_rows(ui, lang, &draft);
                     self.inspector(ui, lang, &draft);
                 });

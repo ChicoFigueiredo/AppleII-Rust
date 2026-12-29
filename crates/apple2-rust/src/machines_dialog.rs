@@ -8,6 +8,7 @@ use crate::boards::Spot;
 use crate::icons::Icon;
 use crate::lang::{self, Lang};
 use crate::machines::{builtin_hint, builtin_name};
+use crate::msdos;
 use crate::settings::model::{self, ModelChoice, Unfit};
 use crate::settings::SaveFirst;
 use crate::theme::widgets::{
@@ -22,7 +23,7 @@ use apple2_config::machines::{
 use apple2_config::{CardType, Settings, SlotCardSpec};
 use apple2_core::Model;
 use egui::{Context, Rect, Ui, Vec2};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The dialog at its largest.
@@ -74,6 +75,8 @@ pub struct MachinesDialog {
     entries: Vec<Entry>,
     /// Edited machines, by id.
     drafts: BTreeMap<String, Settings>,
+    /// Machines given the MS-DOS disk here; the copy is made only when one of them is written.
+    msdos: BTreeSet<String>,
     selected: String,
     /// The slot the cards are added to.
     slot: usize,
@@ -123,6 +126,36 @@ fn memory(banks: u16) -> String {
         kb if kb >= 1024 => format!("{} MB", kb / 1024),
         kb => format!("{kb} KB"),
     }
+}
+
+/// What a machine with the AD8088 and no disk as hard disk 1 gets offered: the slot of its hard
+/// disk controller to put the MS-DOS disk in, or `Some(None)` when it has no controller.
+fn msdos_offer(s: &Settings) -> Option<Option<usize>> {
+    s.slots
+        .0
+        .iter()
+        .any(|c| c.card_type() == CardType::Module("ad8088"))
+        .then_some(())?;
+    // slot 7, the usual one, first
+    let controller = (1..8).rev().find_map(|n| match &s.slots.0[n] {
+        SlotCardSpec::GenericHdd { images, .. } => Some((n, images[0].is_none())),
+        _ => None,
+    });
+    match controller {
+        None => Some(None),
+        Some((n, true)) => Some(Some(n)),
+        Some((_, false)) => None,
+    }
+}
+
+/// `path` is one of the hard disks of `s`.
+fn has_hard_disk(s: &Settings, path: &Path) -> bool {
+    s.slots.0.iter().any(|c| match c {
+        SlotCardSpec::GenericHdd { images, .. } => {
+            images.iter().any(|i| i.as_deref() == Some(path))
+        }
+        _ => false,
+    })
 }
 
 fn first_free_slot(s: &Settings) -> usize {
@@ -243,6 +276,48 @@ impl MachinesDialog {
         self.drafts.insert(self.selected.clone(), d);
     }
 
+    /// Where the user's copy of the MS-DOS disk is, or will be.
+    fn msdos_path(&self) -> Option<PathBuf> {
+        let machines = self.store.as_ref()?.dir();
+        Some(msdos::disk_path(machines.parent()?))
+    }
+
+    /// The button: the copy goes in hard disk 1 of the edited machine. Nothing is written yet.
+    fn insert_msdos(&mut self, slot: usize) {
+        let Some(path) = self.msdos_path() else {
+            return;
+        };
+        self.edit(|s| {
+            if let SlotCardSpec::GenericHdd { images, .. } = &mut s.slots.0[slot] {
+                images[0].get_or_insert(path);
+            }
+        });
+        self.msdos.insert(self.selected.clone());
+    }
+
+    /// The edited machine `id` has the disk the button gave it.
+    fn has_msdos(&self, id: &str, path: &Path) -> bool {
+        self.msdos.contains(id) && self.drafts.get(id).is_some_and(|d| has_hard_disk(d, path))
+    }
+
+    /// Makes the copy, before any machine that got it is written. False when it cannot be made:
+    /// the reason is on screen and nothing may point to the file.
+    fn make_msdos(&mut self) -> bool {
+        let Some(path) = self.msdos_path() else {
+            return true;
+        };
+        if !self.msdos.iter().any(|id| self.has_msdos(id, &path)) {
+            return true;
+        }
+        match msdos::create_copy(&path, msdos::BASE) {
+            Ok(()) => true,
+            Err(e) => {
+                self.errors = vec![lang::current().msdos_failed(&path.display(), &e)];
+                false
+            }
+        }
+    }
+
     fn modified(&self, id: &str) -> bool {
         self.drafts
             .get(id)
@@ -316,6 +391,11 @@ impl MachinesDialog {
                 });
                 return;
             }
+        }
+        if !self.make_msdos() {
+            return;
+        }
+        if let Some(new) = self.edited_current() {
             ev.push(UiEvent::ApplyLive(Box::new(new)));
         }
         if self.save_others() {
@@ -339,6 +419,9 @@ impl MachinesDialog {
 
     /// "Restart" was answered.
     fn restart(&mut self, switch: Option<String>, ev: &mut Vec<UiEvent>) {
+        if !self.make_msdos() {
+            return;
+        }
         let current = self.edited_current().map(Box::new);
         if !self.save_others() {
             return;
@@ -384,6 +467,10 @@ impl MachinesDialog {
                 };
                 let mut m = m.clone();
                 // what is on screen, edits included
+                // the copy is written at once: what it points to has to exist
+                if !self.make_msdos() {
+                    return Ok(());
+                }
                 if let Some(d) = self.draft() {
                     m.hardware = Hardware::of(&d);
                 }
@@ -585,6 +672,7 @@ impl MachinesDialog {
         if let Some(tip) = tip {
             notice(ui, Level::Info, tip);
         }
+        self.msdos_rows(ui, lang, &draft);
         self.memory_rows(ui, lang, &draft);
         section(ui, lang.slots_section(), |ui| {
             self.slot_rows(ui, lang, &draft)
@@ -608,6 +696,30 @@ impl MachinesDialog {
             });
         } else {
             ui.horizontal_wrapped(|ui| title(self, ui));
+        }
+    }
+
+    /// Beside the tip: the button that puts the MS-DOS disk in, and what it did.
+    fn msdos_rows(&mut self, ui: &mut Ui, lang: Lang, draft: &Settings) {
+        match msdos_offer(draft) {
+            Some(Some(slot)) => {
+                if button(ui, ButtonKind::Secondary, lang.msdos_insert()).clicked() {
+                    self.insert_msdos(slot);
+                }
+            }
+            Some(None) => {
+                ui.add_enabled_ui(false, |ui| {
+                    button(ui, ButtonKind::Secondary, lang.msdos_insert())
+                });
+                hint(ui, lang.msdos_needs_controller());
+            }
+            None => {
+                if self.msdos_path().is_some_and(|p| {
+                    self.has_msdos(&self.selected, &p) && self.modified(&self.selected)
+                }) {
+                    notice(ui, Level::Info, lang.msdos_inserted());
+                }
+            }
         }
     }
 
@@ -751,7 +863,11 @@ impl MachinesDialog {
                     });
                 });
             });
-            if image.as_deref().is_some_and(|p| !p.exists()) {
+            // the MS-DOS copy that is still to be made is not missing
+            let coming = image.as_deref().is_some_and(|p| {
+                self.msdos_path().as_deref() == Some(p) && self.has_msdos(&self.selected, p)
+            });
+            if !coming && image.as_deref().is_some_and(|p| !p.exists()) {
                 notice(ui, Level::Warning, lang.disk_missing());
             }
             if let Some(new) = picked {

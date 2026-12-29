@@ -229,6 +229,11 @@ fn machines_dialog() {
                     m.ui.machines.select(id.into());
                     m.shot(&mut host, &format!("machines-{name}-{tag}"));
                     assert!(host.has_text(l.use_machine()), "{id}");
+                    assert_eq!(
+                        host.has_text(l.msdos_insert()),
+                        name == "ad8088",
+                        "{tag}: {id}"
+                    );
                     // The Mill is on an Apple ][ Plus: slot 0 and no auxiliary slot
                     let slot0 = m.ui.machines.spot_rect(Spot::Slot(0)).is_some();
                     let aux = m.ui.machines.spot_rect(Spot::Aux).is_some();
@@ -291,6 +296,51 @@ fn machines_dialog() {
             );
             m.shot(&mut host, &format!("machines-cards-{tag}"));
             assert!(host.has_text(l.card_options_elsewhere()));
+
+            // the MS-DOS disk: in the drawing and in the list; Cancel writes nothing
+            let ad8088 = match l {
+                Lang::En => "ad8088-cp-m-86-and-ms-dos",
+                Lang::Pt => "ad8088-cp-m-86-e-ms-dos",
+            };
+            let disk = dir.join("msdos/MS-DOS.hdv");
+            let file = dir.join(format!("machines/{ad8088}.toml"));
+            let before = std::fs::read(&file).unwrap();
+            for view in [View::Board, View::List] {
+                let mut host = Host::new([1280.0, 720.0], 1.0, theme);
+                let mut m = Main::new(&store, &set);
+                m.ui.machines.set_view(view);
+                m.ui.machines.select(ad8088.into());
+                m.settle(&mut host);
+                m.click(&mut host, l.msdos_insert());
+                assert!(!host.has_text(l.msdos_insert()), "{tag}");
+                assert!(host.has_text(l.msdos_inserted()), "{tag}");
+                assert!(!host.has_text(l.disk_missing()), "{tag}");
+                m.shot(&mut host, &format!("machines-msdos-{view:?}-{tag}"));
+                m.click(&mut host, l.cancel());
+                assert!(!m.ui.machines.open && m.events.is_empty());
+                assert!(!disk.exists(), "{tag}");
+                assert_eq!(std::fs::read(&file).unwrap(), before, "{tag}");
+            }
+            // a copy that cannot be made is told on screen
+            {
+                std::fs::write(dir.join("msdos"), b"").unwrap();
+                let mut host = Host::new([1280.0, 720.0], 1.0, theme);
+                let mut m = Main::new(&store, &set);
+                m.ui.machines.select(ad8088.into());
+                m.settle(&mut host);
+                m.click(&mut host, l.msdos_insert());
+                m.click(&mut host, l.save());
+                m.shot(&mut host, &format!("machines-msdos-error-{tag}"));
+                let prefix = l.msdos_failed(&disk.display(), &"");
+                assert!(m.ui.machines.open, "{tag}");
+                assert!(
+                    host.texts().iter().any(|(t, _)| t.starts_with(&prefix)),
+                    "{tag}: {:?}",
+                    host.texts()
+                );
+                assert_eq!(std::fs::read(&file).unwrap(), before, "{tag}");
+                std::fs::remove_file(dir.join("msdos")).unwrap();
+            }
 
             let apple2e = match l {
                 Lang::En => "standard-apple-e",

@@ -106,7 +106,7 @@ Um coprocessador 8088 que roda o CP/M-86, o MS-DOS e os programas da ALF (por ex
 A PROM embutida é própria do projeto, **não é a original da ALF**, e pode ser trocada por um arquivo de 2 KB ou 4 KB (`rom-prom`).
 
 - **CP/M-86:** sobe até `C>`.
-- **MS-DOS 2.0:** é o port de terceiros "Reboot Camp '83". Não vem com o programa: você monta a imagem de disco rígido no seu computador. Nesse port a impressora do DOS (`PRN`) não imprime.
+- **MS-DOS 2.0:** é o port de terceiros "Reboot Camp '83". O programa traz um disco base livre do MS-DOS: na tela Máquinas, numa máquina com a AD8088 e o disco rígido 1 vazio, use **Insert the MS-DOS disk** (**Colocar o disco do MS-DOS**; veja [Disco rígido](05-imagens-de-disco.md#disco-base-do-ms-dos)). A imagem com os programas de terceiros você monta no seu computador. Nesse port a impressora do DOS (`PRN`) não imprime.
 
 Como montar e abrir o MS-DOS e o que foi verificado: [AD8088](../cartas/ad8088.md).
 

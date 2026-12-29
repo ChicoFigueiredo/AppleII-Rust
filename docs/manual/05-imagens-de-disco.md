@@ -86,6 +86,12 @@ O controlador de disco rígido (HDC) vai tipicamente no slot 7, e cada Carta ace
 - Não remova a Carta nem o disco enquanto o Apple grava.
 - O Copy ][+ 7.1 trava ao calcular blocos livres; isso é um erro do próprio programa, corrigido nas versões seguintes.
 
+### Disco base do MS-DOS
+
+O programa traz um disco rígido base livre do MS-DOS para a [AD8088](06-cartas-por-slot.md#alf-ad8088). Na tela Máquinas, uma máquina com essa Carta e o disco rígido 1 vazio mostra o botão **Insert the MS-DOS disk** (**Colocar o disco do MS-DOS**). A máquina precisa da controladora de disco rígido (slot 7); sem ela, o botão fica apagado e diz o que falta. Um disco que você já colocou nunca é trocado.
+
+Você trabalha numa cópia, o arquivo `msdos/MS-DOS.hdv` da pasta de dados do programa (no Linux, `~/.local/share/apple2-rust/`); com `-conf arquivo.toml`, ao lado desse arquivo. A cópia é criada quando a máquina é gravada (**Save**, **Use this machine** ou **Duplicate**), e **Cancel** não cria nada. Se o arquivo já existe, ele é usado como está e nunca é sobrescrito: é nele que ficam os seus arquivos. Para recomeçar do disco original, mude o nome ou apague o arquivo e coloque o disco de novo.
+
 ## Opções avançadas de formatação
 
 A formatação em nível de trilha (nibblização, setores 13 e 16, volume, trilhas extras) é feita pela biblioteca `apple2-storage`. Para a maior parte dos usos, a criação de um disco novo e a formatação pelo DOS ou ProDOS bastam.
