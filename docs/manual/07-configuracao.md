@@ -41,6 +41,8 @@ No ][ e no ][+ a modificação da tecla Shift fica ligada por padrão (só com o
 
 **Desabilitar som.** Desliga todo o áudio (`-m`).
 
+O **Theme** (seção Interface) escolhe as cores do programa: `Dark` (padrão), `Light` ou `Follow system`. A mudança aparece na hora e fica gravada com **OK** ou **Apply**, na chave `theme` de `[ui]`. A tela do Apple não muda.
+
 ## Vídeo
 
 O tipo de monitor emulado (também percorrido por F9):

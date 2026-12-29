@@ -546,6 +546,7 @@ pub fn import_applewin_file(path: &std::path::Path, keep: &Settings) -> Result<S
         _ => return Err(format!("{}: expected a .reg or .ini file", path.display())),
     };
     s.video.window_pos = keep.video.window_pos;
+    s.ui = keep.ui.clone();
     normalize(&mut s);
     Ok(s)
 }

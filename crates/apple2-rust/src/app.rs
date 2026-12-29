@@ -724,6 +724,7 @@ impl App {
 
     fn redraw(&mut self) {
         self.poll_benchmark();
+        theme::choose(&self.egui_ctx, self.theme());
         let (Some(window), Some(gfx), Some(state)) = (
             self.window.clone(),
             self.gfx.as_mut(),
@@ -816,6 +817,15 @@ impl App {
             window.request_redraw();
         }
         self.handle_ui_events(events);
+    }
+
+    /// The theme in force, or the one being tried in the open Configuration.
+    fn theme(&self) -> apple2_config::settings::ThemeChoice {
+        if self.ui.settings.open {
+            self.ui.settings.draft.ui.theme
+        } else {
+            self.settings.ui.theme
+        }
     }
 }
 
@@ -916,6 +926,7 @@ impl App {
     /// Starts the virtual printer pipeline when a Generic Printer feeds it, and tells it about the
     /// current settings (the toolbar button exists only while one does).
     fn sync_printer(&mut self) {
+        self.printer.set_theme(self.theme());
         let config = PrinterConfig::from_settings(&self.settings);
         if self.hub.is_none() && config.is_some() {
             let proxy = std::sync::Mutex::new(self.proxy.clone());

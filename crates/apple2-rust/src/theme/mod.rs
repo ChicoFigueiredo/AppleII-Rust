@@ -5,10 +5,11 @@
 
 pub mod widgets;
 
+use apple2_config::settings::ThemeChoice;
 use egui::style::{Selection, WidgetVisuals, Widgets};
 use egui::{
     Color32, Context, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, Style, TextStyle,
-    Theme, Vec2, Visuals,
+    Theme, ThemePreference, Vec2, Visuals,
 };
 
 /// Colours of one theme.
@@ -195,10 +196,19 @@ pub mod size {
 const FOCUS: f32 = 2.0;
 const HOVER_SECONDS: f32 = 0.08;
 
-/// Puts both themes into `ctx`.
+/// Puts both themes into `ctx`; [`choose`] says which one is used.
 pub fn install(ctx: &Context) {
     ctx.set_style_of(Theme::Dark, style(&DARK, true));
     ctx.set_style_of(Theme::Light, style(&LIGHT, false));
+}
+
+/// The "Theme" option of the Configuration page.
+pub fn choose(ctx: &Context, choice: ThemeChoice) {
+    ctx.set_theme(match choice {
+        ThemeChoice::System => ThemePreference::System,
+        ThemeChoice::Light => ThemePreference::Light,
+        ThemeChoice::Dark => ThemePreference::Dark,
+    });
 }
 
 fn style(p: &Palette, dark: bool) -> Style {
@@ -443,11 +453,15 @@ mod tests {
     }
 
     #[test]
-    fn both_themes_are_installed() {
+    fn both_themes_are_installed_and_chosen() {
         let ctx = Context::default();
         install(&ctx);
-        for (theme, p) in [(Theme::Dark, DARK), (Theme::Light, LIGHT)] {
-            ctx.set_theme(theme);
+        for (choice, theme, p) in [
+            (ThemeChoice::Dark, Theme::Dark, DARK),
+            (ThemeChoice::Light, Theme::Light, LIGHT),
+        ] {
+            choose(&ctx, choice);
+            assert_eq!(ctx.theme(), theme);
             assert_eq!(*palette(&ctx.style().visuals), p);
             assert_eq!(ctx.style().visuals.window_fill, p.window);
         }

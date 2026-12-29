@@ -9,7 +9,9 @@ use crate::theme::widgets::{
 };
 use crate::theme::{font, palette, size, space};
 use crate::ui::UiEvent;
-use apple2_config::settings::{CloneKeyboard, DongleType, Joystick0Kind, Joystick1Kind, VideoType};
+use apple2_config::settings::{
+    CloneKeyboard, DongleType, Joystick0Kind, Joystick1Kind, ThemeChoice, VideoType,
+};
 use apple2_config::CardType;
 use egui::Ui;
 use std::path::PathBuf;
@@ -28,6 +30,12 @@ pub const VIDEO_TYPES: [(VideoType, &str); 9] = [
 ];
 
 /// "Theme" drop-down of the interface.
+pub const THEMES: [(ThemeChoice, &str); 3] = [
+    (ThemeChoice::Dark, "Dark"),
+    (ThemeChoice::Light, "Light"),
+    (ThemeChoice::System, "Follow system"),
+];
+
 /// "Game I/O Connector" drop-down (PageAdvanced.cpp:48).
 pub const DONGLES: [(DongleType, &str); 7] = [
     (DongleType::Empty, "Empty"),
@@ -364,6 +372,12 @@ impl SettingsDialog {
                 );
             });
             speed_scale(ui, width);
+        });
+
+        section(ui, "Interface", |ui| {
+            form_row(ui, "Theme:", |ui| {
+                combo(ui, "theme", &THEMES, &mut self.draft.ui.theme);
+            });
         });
 
         if ui.button("Reset all to default").clicked() {

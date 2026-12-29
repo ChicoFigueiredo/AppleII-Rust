@@ -32,6 +32,7 @@ use crate::icons::{self, Icon};
 use crate::printer_panels::{self as panels, CenterUi, Tab};
 use crate::theme::widgets::{empty_state, hint, icon_button, tab};
 use crate::theme::{self, palette, size, space};
+use apple2_config::settings::ThemeChoice;
 
 pub const TITLE: &str = "Central de Impressoras — apple2-rust";
 pub const MIN_ZOOM: f32 = 0.25;
@@ -752,6 +753,7 @@ pub struct PrinterWindow {
     /// Development: save the Central's first settled frame as a PNG, then quit the app.
     pub dump: Option<std::path::PathBuf>,
     dump_requested: bool,
+    theme: ThemeChoice,
 }
 
 impl PrinterWindow {
@@ -793,6 +795,13 @@ impl PrinterWindow {
     /// Records the geometry to use at the next opening (also used by tests).
     pub fn remember(&mut self, p: Placement) {
         self.placement = Some(p);
+    }
+
+    pub fn set_theme(&mut self, theme: ThemeChoice) {
+        if self.theme != theme {
+            self.theme = theme;
+            self.limiter.request();
+        }
     }
 
     /// Something changed in the view model: draw again (rate-limited).
@@ -894,6 +903,7 @@ impl PrinterWindow {
         let Some(n) = self.native.as_mut() else {
             return;
         };
+        theme::choose(&n.egui_ctx, self.theme);
         let input = n.egui_state.take_egui_input(&n.window);
         let vid = input.viewport_id;
         let preview = &mut self.preview;
