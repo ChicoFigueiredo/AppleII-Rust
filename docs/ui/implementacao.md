@@ -157,7 +157,8 @@ Páginas (rótulos e ordem dos controles como hoje, salvo indicação):
   `Paste from clipboard` e a nota `Shift+Insert during emulation`.
 - **Sound**: seção OUTPUT: slider, 3 checkboxes, e a nota final vira `message_bar(Info)`.
 - **Slots**: ver seção 3.
-- **Advanced**: seção SAVE STATE (`Filename:` com campo de 300 + `Browse…` + `Clear`; `Save
+- **Advanced**: seção SAVE STATE (`Filename:` em linha própria e, embaixo, o campo ocupando a largura +
+  `Browse…` + `Clear`, para caber `Save-State-AppleRust-yyyymmdd-hhmmss.star` inteiro; `Save
   state on exit`; botões `Save state` e `Load state` com os ícones e os atalhos `F11` e `F12`
   como selos de tecla); seção MACHINE (`Clone:`, `Game I/O connector:`, `No-Slot clock`, o
   checkbox do F8 da Freeze, `CiderPress path:`); seção TOOLS (`Benchmark emulator`, `Import
