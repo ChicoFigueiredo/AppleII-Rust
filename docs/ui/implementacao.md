@@ -354,5 +354,3 @@ Pendente:
 - Configuração redimensionável.
 - Central de Impressoras em 640x360 pt: duas mensagens deixam pouco espaço para a prévia.
 - `Printer` não tem atalho: sem mouse, a Central só abre sozinha, no primeiro byte impresso.
-- Imagens do manual com a interface antiga (`docs/manual/imagens/impressora/`): `central.png`,
-  `central-recorte.png` e `reimprimir.png`. Mostram o cartão do roteiro do Print Shop.
