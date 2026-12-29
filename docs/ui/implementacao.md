@@ -68,7 +68,7 @@ PNG: `janela-principal-*.png`, `janela-principal-200-*.png`.
 | Rótulo ("Help", "Run"...) | texto ao lado | sempre visível embaixo do ícone, também em português ("Impressora" é o mais longo). O tooltip `Help (F1)` continua, com `Run (paused)` na pausa |
 | LED do drive | imagem de 12 ao lado do F-n | imagem de 10 no canto superior direito da tecla, a 3 das bordas |
 | Espaço | 6 entre todos | 4 dentro do grupo, 12 entre grupos |
-| Estados | padrão do egui | hover `key_hover`; pressionada `key_pressed` e conteúdo 1 pt abaixo; foco: anel; ativa: filete de 2 pt a 1 pt da base, de x+6 a x+66 |
+| Estados | padrão do egui | hover `key_hover`; pressionada `key_pressed` e conteúdo 1 pt abaixo; sem foco de teclado (o Tab é do Apple); ativa: filete de 2 pt a 1 pt da base, de x+6 a x+66 |
 
 Ordem e grupos: `Help` | `Run` | `Drive 1`, `Drive 2`, `Swap` | `Full`, `Debug`, `Config` |
 **`Save state`, `Load state`** | `Printer` (só com Generic Printer, como hoje).
@@ -335,4 +335,24 @@ PNG: `dialogo-confirmacao-*.png`, `dialogo-aviso-*.png`, `dialogo-erro-*.png`. T
 | CA-02 | `cargo test -p apple2-rust --test icons` com os ícones novos em `Icon::ALL` |
 | CA-03 | comparar com os PNGs de `telas/` usando `APPLE2_RUST_OPEN_DIALOG` e `APPLE2_RUST_PRINTER_DEMO=1` |
 | CA-04 | conformidade 774/5/0; testes de `toolbar.rs` e `actions.rs` intactos |
-| CA-05 | Tab percorre teclas e controles com anel visível; 1280x720 em 100% e em 200% (teclas compactas, janelas com rolagem); contraste na tabela do guia |
+| CA-05 | dentro dos diálogos, Tab percorre os controles com anel visível; fora deles vai para o Apple e não foca a barra; 1280x720 em 100% e em 200% (teclas compactas, janelas com rolagem); contraste na tabela do guia |
+
+## 10. Diferenças aceitas e pendências
+
+O código difere do desenho nestes pontos, aceitos na revisão da #122:
+
+- Opções de um Módulo de Carta com caminho de arquivo: 620 de largura (no desenho, 480); o
+  combo da página Slots tem 240 (no desenho, 280).
+- Tooltip do drive na barra de estado: continua o texto antigo (`Drive 1: T17...`).
+
+Pendente:
+
+- `Choose another file…` no diálogo de falha ao salvar ou carregar estado.
+- Ctrl+F na Ajuda.
+- Ponto de erro ao lado da página da Configuração que tem erro.
+- `x` para dispensar uma mensagem da Central de Impressoras.
+- Configuração redimensionável.
+- Central de Impressoras em 640x360 pt: duas mensagens deixam pouco espaço para a prévia.
+- `Printer` não tem atalho: sem mouse, a Central só abre sozinha, no primeiro byte impresso.
+- Imagens do manual com a interface antiga (`docs/manual/imagens/impressora/`): `central.png`,
+  `central-recorte.png` e `reimprimir.png`. Mostram o cartão do roteiro do Print Shop.
