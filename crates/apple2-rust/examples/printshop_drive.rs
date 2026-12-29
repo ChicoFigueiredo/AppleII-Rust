@@ -15,6 +15,8 @@
 //! - `run <frames>`: runs frames; `key <name>`: one key (a character, `RET`, `ESC`, `SPACE`,
 //!   `TAB`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `DEL`, `CTRL-x`), then the key gap;
 //! - `type <text>`: each character as a key, one key gap apart;
+//! - `paste <text>`: pastes the text at once, as Shift+Insert does (`\r` is RETURN, `\^X` is
+//!   CTRL-X);
 //! - `gap <frames>`: key gap (default 6; slow CP/M programs lose keys below about 20);
 //! - `caps on|off`: the Apple Caps Lock (on after power up);
 //! - `insert <drive> <path>`: swaps a disk after boot;
@@ -42,6 +44,30 @@ use apple2_rust_shell::factory::set_thread_capture;
 use apple2_rust_shell::keymap::KeyEvent;
 use apple2_rust_shell::screenshot::save_png;
 use std::path::PathBuf;
+
+/// `\r` to RETURN and `\^X` to CTRL-X.
+fn unescape(s: &str) -> String {
+    let mut out = String::new();
+    let mut parts = s.split('\\');
+    out.push_str(parts.next().unwrap_or(""));
+    for p in parts {
+        match p.as_bytes() {
+            [b'r', ..] => {
+                out.push('\r');
+                out.push_str(&p[1..]);
+            }
+            [b'^', c, ..] if c.is_ascii() => {
+                out.push(char::from(c & 0x1F));
+                out.push_str(&p[2..]);
+            }
+            _ => {
+                out.push('\\');
+                out.push_str(p);
+            }
+        }
+    }
+    out
+}
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
@@ -199,6 +225,9 @@ fn main() -> Result<(), String> {
                     .map_err(|m| at(&m))?;
                     frames(e, gap);
                 }
+            }
+            "paste" => {
+                e.apply(Command::Paste(unescape(arg)));
             }
             "shot" => save_png(&out.join(format!("{arg}.png")), &e.redraw_now().clone())?,
             "text" => {
