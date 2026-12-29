@@ -8,9 +8,9 @@
 #oracle=audetto-oracle
 #oracle_fork_sha=a1e20c0362f392dc25f1a3b218d2f84d4f1a25da
 #oracle_applewin_sha=3e8054b4627624398e4589f7f27b3d40a6b9718e
-#oracle_trace_sha256=28f4ef282f487f3d8b46263fe967fe00149c2e5b1cce2aefdf436e5bc706a62f
+#oracle_trace_sha256=fa197a2c6cdee73e7adaf8975b7f3f8a996fe41417dd39c2a19b460b2d58701b
 #oracle_command=run-audetto-oracle.sh --model apple2ee --cycles 3000000 --disk <fixture> --memclear 0
-#final_sha256_hdd=7a6124458e4db1954e5099729526cf76e180e7ae73a01205a2d31ebad9b8dc22
+#final_sha256_hdd=cf74cf7f7ed119a7b855d50797d45d63b6113c974ca1099df7f0e2f1953fee44
 ck,0,0,FA62,FF,FF,FF,FC,34,CBF29CE484222325
 ck,2000,5284,FCAC,22,02,87,F4,35,862E277329031E33
 ck,4000,10308,FCAC,06,02,87,F4,35,A247D0D3F30B4A6E
