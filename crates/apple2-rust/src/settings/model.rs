@@ -820,6 +820,9 @@ mod tests {
         let t = [Empty; 8];
         // AppleWin's cards; the registry's own modules come after them.
         let mut choices = slot_choices(3, Model::Apple2Plus, &t).unwrap();
+        for id in ["themill", "applicard", "ad8088"] {
+            assert!(choices.contains(&Module(id)), "{id} is missing");
+        }
         choices.retain(|c| !matches!(c, Module(_)));
         assert_eq!(
             choices,
@@ -840,9 +843,6 @@ mod tests {
                 Uthernet2,
                 VidHd,
                 Z80,
-                // Card modules AppleWin does not have, in registry order.
-                Module("themill"),
-                Module("applicard"),
             ]
         );
     }
