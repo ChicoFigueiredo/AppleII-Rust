@@ -30,6 +30,7 @@ pcap = ["apple2-hostio/pcap"]
 
 [dependencies]
 apple2-core = { path = "../apple2-core" }
+apple2-cardkit = { path = "../apple2-cardkit" }
 apple2-audio = { path = "../apple2-audio" }
 apple2-video = { path = "../apple2-video" }
 apple2-cards = { path = "../apple2-cards" }
@@ -59,6 +60,7 @@ resvg = { version = "0.48", default-features = false }
 ctrlc = { version = "3.5.2", features = ["termination"] }
 
 [dev-dependencies]
+toml = "0.8"
 apple2-cpu = { path = "../apple2-cpu" }
 
 [target.'cfg(windows)'.build-dependencies]

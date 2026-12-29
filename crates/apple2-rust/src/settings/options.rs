@@ -5,11 +5,13 @@
 use super::model::{self, SscForm};
 use super::pages::{browse_save, combo, group, path_row};
 use super::{HostLists, SettingsDialog, AUX};
+use apple2_cardkit::{OptionKind, OptionValue, Options};
 use apple2_config::card::{
     AyChip, HdcFirmware, PrinterDestination, PrinterInk, PrinterPaper, PrinterProfile,
     PrinterRibbon, PrinterTable, PrinterTransport, SlotCardSpec, SoundSockets, Ssi263Chip,
 };
 use egui::{Context, Ui};
+use std::path::PathBuf;
 
 const AY_CHIPS: [(AyChip, &str); 5] = [
     (AyChip::Empty, "Empty"),
@@ -71,6 +73,7 @@ fn title(spec: &SlotCardSpec) -> &'static str {
         SlotCardSpec::MockingboardC(_) => "Mockingboard",
         SlotCardSpec::Phasor(_) => "Phasor",
         SlotCardSpec::Uthernet { .. } | SlotCardSpec::Uthernet2 { .. } => "Ethernet Settings",
+        SlotCardSpec::Module { .. } => super::model::card_name(spec.card_type()),
         _ => "Card options",
     }
 }
@@ -409,10 +412,87 @@ fn card_ui(ui: &mut Ui, spec: &mut SlotCardSpec, ssc: &mut Option<SscForm>, host
             interface,
             virtual_dns,
         } => ethernet_ui(ui, interface, Some(virtual_dns), hosts),
+        SlotCardSpec::Module { id, options } => module_ui(ui, id, options),
         _ => {
             ui.label("This card has no options.");
         }
     }
+}
+
+/// The options and ROMs a card module declares.
+fn module_ui(ui: &mut Ui, id: &str, options: &mut Options) {
+    let Some(module) = apple2_cardkit::find(id) else {
+        ui.label(format!("Unknown card module '{id}'."));
+        return;
+    };
+    for d in module.options {
+        let mut value = options
+            .get(d.key)
+            .and_then(|v| d.accept(v))
+            .unwrap_or_else(|| d.default_value());
+        let changed = ui
+            .horizontal(|ui| match (d.kind, &mut value) {
+                (OptionKind::Bool { .. }, OptionValue::Bool(b)) => {
+                    ui.checkbox(b, d.label).changed()
+                }
+                (OptionKind::Int { min, max, .. }, OptionValue::Int(n)) => {
+                    ui.label(d.label);
+                    ui.add(egui::DragValue::new(n).range(min..=max)).changed()
+                }
+                (OptionKind::Choice { choices, .. }, OptionValue::Text(t)) => {
+                    ui.label(d.label);
+                    let mut current = choices.iter().find(|(v, _)| v == t).map_or("", |(v, _)| *v);
+                    let changed = combo(ui, d.key, choices, &mut current);
+                    if changed {
+                        *t = current.to_string();
+                    }
+                    changed
+                }
+                (OptionKind::Path { extensions }, OptionValue::Text(t)) => {
+                    ui.label(d.label);
+                    path_text(ui, d.label, t, extensions)
+                }
+                _ => false,
+            })
+            .inner;
+        if changed {
+            options.insert(d.key.to_string(), value);
+        }
+    }
+    for rom in module.roms {
+        let key = rom.option_key();
+        let mut path = match options.get(&key) {
+            Some(OptionValue::Text(p)) => p.clone(),
+            _ => String::new(),
+        };
+        let origin = if rom.original {
+            "original"
+        } else {
+            "not the original"
+        };
+        ui.label(format!("ROM {} (empty = embedded, {origin}):", rom.name));
+        if ui
+            .horizontal(|ui| path_text(ui, rom.name, &mut path, &["rom", "bin"]))
+            .inner
+        {
+            if path.is_empty() {
+                options.remove(&key);
+            } else {
+                options.insert(key, OptionValue::Text(path));
+            }
+        }
+    }
+}
+
+/// [`path_row`] for a path kept as text.
+fn path_text(ui: &mut Ui, title: &str, text: &mut String, extensions: &[&str]) -> bool {
+    let mut path = (!text.is_empty()).then(|| PathBuf::from(text.as_str()));
+    let filter = (!extensions.is_empty()).then_some(("Files", extensions));
+    let changed = path_row(ui, title, &mut path, filter);
+    if changed {
+        *text = path.map_or_else(String::new, |p| p.to_string_lossy().into_owned());
+    }
+    changed
 }
 
 fn sockets_ui(ui: &mut Ui, s: &mut SoundSockets, ay_count: usize) {
