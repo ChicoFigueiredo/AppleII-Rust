@@ -11,6 +11,8 @@
 
 ### Corrigido
 - CP/M na Z80 SoftCard: a colagem de texto perdia teclas (no dBase II, `USE A` virava `UEA`; no CalcStar, `123456` virava `13456`). Os programas conferem o teclado enquanto trabalham e descartam o que encontram. Depois que o Z80 rodou, cada tecla colada só é entregue quando o programa volta a esperar por uma (ou após 5 s emulados); Applesoft e DOS não mudam (#109).
+- A linha de comando recusava a Z80 SoftCard: `-sN z80` (ou `softcard`) agora funciona nos slots 1 a 7 (#114).
+- Em 80 colunas, `--dump-text` e o comando do depurador que salva a tela de texto perdiam metade das letras, por lerem só a memória principal (#115).
 - **Windows:** com o disco cheio no meio de uma impressão, o pedaço final gravado pela metade não era desfeito no Arquivo de impressões, e o Trabalho aparecia como danificado na abertura seguinte. Achado na primeira execução da suíte completa no Windows 11 (#112).
 - O título automático do Trabalho de impressão usava a hora UTC (3 horas à frente em Brasília). Agora usa a hora local; o manifesto do Arquivo continua em UTC, e os títulos já gravados não mudam.
 - Trocar modelo, papel, fita, cor, tabela ou país da impressora virtual nas opções da Carta pedia para reiniciar o Apple II. Agora vale na hora, a partir do próximo Trabalho; destino, Transporte e prazos continuam pedindo reinício (#111).
