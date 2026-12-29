@@ -8,7 +8,7 @@ use std::any::Any;
 
 /// 8088 clock (inferred: the stock 8088 rate).
 pub const CPU_HZ: u32 = 5_000_000;
-/// NTSC Apple II clock, the unit of [`Ad8088::clock`].
+/// NTSC Apple II clock, assumed by [`Ad8088::clock`].
 const APPLE_HZ: u32 = 1_020_484;
 
 const KB: usize = 1024;
@@ -57,9 +57,30 @@ struct Board {
     /// Last byte written by the 6502, and the port it used.
     data: u8,
     port: u8,
+    /// Slot the card is in, to decode its own ports when the 8088 reaches them by DMA.
+    slot: Option<u8>,
 }
 
 impl Board {
+    fn port_read(&self, lo: u8) -> u8 {
+        match lo {
+            0 => u8::from(!self.busy) << 7,
+            _ => 0,
+        }
+    }
+
+    fn port_write(&mut self, lo: u8, value: u8) {
+        self.busy = true;
+        self.data = value;
+        self.port = lo & 0x0F;
+    }
+
+    /// The card port at Apple address `addr`, if it is one of this card's.
+    fn own_port(&self, addr: u16) -> Option<u8> {
+        let base = 0xC080 + u16::from(self.slot?) * 16;
+        (addr & 0xFFF0 == base).then_some(addr as u8 & 0x0F)
+    }
+
     fn ram_mut(&mut self, addr: u32) -> Option<&mut u8> {
         let offset = (addr & 0xFFFF) as usize;
         match addr >> 16 {
@@ -81,7 +102,10 @@ impl Bus for CardBus<'_> {
         if addr >= ROM_BASE {
             self.board.rom[addr as usize & (self.board.rom.len() - 1)]
         } else if addr >> 16 == 1 {
-            self.apple.read(addr as u16)
+            match self.board.own_port(addr as u16) {
+                Some(lo) => self.board.port_read(lo),
+                None => self.apple.read(addr as u16),
+            }
         } else {
             self.board.ram_mut(addr).map_or(0xFF, |b| *b)
         }
@@ -91,7 +115,10 @@ impl Bus for CardBus<'_> {
         let addr = addr & 0xF_FFFF;
         if addr >= ROM_BASE {
         } else if addr >> 16 == 1 {
-            self.apple.write(addr as u16, value);
+            match self.board.own_port(addr as u16) {
+                Some(lo) => self.board.port_write(lo, value),
+                None => self.apple.write(addr as u16, value),
+            }
         } else if let Some(b) = self.board.ram_mut(addr) {
             *b = value;
         }
@@ -115,7 +142,7 @@ impl Bus for CardBus<'_> {
 pub struct Ad8088 {
     cpu: Cpu8088,
     board: Board,
-    /// 8088 clocks owed, in units of `1 / APPLE_HZ` of a clock.
+    /// 8088 clocks owed, in units of `1 / apple_hz` of a clock.
     credit: i64,
 }
 
@@ -138,6 +165,7 @@ impl Ad8088 {
                 busy: false,
                 data: 0,
                 port: 0,
+                slot: None,
             },
             credit: 0,
         })
@@ -149,6 +177,10 @@ impl Ad8088 {
 
     /// Runs the 8088 while the Apple II runs `cycles_6502` cycles; `bus` is the Apple II bus.
     pub fn clock(&mut self, cycles_6502: u32, bus: &mut dyn apple2_cpu::Bus) {
+        self.run(cycles_6502, APPLE_HZ, bus);
+    }
+
+    fn run(&mut self, cycles_6502: u32, apple_hz: u32, bus: &mut dyn apple2_cpu::Bus) {
         self.credit += i64::from(cycles_6502) * i64::from(CPU_HZ);
         let mut card = CardBus {
             board: &mut self.board,
@@ -156,23 +188,18 @@ impl Ad8088 {
         };
         while self.credit > 0 {
             let clocks = self.cpu.step(&mut card).max(1);
-            self.credit -= i64::from(clocks) * i64::from(APPLE_HZ);
+            self.credit -= i64::from(clocks) * i64::from(apple_hz);
         }
     }
 
     /// Read of `$C080+slot*16+lo`: only bit 7 of port 0 means something (1 = ready).
     pub fn io_read(&mut self, lo: u8) -> u8 {
-        match lo {
-            0 => u8::from(!self.board.busy) << 7,
-            _ => 0,
-        }
+        self.board.port_read(lo)
     }
 
     /// Write to any of the 16 ports.
     pub fn io_write(&mut self, lo: u8, value: u8) {
-        self.board.busy = true;
-        self.board.data = value;
-        self.board.port = lo & 0x0F;
+        self.board.port_write(lo, value);
     }
 
     /// The card never drives the 6502 IRQ line.
@@ -276,7 +303,8 @@ impl Card for Ad8088 {
     }
 
     fn run_autonomous(&mut self, cycles: u32, apple: &mut AppleBus<'_>) {
-        self.clock(cycles, apple);
+        self.board.slot = Some(apple.slot());
+        self.run(cycles, apple.apple_hz(), apple);
     }
 
     fn save(&self) -> Vec<u8> {
@@ -497,6 +525,20 @@ mod tests {
             }
             assert_eq!(bus.read(0xF_FFEC), b'O');
         }
+    }
+
+    #[test]
+    fn the_8088_reaches_the_card_own_ports() {
+        let (mut card, mut apple) = setup();
+        card.board.slot = Some(5);
+        let mut bus = CardBus {
+            board: &mut card.board,
+            apple: &mut apple,
+        };
+        assert_eq!(bus.read(0x1_C0D0), 0x80);
+        bus.write(0x1_C0DE, 7);
+        assert_eq!((bus.io_read(0), bus.io_read(1)), (7, 0x0E));
+        assert_eq!(apple.0[0xC0DE], 0);
     }
 
     #[test]
