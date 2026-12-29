@@ -15,6 +15,7 @@
 //! The Language Card / Saturn are not boxed cards: [`LanguageCards`](crate::language_card)
 //! manages them jointly (shared region/WRITERAM arbitration) and derives `serde` itself.
 
+use crate::autonomous::AppleBus;
 use crate::irq::{Interrupts, IrqSource};
 use crate::memory::Memory;
 use crate::scheduler::EventId;
@@ -219,6 +220,15 @@ pub trait Card {
     }
 
     fn restore_alt_cpu(&mut self, _cpu: Box<dyn AltCpu>) {}
+
+    /// The card has a CPU that runs alongside the 6502 (checked once, when inserted).
+    fn has_autonomous_cpu(&self) -> bool {
+        false
+    }
+
+    /// Runs the card's own CPU for the `cycles` Apple II cycles that just elapsed (see
+    /// [`crate::autonomous`]). The card is out of its slot during the call.
+    fn run_autonomous(&mut self, _cycles: u32, _apple: &mut AppleBus<'_>) {}
 
     /// Card name (AppleWin `Card::GetCardName`).
     fn name(&self) -> &'static str;

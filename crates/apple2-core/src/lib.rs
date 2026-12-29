@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod autonomous;
 pub mod card;
 pub mod config;
 pub mod game_port;
@@ -22,6 +23,7 @@ pub mod video_mode;
 pub mod video_scanner;
 pub mod video_standard;
 
+pub use autonomous::{AppleBus, CpuClock};
 pub use card::{Card, CardCtx, OpcodeInfo};
 pub use config::{AuxCardKind, CardKind, ConfigError, MachineConfig};
 pub use irq::{Interrupts, IrqSource};
