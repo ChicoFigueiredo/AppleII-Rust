@@ -72,7 +72,9 @@ fn copies_of_the_document_are_rare_and_an_unwatched_job_makes_none() {
     let snap = h.get();
     assert_eq!(Arc::as_ptr(&snap.active.as_ref().unwrap().document), first);
     println!("unwatched: {unwatched_time:?}");
-    assert!(unwatched_time <= watched_time + Duration::from_millis(50));
+    // The check above proves nothing was copied. The time only catches a gross slowdown: both runs
+    // write to disk, and in a Windows VM they vary by a third from one another.
+    assert!(unwatched_time <= watched_time * 2 + Duration::from_millis(50));
     s.handle(close(1, CloseReason::Idle));
     // Closing publishes the full document for whoever looks next.
     let snap = h.get();
