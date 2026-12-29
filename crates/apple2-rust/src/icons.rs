@@ -39,6 +39,7 @@ macro_rules! icons {
 }
 
 icons! {
+    Machines => "machines",
     Help => "help",
     Run => "run",
     RunPravets => "run-pravets",

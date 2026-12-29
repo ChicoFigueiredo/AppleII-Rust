@@ -138,7 +138,7 @@ fn main_window() {
             } else {
                 size::KEY
             };
-            assert!(host.whole_rects(key) >= 11, "{s}: a key is cut");
+            assert!(host.whole_rects(key) >= 12, "{s}: a key is cut");
             // a narrow bar shortens the names, so that both drives fit
             let disk = match s {
                 "1x" | "200" => "DOS 3.…er.dsk",

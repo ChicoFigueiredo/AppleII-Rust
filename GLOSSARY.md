@@ -12,6 +12,10 @@ _Avoid_: tipo, plataforma, machine type
 Uma instância emulada de um Modelo: CPU, memória, cartas e dispositivos, avançando ciclo a ciclo.
 _Avoid_: emulador, sistema, core
 
+**Máquina salva**:
+Uma configuração com nome que o usuário escolhe para ligar: o Modelo, a memória, as Cartas com suas opções e ROMs, e os discos. Vídeo, som, controles e interface não fazem parte dela. Uma é a atual: a Máquina em execução é montada a partir dela.
+_Avoid_: perfil, preset, máquina virtual, configuração (sozinho)
+
 **Ciclo**:
 Um período do clock de 1,0205 MHz do Apple II, a unidade de tempo de toda a Máquina.
 _Avoid_: tick, clock

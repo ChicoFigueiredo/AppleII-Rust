@@ -3,7 +3,14 @@
 ## Não lançado
 
 ### Adicionado
+- **Máquinas salvas** (#126): a primeira tecla da barra, **Machines** / **Máquinas**, abre a lista de configurações com nome (Modelo, memória, Cartas com opções e ROMs, discos). Dá para criar, renomear, duplicar, apagar, colocar e tirar Cartas, escolher os discos e trocar de máquina. A configuração que já existia vira "My Apple II" / "Meu Apple II", e vêm seis prontas. Cada uma é um arquivo TOML na pasta `machines/`, ao lado do `settings.toml`.
 - **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
+
+### Mudado
+- O que vem da linha de comando sobre o hardware (Cartas, discos, Modelo, 50/60 Hz) deixa de ser gravado no `settings.toml`: vale só para aquela execução.
+
+### Corrigido
+- `-sN <carta>` apagava as opções salvas quando o slot já tinha aquela Carta (impressora, memória da AD8088, discos do Disk II) (#127).
 
 ## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)
 

@@ -232,6 +232,9 @@ texts! {
         "Medindo o desempenho (cerca de 7 segundos)...";
 
     // ---- toolbar.rs
+    tool_machines =>
+        "Machines",
+        "Máquinas";
     tool_help =>
         "Help",
         "Ajuda";
@@ -1691,6 +1694,200 @@ texts! {
     date_format =>
         "%Y-%m-%d %H:%M",
         "%d/%m/%Y %H:%M";
+
+    // ---- máquinas salvas (machines_dialog.rs)
+    machines_title =>
+        "Machines",
+        "Máquinas";
+    my_apple =>
+        "My Apple II",
+        "Meu Apple II";
+    builtin_apple2e =>
+        "Standard Apple //e",
+        "Apple //e padrão";
+    builtin_ramworks =>
+        "Apple //e with RamWorks III (1 MB)",
+        "Apple //e com RamWorks III (1 MB)";
+    builtin_softcard =>
+        "CP/M on the SoftCard",
+        "CP/M na SoftCard";
+    builtin_applicard =>
+        "CP/M on the Appli-Card",
+        "CP/M na Appli-Card";
+    builtin_ad8088 =>
+        "AD8088: CP/M-86 and MS-DOS",
+        "AD8088: CP/M-86 e MS-DOS";
+    builtin_mill =>
+        "The Mill (6809)",
+        "The Mill (6809)";
+    hint_softcard =>
+        "Insert a SoftCard CP/M disk in drive 1.",
+        "Insira um disco CP/M da SoftCard no drive 1.";
+    hint_applicard =>
+        "Insert an Appli-Card (StarCard) CP/M disk in drive 1.",
+        "Insira um disco CP/M da Appli-Card (StarCard) no drive 1.";
+    hint_ad8088 =>
+        "Insert a hard disk image with CP/M-86 or MS-DOS as hard disk 1.",
+        "Insira como disco rígido 1 uma imagem com CP/M-86 ou MS-DOS.";
+    hint_mill =>
+        "Insert an OS-9 disk for The Mill in drive 1. For the demonstration disk, set the card's memory map to Original (F8).",
+        "Insira no drive 1 um disco do OS-9 para a The Mill. Para o disco de demonstração, mude o mapa de memória da Carta para Original (F8).";
+    use_machine =>
+        "Use this machine",
+        "Usar esta máquina";
+    save =>
+        "Save",
+        "Salvar";
+    machine_new =>
+        "New",
+        "Nova";
+    machine_duplicate =>
+        "Duplicate",
+        "Duplicar";
+    machine_rename =>
+        "Rename",
+        "Renomear";
+    machine_delete =>
+        "Delete",
+        "Apagar";
+    machines_restore =>
+        "Restore built-in machines",
+        "Restaurar as prontas";
+    current_cannot_be_deleted =>
+        "The machine in use cannot be deleted.",
+        "A máquina em uso não pode ser apagada.";
+    machine_in_use =>
+        "In use",
+        "Em uso";
+    machine_changed =>
+        "Changed",
+        "Alterada";
+    machine_damaged =>
+        "Damaged file",
+        "Arquivo danificado";
+    machine_damaged_detail =>
+        "This file cannot be read. It was left as it is.",
+        "Não foi possível ler este arquivo. Ele foi deixado como está.";
+    machine_name_label =>
+        "Name:",
+        "Nome:";
+    new_machine_title =>
+        "New machine",
+        "Nova máquina";
+    duplicate_machine_title =>
+        "Duplicate machine",
+        "Duplicar máquina";
+    rename_machine_title =>
+        "Rename machine",
+        "Renomear máquina";
+    copy_of(name: &str) =>
+        "{name} (copy)",
+        "{name} (cópia)";
+    delete_machine_title =>
+        "Delete machine?",
+        "Apagar a máquina?";
+    delete_machine_question(name: &str) =>
+        "Delete \"{name}\"? Disk images are not touched.",
+        "Apagar \"{name}\"? As imagens de disco não são tocadas.";
+    name_empty =>
+        "Type a name.",
+        "Digite um nome.";
+    name_too_long =>
+        "The name is too long.",
+        "O nome é longo demais.";
+    name_bad =>
+        "The name has characters that cannot be used.",
+        "O nome tem caracteres que não podem ser usados.";
+    name_taken =>
+        "There is already a machine with this name.",
+        "Já há uma máquina com esse nome.";
+    machine_error(e: &dyn Display) =>
+        "Machines: {e}",
+        "Máquinas: {e}";
+    switch_title =>
+        "Restart needed",
+        "É preciso reiniciar";
+    switch_question(name: &str) =>
+        "The Apple II restarts to use \"{name}\". Unsaved work is lost.",
+        "O Apple II reinicia para usar \"{name}\". O que não foi salvo se perde.";
+    save_machine_question =>
+        "The Apple II restarts because the machine in use has changed. Unsaved work is lost.",
+        "O Apple II reinicia porque a máquina em uso mudou. O que não foi salvo se perde.";
+    save_state_first =>
+        "Save state first...",
+        "Salvar o estado antes...";
+    restart =>
+        "Restart",
+        "Reiniciar";
+    machine_model_label =>
+        "Model:",
+        "Modelo:";
+    aux_label =>
+        "Aux memory:",
+        "Memória aux.:";
+    no_aux_slot =>
+        "This model has no auxiliary slot.",
+        "Este modelo não tem slot auxiliar.";
+    slots_section =>
+        "Slots",
+        "Slots";
+    built_in =>
+        "built in",
+        "embutida";
+    remove_card =>
+        "Remove",
+        "Tirar";
+    add_card =>
+        "Add",
+        "Colocar";
+    cards_out(n: usize) =>
+        "Cards not installed (add to slot {n})",
+        "Cartas não colocadas (colocar no slot {n})";
+    cards_again =>
+        "Already installed",
+        "Já colocadas";
+    unfit_aux_only =>
+        "goes in the auxiliary slot (aux memory, above)",
+        "vai no slot auxiliar (memória aux., acima)";
+    unfit_no_aux =>
+        "this model has no auxiliary slot",
+        "este modelo não tem slot auxiliar";
+    unfit_slot0_only =>
+        "goes only in slot 0",
+        "só vai no slot 0";
+    unfit_not_slot0 =>
+        "does not fit slot 0",
+        "não cabe no slot 0";
+    unfit_built_in =>
+        "built into this model",
+        "já vem embutida neste modelo";
+    unfit_already(n: usize) =>
+        "already in slot {n}",
+        "já está no slot {n}";
+    unfit_conflict(card: &str, n: usize) =>
+        "conflicts with the {card} in slot {n}",
+        "conflita com a {card} do slot {n}";
+    drive_label(n: usize) =>
+        "Drive {n}",
+        "Drive {n}";
+    hard_disk_label(n: usize) =>
+        "Hard disk {n}",
+        "Disco rígido {n}";
+    choose_disk =>
+        "Choose...",
+        "Escolher...";
+    eject_disk =>
+        "Eject",
+        "Ejetar";
+    disk_missing =>
+        "File not found. Choose it again or eject.",
+        "Arquivo não encontrado. Escolha de novo ou ejete.";
+    select_disk_title =>
+        "Select disk image",
+        "Escolha a imagem de disco";
+    card_options_elsewhere =>
+        "Card options are in the Configuration (F8).",
+        "As opções de cada Carta ficam na Configuração (F8).";
 
     // ---- configuração (novo seletor)
     language_label =>

@@ -8,6 +8,8 @@ use apple2_config::{CmdLine, Settings};
 use apple2_rust_shell::backend::DefaultBackend;
 use apple2_rust_shell::emu::{Command, Emulator};
 use apple2_rust_shell::headless::{self, HeadlessOptions};
+use apple2_rust_shell::lang;
+use apple2_rust_shell::machines::Session;
 
 pub fn main() {
     wincon::attach_parent_console();
@@ -116,9 +118,34 @@ pub fn main() {
     } else {
         None
     };
-    let mut settings =
-        conf_settings(&cmd).unwrap_or_else(|| Settings::load_default().unwrap_or_default());
+    let mut unreadable = None;
+    // an AppleWin .ini/.reg is imported for this run: it is not one of the saved machines
+    let imported = cmd.conf_file.as_deref().is_some_and(is_import);
+    let mut settings = conf_settings(&cmd).unwrap_or_else(|| {
+        Settings::load_default().unwrap_or_else(|e| {
+            eprintln!("warning: {e}");
+            unreadable = Some(e.to_string());
+            Settings::default()
+        })
+    });
+    // The saved machines live beside the settings file. A file that cannot be read is not
+    // written over just to record which machine it is.
+    lang::apply(settings.misc.language);
+    let (mut machines, machine_notice) = match apple2_config::store::default_path() {
+        Some(path) if unreadable.is_none() && !imported => {
+            Session::start(&mut settings, &path, lang::current())
+        }
+        Some(path) => (Session::without_adopting(&path), unreadable),
+        None => (Session::default(), None),
+    };
+    let startup_notice = match (startup_notice, machine_notice) {
+        (Some(a), Some(b)) => Some(format!("{a}; {b}")),
+        (a, b) => a.or(b),
+    };
+    // the command line counts for this run only: the machines remember what was there before it
+    let base = settings.clone();
     apply(&mut settings, &cmd);
+    machines.set_overlay(base, settings.clone());
     // `-power-on` starts the machine running; this shell always does (there is no logo screen).
     cmd.power_on = true;
     let run = apple2_rust_shell::app::run(apple2_rust_shell::app::Options {
@@ -130,6 +157,7 @@ pub fn main() {
         dump_window: gui.dump_window,
         type_text: gui.type_text,
         startup_notice,
+        machines,
     });
     if let Err(e) = run {
         eprintln!("{e}");
@@ -166,6 +194,12 @@ fn install_termination_handler() {
     if let Err(e) = res {
         eprintln!("warning: cannot install the termination handler: {e}");
     }
+}
+
+/// An AppleWin configuration (`.ini` / `.reg`), as opposed to a settings file of ours.
+fn is_import(path: &std::path::Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("ini") || e.eq_ignore_ascii_case("reg"))
 }
 
 /// `-conf <file>`: an AppleWin `.ini` / `.reg` is imported once; any other file is our TOML

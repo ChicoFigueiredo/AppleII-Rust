@@ -27,6 +27,7 @@ Os botões da esquerda correspondem às teclas F1 a F8, F11 e F12, como no Apple
 
 | Tecla | Botão | Ação |
 |---|---|---|
+| (sem atalho) | Machines | Abre as máquinas salvas (veja "Máquinas salvas") |
 | F1 | Help | Abre este manual |
 | F2 | Run | Liga ou reinicia (power-cycle). Ctrl+F2 faz Ctrl+Reset |
 | F3 | Drive 1 | Escolhe a imagem do drive 1. Ctrl+F3 ou botão direito: menu do drive |

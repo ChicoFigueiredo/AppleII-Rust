@@ -704,11 +704,32 @@ fn sound_sockets(c: &mut SlotCardSpec) -> Option<&mut SoundSockets> {
     }
 }
 
+/// `-sN <card>`: the same card keeps the options saved for the slot (#127); a different one comes
+/// in with the defaults. What the name itself says still applies: the Disk II firmware (`diskii`
+/// or `diskii13`) and, in slot 0, the Saturn size.
+fn insert_card(have: &mut SlotCardSpec, slot: usize, card: &SlotCardSpec) {
+    let sized = slot == 0 && matches!(card, SlotCardSpec::Saturn128K { .. });
+    if have.card_type() != card.card_type() || sized {
+        *have = card.clone();
+    } else if let (
+        SlotCardSpec::Disk2 {
+            firmware_13_sector: have,
+            ..
+        },
+        SlotCardSpec::Disk2 {
+            firmware_13_sector, ..
+        },
+    ) = (have, card)
+    {
+        *have = *firmware_13_sector;
+    }
+}
+
 fn apply_one(o: &Opt, s: &mut Settings) {
     match o {
         Opt::Model(m) => s.machine.model = *m,
         Opt::RefreshRate(r) => s.machine.refresh_rate = *r,
-        Opt::InsertCard { slot, card } => s.slots.0[*slot] = card.clone(),
+        Opt::InsertCard { slot, card } => insert_card(&mut s.slots.0[*slot], *slot, card),
         Opt::ModuleOption { slot, key, value } => {
             if let SlotCardSpec::Module { id, options } = &mut s.slots.0[*slot] {
                 let module = apple2_cardkit::find(id);
@@ -1084,6 +1105,51 @@ mod tests {
             panic!()
         };
         assert_eq!(k.ay, [AyChip::Ay8913; 4], "AY_Unknown is ignored");
+    }
+
+    /// #127: the same card keeps the saved options; a different one gets the defaults.
+    #[test]
+    fn inserting_the_same_card_keeps_its_saved_options() {
+        let mut saved = Settings::default();
+        saved.slots.0[1] = SlotCardSpec::GenericPrinter(PrinterSpec {
+            model: PrinterProfile::Jx80,
+            paper: PrinterPaper::Letter,
+            ..Default::default()
+        });
+        saved.disk_drives_mut(6)[1].image = Some("kept.dsk".into());
+        saved.slots.0[5] = SlotCardSpec::Module {
+            id: "ad8088".into(),
+            options: [("ram".to_string(), OptionValue::Text("8k".into()))].into(),
+        };
+        saved.slots.0[0] = SlotCardSpec::Saturn128K { banks: 4 };
+        let apply = |args: &[&str]| {
+            let mut s = saved.clone();
+            CmdLine::parse(args).unwrap().apply(&mut s);
+            s
+        };
+        assert_eq!(apply(&["-s1", "parallel"]), saved);
+        assert_eq!(apply(&["-s5", "ad8088"]), saved);
+        assert_eq!(apply(&["-s6", "diskii"]), saved);
+        // the 13-sector name changes the firmware only
+        let s = apply(&["-s6", "diskii13"]);
+        assert!(matches!(
+            s.slot(6),
+            SlotCardSpec::Disk2 { firmware_13_sector: true, drives } if drives[1].image.is_some()
+        ));
+        // slot 0 names say the size of the Saturn
+        assert_eq!(
+            apply(&["-s0", "saturn"]).slot(0),
+            &SlotCardSpec::Saturn128K { banks: 8 }
+        );
+        // a different card comes in with its defaults
+        assert_eq!(
+            apply(&["-s1", "ssc"]).slot(1),
+            &SlotCardSpec::new(CardType::Ssc)
+        );
+        assert_eq!(
+            apply(&["-s1", "empty", "-s5", "parallel"]).slot(5),
+            &SlotCardSpec::new(CardType::GenericPrinter)
+        );
     }
 
     #[test]

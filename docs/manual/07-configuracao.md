@@ -16,6 +16,31 @@ O módulo `apple2-config` também sabe importar uma configuração existente do 
 
 As seções a seguir seguem as páginas da configuração do AppleWin (Configuration, Input, Sound, Disk, Advanced e Slots) e dizem a que chaves de configuração e opções de linha de comando cada uma corresponde. A janela cobre quase todas essas opções; as restantes valem pelo arquivo TOML e pela linha de comando.
 
+## Máquinas salvas (Machines)
+
+A primeira tecla da barra, **Machines** (**Máquinas** em português), guarda várias montagens do Apple II, cada uma com um nome. Uma **máquina salva** tem o Modelo, a memória, as Cartas com suas opções e ROMs, e os discos. Vídeo, som, joystick, teclado, depurador e interface são comuns a todas.
+
+Na primeira execução, a configuração que você já tinha vira **My Apple II** (**Meu Apple II**) e é a máquina em uso. Junto vêm seis prontas:
+
+| Máquina | Montagem | O que inserir |
+|---|---|---|
+| Standard Apple //e | //e Enhanced padrão | nada |
+| Apple //e with RamWorks III | RamWorks III de 1 MB no slot auxiliar | nada |
+| CP/M on the SoftCard | SoftCard no slot 4 e RamWorks | disco CP/M da SoftCard no drive 1 |
+| CP/M on the Appli-Card | Appli-Card no slot 5 e RamWorks | disco CP/M da Appli-Card no drive 1 |
+| AD8088: CP/M-86 and MS-DOS | AD8088 no slot 5 e disco rígido no slot 7 | imagem de disco rígido com CP/M-86 ou MS-DOS |
+| The Mill (6809) | ][+, The Mill no slot 2 | disco do OS-9 no drive 1 (para o de demonstração, mude o mapa de memória da Carta para Original) |
+
+Os discos de terceiros não acompanham o programa. Uma máquina sem disco abre assim mesmo.
+
+Na janela, a lista fica à esquerda, com a luz acesa na máquina em uso. **New** cria um //e padrão, **Duplicate** copia a escolhida, **Rename** muda o nome e **Delete** apaga (a máquina em uso não pode ser apagada; as imagens de disco nunca são apagadas). **Restore built-in machines** recria as prontas que você apagou.
+
+À direita ficam o Modelo, a memória auxiliar e os oito slots. Para colocar uma Carta, escolha o slot e use **Add** na lista de baixo; uma Carta que não pode ir ali aparece desabilitada, com o motivo. **Remove** tira. Cada unidade de disco tem **Choose...** e o botão de ejetar; um arquivo que sumiu é avisado ali. As opções de cada Carta continuam na Configuração (F8), que sempre mexe na máquina em uso.
+
+**Use this machine** reinicia o Apple II com a máquina escolhida. Antes, a janela pergunta, e **Save state first...** permite salvar o estado. **Save** grava as mudanças sem trocar de máquina. **Cancel** descarta as mudanças ainda não salvas (criar, renomear, duplicar e apagar valem na hora).
+
+Ao abrir, o programa volta à última máquina, com os mesmos discos. Opções de linha de comando valem só para aquela execução e não entram na máquina salva. Os arquivos ficam na pasta `machines/`, ao lado do `settings.toml`, um TOML por máquina (com `-conf arquivo.toml`, ao lado desse arquivo). Um arquivo danificado aparece na lista com o erro e não é apagado nem regravado.
+
 ## Configuração geral (Configuration)
 
 **Modelo.** O Modelo emulado:

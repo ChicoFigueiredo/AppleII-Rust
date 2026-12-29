@@ -582,6 +582,10 @@ impl<'de> Deserialize<'de> for Slots {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// Id of the saved machine this configuration belongs to (see [`crate::machines`]). Older
+    /// versions of the program ignore the key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_machine: Option<String>,
     pub machine: MachineSettings,
     /// Optional `[roms]` table: user ROM files (see [`crate::roms`]).
     pub roms: crate::roms::RomSettings,

@@ -70,7 +70,7 @@ PNG: `janela-principal-*.png`, `janela-principal-200-*.png`.
 | Espaço | 6 entre todos | 4 dentro do grupo, 12 entre grupos |
 | Estados | padrão do egui | hover `key_hover`; pressionada `key_pressed` e conteúdo 1 pt abaixo; sem foco de teclado (o Tab é do Apple); ativa: filete de 2 pt a 1 pt da base, de x+6 a x+66 |
 
-Ordem e grupos: `Help` | `Run` | `Drive 1`, `Drive 2`, `Swap` | `Full`, `Debug`, `Config` |
+Ordem e grupos: `Machines` (ver seção 1.1; sem atalho) | `Help` | `Run` | `Drive 1`, `Drive 2`, `Swap` | `Full`, `Debug`, `Config` |
 **`Save state`, `Load state`** | `Printer` (só com Generic Printer, como hoje).
 
 - **Novos botões**: `Button::SaveState` e `Button::LoadState`, com `Icon::SaveState` e
@@ -91,6 +91,23 @@ Ordem e grupos: `Help` | `Run` | `Drive 1`, `Drive 2`, `Swap` | `Full`, `Debug`,
   72 x 26 (`key_compact`), ícone de 20, sem nome nem atalho, 2 entre teclas e 4 entre grupos,
   margem vertical 4 (11 x 26 + 5 x 2 + 5 x 4 + 8 = 324); se ainda faltar, envolver em
   `ScrollArea::vertical` sem barra visível.
+- **Com a tecla Machines** são 12 teclas. Se os grupos a 12 não cabem, passam a 8
+  (`KEY_GROUP_GAP_TIGHT`; 1280x720 continua com as teclas nomeadas). Se as compactas não cabem
+  (200% em 1280x720), usam 1 entre teclas, 2 entre grupos e margem 2 (`KEY_GAP_TIGHT`).
+
+### 1.1. Máquinas (`machines_dialog.rs`)
+
+Testes de tela: `tests/machines_screens.rs`. Diálogo de 900 x 600, menor se a janela for menor.
+
+- Esquerda (até 260, fundo `rail`): `list_item` com lâmpada (`led-read` na máquina em uso,
+  `led-off` nas outras) e os estados `In use`, `Changed`, `Damaged file`. Embaixo, `New`,
+  `Duplicate`, `Rename`, `Delete` e `Restore built-in machines`.
+- Direita (rola): nome, dica do disco a inserir (`notice` de informação), Modelo, memória
+  auxiliar, os oito slots (com `Remove` e, nos discos, `Choose...` e ejetar) e as Cartas não
+  colocadas no slot escolhido; as que não cabem ficam desabilitadas com o motivo
+  (`settings::model::unfit`, sobre `slot_choices`).
+- Rodapé: `Use this machine` (principal), `Save`, `Cancel`. Trocar, ou salvar uma mudança da
+  máquina em uso que pede reinício, abre `Restart needed` com `Save state first...`.
 
 **Barra de estado** (`TopBottomPanel::bottom("status")`): altura exata 26, `fill = rail`, traço
 superior 1 pt `border`, texto `small` (12). Segmentos separados por linha vertical de 1 pt

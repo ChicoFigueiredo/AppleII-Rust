@@ -180,6 +180,10 @@ pub mod size {
     pub const KEY_ICON: f32 = 24.0;
     pub const KEY_GAP: f32 = 4.0;
     pub const KEY_GROUP_GAP: f32 = 12.0;
+    /// When the named keys do not fit with [`KEY_GROUP_GAP`].
+    pub const KEY_GROUP_GAP_TIGHT: f32 = 8.0;
+    /// Gap and group gap of compact keys in a very short window.
+    pub const KEY_GAP_TIGHT: [f32; 2] = [1.0, 2.0];
     pub const LAMP: f32 = 10.0;
     pub const STATUS_HEIGHT: f32 = 26.0;
     pub const CONTROL_HEIGHT: f32 = 28.0;

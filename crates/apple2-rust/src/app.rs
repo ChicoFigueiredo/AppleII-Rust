@@ -9,6 +9,7 @@ use crate::host;
 use crate::input::{InputRouter, KeyCtx, Routed};
 use crate::joy::{mouse_to_paddle, JoyConfig};
 use crate::keymap::Mods;
+use crate::machines::Session;
 use crate::overlay::MouseState;
 use crate::pacing::Speed;
 use crate::printer_hub::{self, PrinterConfig, PrinterHub};
@@ -64,6 +65,8 @@ pub struct Options {
     pub type_text: Option<String>,
     /// Startup warning shown like the ROM/slot ones (e.g. the config directory migration).
     pub startup_notice: Option<String>,
+    /// The saved machines beside the settings file.
+    pub machines: Session,
 }
 
 pub fn run(opts: Options) -> Result<(), String> {
@@ -82,6 +85,7 @@ pub fn run(opts: Options) -> Result<(), String> {
 
 struct App {
     settings: Settings,
+    machines: Session,
     emu: EmuHandle,
     _audio: Option<crate::audio::AudioOut>,
     window: Option<Arc<Window>>,
@@ -150,7 +154,9 @@ impl App {
             dump_window,
             type_text,
             startup_notice,
+            machines,
         } = opts;
+        crate::lang::apply(settings.misc.language);
         let settings_for_joy = settings.clone();
         let audio = if no_audio || settings.sound.disable_sound {
             None
@@ -193,6 +199,7 @@ impl App {
             ui: UiState::new(&settings),
             help: crate::help::HelpViewer::new(),
             settings,
+            machines,
             emu,
             _audio: audio,
             window: None,
@@ -306,7 +313,60 @@ impl App {
             Action::Speed1Mhz => self.emu.send(Command::SetSpeed(Speed::NORMAL)),
             Action::SpeedMax => self.emu.send(Command::SetSpeed(Speed::Max)),
             Action::PrinterCenter => self.printer.open(false),
+            Action::Machines => self.toggle_machines(),
         }
+    }
+
+    fn toggle_machines(&mut self) {
+        if self.ui.machines.open {
+            self.ui.machines.open = false;
+            return;
+        }
+        let Some(store) = self.machines.store.clone() else {
+            return;
+        };
+        self.ui.settings.open = false;
+        let saved = self.machines.persisted(&self.settings);
+        self.ui.machines.open(store, &self.settings, &saved);
+    }
+
+    /// Writes the settings file and the current machine's.
+    fn persist(&mut self) {
+        let Some(path) = apple2_config::store::default_path() else {
+            return;
+        };
+        if let Err(e) = self.machines.save(&self.settings, &path) {
+            self.ui.message = crate::lang::current().could_not_save_settings(&e);
+        }
+    }
+
+    /// Rebuilds the machine with `s` (Configuration, Machines).
+    fn apply_settings(&mut self, s: Box<Settings>) {
+        self.settings = (*s).clone();
+        crate::lang::apply(s.misc.language);
+        self.input
+            .joy
+            .set_config(JoyConfig::from_settings(&self.settings));
+        self.input
+            .kbd
+            .set_altgr_sends_char(self.settings.keyboard.altgr_sends_char);
+        self.input
+            .kbd
+            .set_hook_altgr_control(self.settings.keyboard.hook_altgr_control);
+        self.input.resend(); // the machine is rebuilt: it knows no input
+        if !self.input.joy.using_mouse() {
+            self.set_joy_cursor(false);
+        }
+        self.update_joy();
+        self.persist();
+        self.emu.send(Command::ApplySettings(s));
+        self.sync_printer();
+    }
+
+    /// The dialogs build settings from scratch ("Reset", import): the machine stays the same.
+    fn same_machine(&self, mut s: Box<Settings>) -> Box<Settings> {
+        s.current_machine = self.settings.current_machine.clone();
+        s
     }
 
     /// F11 / F12 (`SaveStateSelectImage`) and the toolbar's Save state / Load state buttons.
@@ -317,7 +377,7 @@ impl App {
         self.emu.send(Command::SetPaused(was_paused));
         let path = match picked {
             Ok(Some(p)) => p,
-            Ok(None) => return self.ui.settings.save_finished(false),
+            Ok(None) => return self.ui.save_cancelled(),
             Err(e) => {
                 self.ui.show_notice(e.clone(), true);
                 self.ui.message = e;
@@ -326,9 +386,7 @@ impl App {
         };
         let current = crate::state_io::note_used(&mut self.settings, &path);
         self.ui.settings.state_used(&self.settings);
-        if let Err(e) = self.settings.save_default() {
-            self.ui.message = format!("Could not save settings: {e}");
-        }
+        self.persist();
         if current {
             self.emu.send(Command::SetStatePath(path.clone()));
         }
@@ -343,9 +401,7 @@ impl App {
     /// a restart from the settings dialog and the next run keep the disks (GH#98, GH#511, GH#960).
     fn remember_media(&mut self, c: &Command) {
         if crate::hotswap::remember_media(&mut self.settings, c) {
-            if let Err(e) = self.settings.save_default() {
-                self.ui.message = format!("Could not save settings: {e}");
-            }
+            self.persist();
         }
     }
 
@@ -675,36 +731,35 @@ impl App {
             match e {
                 UiEvent::Action(a) => self.do_action(a),
                 UiEvent::Apply(s) => {
-                    self.settings = (*s).clone();
-                    self.input
-                        .joy
-                        .set_config(JoyConfig::from_settings(&self.settings));
-                    self.input
-                        .kbd
-                        .set_altgr_sends_char(self.settings.keyboard.altgr_sends_char);
-                    self.input
-                        .kbd
-                        .set_hook_altgr_control(self.settings.keyboard.hook_altgr_control);
-                    self.input.resend(); // the machine is rebuilt: it knows no input
-                    if !self.input.joy.using_mouse() {
-                        self.set_joy_cursor(false);
+                    let s = self.same_machine(s);
+                    self.apply_settings(s);
+                }
+                UiEvent::SwitchMachine { id, current } => {
+                    let running = current.as_deref().unwrap_or(&self.settings).clone();
+                    match self.machines.switch(&running, &id) {
+                        Ok(s) => {
+                            self.ui.set_applied(&s);
+                            self.apply_settings(Box::new(s));
+                        }
+                        Err(e) => {
+                            // nothing to switch to: the edits of the running one still count
+                            if let Some(c) = current {
+                                self.ui.set_applied(&c);
+                                self.apply_settings(c);
+                            }
+                            self.ui.message = crate::lang::current().machine_error(&e);
+                        }
                     }
-                    self.update_joy();
-                    if let Err(e) = self.settings.save_default() {
-                        self.ui.message = format!("Could not save settings: {e}");
-                    }
-                    self.emu.send(Command::ApplySettings(s));
-                    self.sync_printer();
                 }
                 UiEvent::ApplyLive(s) => {
+                    let s = self.same_machine(s);
                     // image changes of the Disk II / hard disk cards are applied to the running machine
                     for c in crate::hotswap::commands(&self.settings, &s) {
                         self.emu.send(c);
                     }
                     self.settings = (*s).clone();
-                    if let Err(e) = self.settings.save_default() {
-                        self.ui.message = format!("Could not save settings: {e}");
-                    }
+                    crate::lang::apply(s.misc.language);
+                    self.persist();
                     self.emu.send(Command::UpdateSettings(s));
                     self.sync_printer();
                 }
@@ -1038,9 +1093,7 @@ impl App {
                             }
                         }
                     }
-                    if let Err(e) = self.settings.save_default() {
-                        self.ui.message = format!("Could not save settings: {e}");
-                    }
+                    self.persist();
                     if let Some(hub) = self.hub.as_mut() {
                         hub.handle(CenterEvent::SetNextSetup(s));
                     }

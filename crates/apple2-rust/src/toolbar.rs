@@ -8,6 +8,8 @@ use crate::icons::Icon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
+    /// Saved machines: the first key. Not in [`Button::ALL`] and without an F-key.
+    Machines,
     Help,
     Run,
     Drive1,
@@ -52,6 +54,7 @@ impl Button {
 
     pub fn label(self) -> &'static str {
         match self {
+            Button::Machines => crate::lang::current().tool_machines(),
             Button::Help => "Help",
             Button::Run => "Run",
             Button::Drive1 => "Drive 1",
@@ -69,6 +72,7 @@ impl Button {
     /// The toolbar icon; RUN varies with the model like AppleWin's `CreateGdiObjects`.
     pub fn icon(self, model: &str) -> Icon {
         match self {
+            Button::Machines => Icon::Machines,
             Button::Help => Icon::Help,
             Button::Run => Icon::run_for_model(model),
             Button::Drive1 => Icon::Drive1,
@@ -86,6 +90,7 @@ impl Button {
     /// The action a click triggers (the same as the F-key).
     pub fn action(self) -> Action {
         match self {
+            Button::Machines => Action::Machines,
             Button::Help => Action::Help,
             Button::Run => Action::Reboot,
             Button::Drive1 => Action::DriveSelect(0),
@@ -219,6 +224,8 @@ mod tests {
         assert_eq!(Button::Settings.fkey(), Some(8));
         // F9 is the video mode: the Printer button has no F-key and is not in the AppleWin column.
         assert_eq!(Button::Printer.fkey(), None);
+        assert_eq!(Button::Machines.fkey(), None);
+        assert!(!Button::ALL.contains(&Button::Machines));
         assert!(!Button::ALL.contains(&Button::Printer));
         // Every F1-F8 binding in `actions` matches the toolbar button of the same number.
         use crate::keymap::{HostKey, Mods};

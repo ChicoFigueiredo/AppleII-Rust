@@ -124,12 +124,50 @@ fn scan_interfaces() -> Vec<(String, String)> {
 }
 
 /// "Save state first..." of the restart question.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SaveFirst {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SaveFirst {
+    #[default]
     No,
     Asked,
     /// The state is in the file: restart.
     Saved,
+}
+
+impl SaveFirst {
+    /// The outcome of a save.
+    pub(crate) fn finished(&mut self, saved: bool) {
+        if *self == SaveFirst::Asked {
+            *self = if saved {
+                SaveFirst::Saved
+            } else {
+                SaveFirst::No
+            };
+        }
+    }
+
+    /// The answer of a restart question whose button 0 is "Save state first..." and whose last is
+    /// `restart`: it stays open while the state is being saved, and goes on once it is.
+    pub(crate) fn settle(
+        &mut self,
+        answer: Answer,
+        restart: usize,
+        ev: &mut Vec<UiEvent>,
+    ) -> Answer {
+        let answer = match std::mem::take(self) {
+            SaveFirst::Saved => Answer::Button(restart),
+            SaveFirst::Asked if answer == Answer::Open => {
+                *self = SaveFirst::Asked;
+                answer
+            }
+            _ => answer,
+        };
+        if answer == Answer::Button(0) {
+            *self = SaveFirst::Asked;
+            ev.push(UiEvent::Action(Action::SaveState));
+            return Answer::Open;
+        }
+        answer
+    }
 }
 
 pub struct SettingsDialog {
@@ -355,13 +393,7 @@ impl SettingsDialog {
 
     /// The outcome of a save. The restart that waits for it goes on only if the file was written.
     pub fn save_finished(&mut self, saved: bool) {
-        if self.save_first == SaveFirst::Asked {
-            self.save_first = if saved {
-                SaveFirst::Saved
-            } else {
-                SaveFirst::No
-            };
-        }
+        self.save_first.finished(saved);
     }
 
     fn draw_confirm(&mut self, ctx: &Context, ev: &mut Vec<UiEvent>) {
@@ -408,21 +440,14 @@ impl SettingsDialog {
             Answer::Button(i) => Answer::Button(i + first),
             other => other,
         };
-        let answer = match std::mem::replace(&mut self.save_first, SaveFirst::No) {
-            SaveFirst::Saved if restart => Answer::Button(2),
-            SaveFirst::Asked if answer == Answer::Open => {
-                self.save_first = SaveFirst::Asked;
-                answer
-            }
-            _ => answer,
+        let answer = if restart {
+            self.save_first.settle(answer, 2, ev)
+        } else {
+            answer
         };
         match answer {
-            Answer::Open => {}
             // The question stays until the state is saved.
-            Answer::Button(0) => {
-                self.save_first = SaveFirst::Asked;
-                ev.push(UiEvent::Action(Action::SaveState));
-            }
+            Answer::Open => {}
             Answer::Button(1) | Answer::Dismissed => self.confirm = None,
             Answer::Button(_) => match self.confirm.take() {
                 Some(Confirm::Restart {
