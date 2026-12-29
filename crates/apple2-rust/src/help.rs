@@ -2,12 +2,14 @@
 //! embedded with `include_str!`, rendered with egui.
 //!
 //! The Markdown understood is a small subset, enough for the manual: `#` headings, paragraphs,
-//! `-`/`*` and `1.` lists, fenced code blocks, pipe tables (drawn as aligned monospace text) and
+//! `-`/`*` and `1.` lists, fenced code blocks, pipe tables and
 //! the inline spans `**bold**`, `` `code` `` and `[text](url)` (the link target is dropped).
 //! [`parse`], [`toc`] and [`search`] are pure and unit-tested; [`HelpViewer`] is the egui part.
 
+use crate::theme::widgets::{caption, field, hint, keycap, list_item};
+use crate::theme::{font, palette, radius, size, space};
 use egui::text::{LayoutJob, TextFormat};
-use egui::{Align, Color32, Context, FontId, RichText, ScrollArea, TextStyle, Ui};
+use egui::{Align, Color32, Context, RichText, ScrollArea, TextStyle, Ui};
 
 /// The manual, in reading order. The first line of every file is its `#` title.
 pub const MANUAL: &[&str] = &[
@@ -45,8 +47,8 @@ pub enum Block {
     },
     /// Fenced code, verbatim.
     Code(String),
-    /// Table rows already aligned into monospace lines (header, rule, rows).
-    Table(Vec<String>),
+    /// Rows of cells, in Markdown; the first row is the header.
+    Table(Vec<Vec<String>>),
 }
 
 /// One parsed page.
@@ -138,7 +140,7 @@ fn heading_level(line: &str) -> Option<(u8, &str)> {
 }
 
 /// `- item`, `* item` or `12. item`: (ordered, indent, text).
-fn list_item(line: &str) -> Option<(bool, usize, &str)> {
+fn list_marker(line: &str) -> Option<(bool, usize, &str)> {
     let indent = line.len() - line.trim_start().len();
     let t = line.trim_start();
     if let Some(rest) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
@@ -155,7 +157,7 @@ fn split_row(line: &str) -> Vec<String> {
     let t = line.trim();
     let t = t.strip_prefix('|').unwrap_or(t);
     let t = t.strip_suffix('|').unwrap_or(t);
-    t.split('|').map(|c| plain(c.trim())).collect()
+    t.split('|').map(|c| c.trim().to_string()).collect()
 }
 
 fn is_rule_row(cells: &[String]) -> bool {
@@ -163,37 +165,6 @@ fn is_rule_row(cells: &[String]) -> bool {
         && cells
             .iter()
             .all(|c| !c.is_empty() && c.chars().all(|ch| matches!(ch, '-' | ':' | ' ')))
-}
-
-fn render_table(rows: &[String]) -> Vec<String> {
-    let parsed: Vec<Vec<String>> = rows.iter().map(|r| split_row(r)).collect();
-    let body: Vec<&Vec<String>> = parsed.iter().filter(|r| !is_rule_row(r)).collect();
-    let cols = body.iter().map(|r| r.len()).max().unwrap_or(0);
-    let mut widths = vec![0usize; cols];
-    for r in &body {
-        for (i, c) in r.iter().enumerate() {
-            widths[i] = widths[i].max(c.chars().count());
-        }
-    }
-    let line = |r: &Vec<String>| -> String {
-        let mut out = String::new();
-        for (i, w) in widths.iter().enumerate() {
-            let cell = r.get(i).map(String::as_str).unwrap_or("");
-            out.push_str(cell);
-            if i + 1 < cols {
-                out.extend(std::iter::repeat_n(' ', w - cell.chars().count() + 2));
-            }
-        }
-        out.trim_end().to_string()
-    };
-    let mut lines = Vec::new();
-    for (n, r) in body.iter().enumerate() {
-        lines.push(line(r));
-        if n == 0 && body.len() > 1 {
-            lines.push("-".repeat(lines[0].chars().count()));
-        }
-    }
-    lines
 }
 
 /// Parses a Markdown page. The title is the first level-1 heading (or `"?"`).
@@ -221,7 +192,8 @@ pub fn parse(md: &str) -> Doc {
     }
     fn end_table(table: &mut Vec<String>, blocks: &mut Vec<Block>) {
         if !table.is_empty() {
-            blocks.push(Block::Table(render_table(table)));
+            let rows = table.iter().map(|r| split_row(r));
+            blocks.push(Block::Table(rows.filter(|r| !is_rule_row(r)).collect()));
             table.clear();
         }
     }
@@ -267,7 +239,7 @@ pub fn parse(md: &str) -> Doc {
             table.push(line.to_string());
             continue;
         }
-        if let Some((ordered, indent, text)) = list_item(line) {
+        if let Some((ordered, indent, text)) = list_marker(line) {
             end_para(&mut para, &mut blocks);
             end_table(&mut table, &mut blocks);
             if !items.is_empty() && ordered != list_ordered && indent == 0 {
@@ -347,7 +319,11 @@ fn block_text(b: &Block) -> String {
             .collect::<Vec<_>>()
             .join("\n"),
         Block::Code(t) => t.clone(),
-        Block::Table(rows) => rows.join("\n"),
+        Block::Table(rows) => rows
+            .iter()
+            .map(|r| r.iter().map(|c| plain(c)).collect::<Vec<_>>().join("  "))
+            .collect::<Vec<_>>()
+            .join("\n"),
     }
 }
 
@@ -442,6 +418,7 @@ impl HelpViewer {
         self.scroll_to = block;
     }
 
+    /// Not modal: the machine keeps running and keeps the keyboard while the manual is read.
     pub fn draw(&mut self, ctx: &Context) {
         if !self.open {
             return;
@@ -451,186 +428,292 @@ impl HelpViewer {
             return;
         }
         let mut open = true;
-        egui::Window::new("Ajuda - Manual do AppleII-Rust")
+        let room = ctx.available_rect().shrink(space::LG).size();
+        egui::Window::new(RichText::new("Ajuda - Manual do AppleII-Rust").size(font::TITLE))
+            .id(egui::Id::new("help"))
             .open(&mut open)
-            .default_size([860.0, 560.0])
+            .collapsible(false)
+            .frame(egui::Frame::window(&ctx.style()).inner_margin(0.0))
+            .default_size(size::HELP.min(room))
+            .min_size(egui::vec2(480.0, 240.0).min(room))
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(ctx.available_rect().center())
             .show(ctx, |ui| {
-                let height = ui.available_height().max(200.0);
-                ui.horizontal_top(|ui| {
-                    ui.vertical(|ui| {
-                        ui.set_width(230.0);
-                        self.left_column(ui, height);
-                    });
-                    ui.separator();
-                    ui.vertical(|ui| {
-                        self.content(ui, height);
-                    });
-                });
+                let rail = palette(ui.visuals()).rail;
+                // the panels do not count as contents, and the window follows its contents
+                ui.set_min_size(ui.available_size());
+                egui::SidePanel::left("help_index")
+                    .resizable(false)
+                    .exact_width(INDEX_WIDTH)
+                    .frame(egui::Frame::new().fill(rail))
+                    .show_inside(ui, |ui| self.index(ui));
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::new().inner_margin(egui::Margin {
+                        left: space::XL as i8,
+                        right: space::SM as i8,
+                        top: space::MD as i8,
+                        bottom: space::SM as i8,
+                    }))
+                    .show_inside(ui, |ui| self.content(ui));
             });
-        if !open {
-            self.open = false;
-        }
+        self.open = open;
     }
 
-    fn left_column(&mut self, ui: &mut Ui, height: f32) {
-        ui.add(
-            egui::TextEdit::singleline(&mut self.query)
-                .hint_text("Buscar no manual...")
-                .desired_width(f32::INFINITY),
-        );
-        let mut jump: Option<(usize, Option<usize>)> = None;
+    fn index(&mut self, ui: &mut Ui) {
+        egui::Frame::new().inner_margin(space::MD).show(ui, |ui| {
+            ui.add(
+                field(egui::TextEdit::singleline(&mut self.query))
+                    .hint_text("Buscar no manual...")
+                    .desired_width(f32::INFINITY),
+            );
+        });
+        let mut jump: Option<(usize, usize)> = None;
         ScrollArea::vertical()
             .id_salt("help_toc")
-            .max_height(height - 30.0)
             .auto_shrink(false)
             .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
                 if self.query.trim().is_empty() {
                     for (p, doc) in self.docs.iter().enumerate() {
-                        if ui.selectable_label(p == self.page, &doc.title).clicked() {
-                            jump = Some((p, Some(0)));
+                        if list_item(ui, p == self.page, None, &doc.title, "").clicked() {
+                            jump = Some((p, 0));
                         }
-                        if p == self.page {
-                            for (i, level, text) in toc(doc).into_iter().filter(|(_, l, _)| *l >= 2)
-                            {
-                                let indent = f32::from(level - 1) * 10.0;
-                                ui.horizontal(|ui| {
-                                    ui.add_space(indent);
-                                    if ui.small_button(text).clicked() {
-                                        jump = Some((p, Some(i)));
-                                    }
-                                });
+                        if p != self.page {
+                            continue;
+                        }
+                        for (block, level, text) in toc(doc).into_iter().filter(|t| t.1 >= 2) {
+                            if sub_item(ui, level, text).clicked() {
+                                jump = Some((p, block));
                             }
                         }
                     }
-                } else {
-                    let hits = search(&self.docs, &self.query, 60);
-                    ui.label(format!("{} resultado(s)", hits.len()));
-                    for h in hits {
-                        ui.label(RichText::new(&self.docs[h.page].title).strong());
-                        if ui.link(&h.snippet).clicked() {
-                            jump = Some((h.page, Some(h.block)));
-                        }
-                        ui.add_space(4.0);
+                    return;
+                }
+                let hits = search(&self.docs, &self.query, 60);
+                ui.horizontal(|ui| {
+                    ui.add_space(space::MD);
+                    hint(ui, format!("{} resultado(s)", hits.len()));
+                });
+                ui.add_space(space::XS);
+                for h in hits {
+                    let title = &self.docs[h.page].title;
+                    if list_item(ui, false, None, title, &h.snippet)
+                        .on_hover_text(&h.snippet)
+                        .clicked()
+                    {
+                        jump = Some((h.page, h.block));
                     }
                 }
             });
-        if let Some((p, b)) = jump {
-            self.go(p, b);
+        if let Some((page, block)) = jump {
+            self.go(page, Some(block));
         }
     }
 
-    fn content(&mut self, ui: &mut Ui, height: f32) {
+    fn content(&mut self, ui: &mut Ui) {
         let Some(doc) = self.docs.get(self.page) else {
             return;
         };
         let target = self.scroll_to.take();
-        let (body_font, mono) = (
-            TextStyle::Body.resolve(ui.style()),
-            TextStyle::Monospace.resolve(ui.style()),
-        );
-        let text_color = ui.visuals().text_color();
-        let strong = ui.visuals().strong_text_color();
-        let code_bg = ui.visuals().code_bg_color;
-        ScrollArea::both()
+        ScrollArea::vertical()
             .id_salt(("help_body", self.page))
-            .max_height(height)
             .auto_shrink(false)
             .show(ui, |ui| {
+                ui.set_width(ui.available_width() - space::LG);
+                ui.spacing_mut().item_spacing.y = space::SM;
                 for (i, block) in doc.blocks.iter().enumerate() {
-                    let resp = match block {
-                        Block::Heading { level, text } => {
-                            let size = match level {
-                                1 => 26.0,
-                                2 => 20.0,
-                                _ => 16.0,
-                            };
-                            ui.add_space(if *level == 1 { 0.0 } else { 8.0 });
-                            let r = ui.label(RichText::new(text).size(size).strong());
-                            if *level <= 2 {
-                                ui.separator();
-                            }
-                            r
-                        }
-                        Block::Paragraph(t) => {
-                            ui.label(layout(t, &body_font, &mono, text_color, strong, code_bg))
-                        }
-                        Block::List { ordered, items } => {
-                            ui.vertical(|ui| {
-                                for (n, item) in items.iter().enumerate() {
-                                    let marker = if *ordered {
-                                        format!("{}.", n + 1)
-                                    } else {
-                                        "•".to_string()
-                                    };
-                                    ui.horizontal_wrapped(|ui| {
-                                        ui.label(marker);
-                                        ui.label(layout(
-                                            item.trim_start(),
-                                            &body_font,
-                                            &mono,
-                                            text_color,
-                                            strong,
-                                            code_bg,
-                                        ));
-                                    });
-                                }
-                            })
-                            .response
-                        }
-                        Block::Code(t) => mono_block(ui, t, code_bg),
-                        Block::Table(rows) => mono_block(ui, &rows.join("\n"), code_bg),
-                    };
+                    let resp = draw_block(ui, i, block);
                     if target == Some(i) {
                         resp.scroll_to_me(Some(Align::TOP));
                     }
-                    ui.add_space(4.0);
                 }
             });
     }
 }
 
-fn mono_block(ui: &mut Ui, text: &str, bg: Color32) -> egui::Response {
-    egui::Frame::new()
-        .fill(bg)
-        .inner_margin(6.0)
+const INDEX_WIDTH: f32 = 230.0;
+
+/// A chapter section under the open page of the index.
+fn sub_item(ui: &mut Ui, level: u8, text: &str) -> egui::Response {
+    let indent = space::MD + f32::from(level - 1) * space::MD;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().interact_size.y = 22.0;
+        ui.add_space(indent);
+        let label = RichText::new(text)
+            .small()
+            .color(palette(ui.visuals()).text_muted);
+        ui.add(egui::Button::new(label).frame(false).truncate())
+    })
+    .inner
+}
+
+fn draw_block(ui: &mut Ui, index: usize, block: &Block) -> egui::Response {
+    match block {
+        Block::Heading { level, text } => {
+            let size = match level {
+                1 => 26.0,
+                2 => font::TITLE,
+                _ => font::HEADING,
+            };
+            if *level > 1 {
+                ui.add_space(space::SM);
+            }
+            ui.label(RichText::new(text).size(size))
+        }
+        Block::Paragraph(t) => {
+            let job = layout(ui, t);
+            ui.label(job)
+        }
+        Block::List { ordered, items } => {
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = space::XS;
+                for (n, item) in items.iter().enumerate() {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().interact_size.y = 0.0;
+                        ui.add_space(space::SM);
+                        ui.label(match ordered {
+                            true => format!("{}.", n + 1),
+                            false => "•".to_string(),
+                        });
+                        let job = layout(ui, item.trim_start());
+                        ui.add(egui::Label::new(job).wrap());
+                    });
+                }
+            })
+            .response
+        }
+        Block::Code(t) => mono_block(ui, index, t),
+        Block::Table(rows) => table(ui, index, rows),
+    }
+}
+
+fn table(ui: &mut Ui, index: usize, rows: &[Vec<String>]) -> egui::Response {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
+    let width = ui.available_width() - space::LG * columns as f32;
+    // Only the first column (keys, options, names) is short.
+    let first = (width * 0.34).min(260.0);
+    let rest = (width - first) / (columns - 1).max(1) as f32;
+    ScrollArea::horizontal()
+        .id_salt(("help_table", index))
+        .auto_shrink([false, true])
         .show(ui, |ui| {
-            ui.add(
-                egui::Label::new(RichText::new(text).monospace())
-                    .wrap_mode(egui::TextWrapMode::Extend),
-            )
+            egui::Grid::new(("help_grid", index))
+                .striped(true)
+                .spacing([space::LG, space::SM])
+                .show(ui, |ui| {
+                    for (n, row) in rows.iter().enumerate() {
+                        for (c, cell) in row.iter().enumerate() {
+                            let width = if c == 0 { first } else { rest };
+                            ui.vertical(|ui| {
+                                ui.set_width(width.max(80.0));
+                                if n == 0 {
+                                    caption(ui, &plain(cell));
+                                } else if c == 0 && keys(cell).is_some() {
+                                    draw_keys(ui, &keys(cell).unwrap_or_default());
+                                } else {
+                                    let job = layout(ui, cell);
+                                    ui.label(job);
+                                }
+                            });
+                        }
+                        ui.end_row();
+                    }
+                })
+        })
+        .inner
+        .response
+}
+
+/// `F1`, `Ctrl+F3` / `Ctrl+F4`...: keys and what separates them, if the cell is nothing else.
+fn keys(cell: &str) -> Option<Vec<(String, bool)>> {
+    const NAMES: [&str; 14] = [
+        "Ctrl",
+        "Shift",
+        "Alt",
+        "Enter",
+        "Esc",
+        "Tab",
+        "Insert",
+        "Delete",
+        "Home",
+        "End",
+        "Pause",
+        "Backspace",
+        "Break",
+        "Espaço",
+    ];
+    let is_key = |k: &str| {
+        let f = k.strip_prefix('F').and_then(|n| n.parse::<u8>().ok());
+        f.is_some_and(|n| (1..=12).contains(&n)) || NAMES.contains(&k) || k.chars().count() == 1
+    };
+    let text = plain(cell);
+    let mut out = Vec::new();
+    for (i, combo) in text.split(" / ").enumerate() {
+        if i > 0 {
+            out.push(("/".to_string(), false));
+        }
+        for (j, k) in combo.split('+').enumerate() {
+            if !is_key(k) {
+                return None;
+            }
+            if j > 0 {
+                out.push(("+".to_string(), false));
+            }
+            out.push((k.to_string(), true));
+        }
+    }
+    Some(out)
+}
+
+fn draw_keys(ui: &mut Ui, keys: &[(String, bool)]) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        for (text, key) in keys {
+            if *key {
+                keycap(ui, text);
+            } else {
+                ui.label(text);
+            }
+        }
+    });
+}
+
+/// Text that must keep its columns; wide ones scroll sideways on their own.
+fn mono_block(ui: &mut Ui, index: usize, text: &str) -> egui::Response {
+    egui::Frame::new()
+        .fill(palette(ui.visuals()).field)
+        .corner_radius(radius::CONTROL)
+        .inner_margin(space::SM)
+        .show(ui, |ui| {
+            ScrollArea::horizontal()
+                .id_salt(("help_mono", index))
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.add(egui::Label::new(RichText::new(text).monospace()).extend());
+                });
         })
         .response
 }
 
-fn layout(
-    text: &str,
-    body: &FontId,
-    mono: &FontId,
-    color: Color32,
-    strong: Color32,
-    code_bg: Color32,
-) -> LayoutJob {
+fn layout(ui: &Ui, text: &str) -> LayoutJob {
+    let body = TextStyle::Body.resolve(ui.style());
+    let mono = TextStyle::Monospace.resolve(ui.style());
+    let p = palette(ui.visuals());
     let mut job = LayoutJob::default();
     for s in parse_inline(text) {
-        let format = if s.code {
-            TextFormat {
-                font_id: mono.clone(),
-                color,
-                background: code_bg,
-                ..Default::default()
-            }
+        // The interface has no bold face: emphasis is a colour.
+        let (font_id, color, background) = if s.code {
+            (mono.clone(), p.text, p.field)
         } else if s.bold {
-            TextFormat {
-                font_id: body.clone(),
-                color: strong,
-                ..Default::default()
-            }
+            (body.clone(), p.accent, Color32::TRANSPARENT)
         } else {
-            TextFormat {
-                font_id: body.clone(),
-                color,
-                ..Default::default()
-            }
+            (body.clone(), p.text, Color32::TRANSPARENT)
+        };
+        let format = TextFormat {
+            font_id,
+            color,
+            background,
+            ..Default::default()
         };
         job.append(&s.text, 0.0, format);
     }
@@ -715,17 +798,31 @@ mod tests {
     }
 
     #[test]
-    fn tables_are_aligned_monospace() {
+    fn tables_keep_their_cells_without_the_rule() {
         let d = parse("| Tecla | Ação |\n|---|---|\n| F1 | `Ajuda` |\n| Ctrl+F2 | **Reset** |");
+        let rows = [
+            ["Tecla", "Ação"],
+            ["F1", "`Ajuda`"],
+            ["Ctrl+F2", "**Reset**"],
+        ];
+        let rows = rows.map(|r| r.map(String::from).to_vec()).to_vec();
+        assert_eq!(d.blocks, vec![Block::Table(rows)]);
         assert_eq!(
-            d.blocks,
-            vec![Block::Table(vec![
-                "Tecla    Ação".to_string(),
-                "-------------".to_string(),
-                "F1       Ajuda".to_string(),
-                "Ctrl+F2  Reset".to_string(),
-            ])]
+            block_text(&d.blocks[0]),
+            "Tecla  Ação\nF1  Ajuda\nCtrl+F2  Reset"
         );
+    }
+
+    #[test]
+    fn only_cells_made_of_keys_are_drawn_as_keys() {
+        let texts = |c| keys(c).map(|k| k.into_iter().map(|(t, _)| t).collect::<String>());
+        assert_eq!(
+            texts("`Ctrl+F3` / `Ctrl+F4`").as_deref(),
+            Some("Ctrl+F3/Ctrl+F4")
+        );
+        assert_eq!(texts("F1").as_deref(), Some("F1"));
+        assert_eq!(texts("`--slot`"), None);
+        assert_eq!(texts("Disk II"), None);
     }
 
     #[test]

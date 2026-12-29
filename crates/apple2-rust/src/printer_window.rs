@@ -28,7 +28,10 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::{Window, WindowId};
 
 use crate::gfx::{Gfx, GpuShared};
+use crate::icons::{self, Icon};
 use crate::printer_panels::{self as panels, CenterUi, Tab};
+use crate::theme::widgets::{empty_state, hint, icon_button, tab};
+use crate::theme::{self, palette, size, space};
 
 pub const TITLE: &str = "Central de Impressoras — apple2-rust";
 pub const MIN_ZOOM: f32 = 0.25;
@@ -504,22 +507,48 @@ pub fn draw_center(
 ) {
     let count = vm.document().pages.len();
     preview.clamp_page(count);
-    egui::TopBottomPanel::top("printer-status").show(ctx, |ui| {
-        panels::status_bar(ui, vm);
-        if let Some(s) = panels::setup_bar(ui, vm) {
-            events.push(CenterEvent::SetNextSetup(s));
-        }
-        panels::action_bar(ui, vm, ui_state, events);
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut ui_state.tab, Tab::Preview, "Visualização");
-            ui.selectable_value(&mut ui_state.tab, Tab::Archive, "Arquivo de impressões");
+    let p = palette(&ctx.style().visuals);
+    let rail = egui::Frame::new()
+        .fill(p.rail)
+        .inner_margin(egui::Margin::symmetric(space::LG as i8, space::XS as i8));
+    let window = egui::Frame::new()
+        .fill(p.window)
+        .inner_margin(egui::Margin::symmetric(space::LG as i8, space::SM as i8));
+    egui::TopBottomPanel::top("printer-status")
+        .frame(rail)
+        .show(ctx, |ui| panels::status_bar(ui, vm));
+    egui::TopBottomPanel::top("printer-setup")
+        .frame(egui::Frame {
+            inner_margin: egui::Margin {
+                bottom: 0,
+                ..window.inner_margin
+            },
+            ..window
+        })
+        .show(ctx, |ui| {
+            if let Some(s) = panels::setup_bar(ui, vm) {
+                events.push(CenterEvent::SetNextSetup(s));
+            }
+            panels::action_bar(ui, vm, ui_state, events);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                for (t, name) in [
+                    (Tab::Preview, "Visualização"),
+                    (Tab::Archive, "Arquivo de impressões"),
+                ] {
+                    if tab(ui, ui_state.tab == t, name).clicked() {
+                        ui_state.tab = t;
+                    }
+                }
+            });
         });
-    });
-    egui::TopBottomPanel::bottom("printer-messages").show(ctx, |ui| {
-        panels::message_bar(ui, vm);
-    });
+    if !vm.messages.is_empty() {
+        egui::TopBottomPanel::bottom("printer-messages")
+            .frame(window)
+            .show(ctx, |ui| panels::message_bar(ui, vm));
+    }
     if ui_state.tab == Tab::Archive {
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().frame(window).show(ctx, |ui| {
             if panels::archive_tab(ui, vm, ui_state, events) {
                 ui_state.tab = Tab::Preview;
             }
@@ -530,8 +559,9 @@ pub fn draw_center(
     egui::SidePanel::left("printer-jobs")
         .default_width(220.0)
         .resizable(true)
+        .frame(egui::Frame::new().fill(p.window))
         .show(ctx, |ui| panels::job_list(ui, vm, events));
-    egui::CentralPanel::default().show(ctx, |ui| {
+    egui::CentralPanel::default().frame(rail).show(ctx, |ui| {
         draw_preview(ctx, ui, preview, cache, vm, count);
     });
     panels::dialogs(ctx, ui_state, events);
@@ -546,18 +576,17 @@ fn draw_preview(
     count: usize,
 ) {
     ui.horizontal_wrapped(|ui| {
-        if ui
-            .add_enabled(preview.page > 0, egui::Button::new("⏮"))
-            .on_hover_text("Primeira página (Home)")
-            .clicked()
-        {
+        let nav = |ui: &mut egui::Ui, icon: Icon, enabled: bool, tip: &str| {
+            ui.add_enabled_ui(enabled, |ui| icon_button(ui, icon, ""))
+                .inner
+                .on_hover_text(tip)
+                .clicked()
+        };
+        let (back, forward) = (preview.page > 0, preview.page + 1 < count);
+        if nav(ui, Icon::NavFirst, back, "Primeira página (Home)") {
             preview.first();
         }
-        if ui
-            .add_enabled(preview.page > 0, egui::Button::new("◀"))
-            .on_hover_text("Página anterior (Page Up)")
-            .clicked()
-        {
+        if nav(ui, Icon::NavPrev, back, "Página anterior (Page Up)") {
             preview.prev();
         }
         ui.label(if count == 0 {
@@ -565,22 +594,14 @@ fn draw_preview(
         } else {
             format!("Página {} de {}", preview.page + 1, count)
         });
-        if ui
-            .add_enabled(preview.page + 1 < count, egui::Button::new("▶"))
-            .on_hover_text("Próxima página (Page Down)")
-            .clicked()
-        {
+        if nav(ui, Icon::NavNext, forward, "Próxima página (Page Down)") {
             preview.next(count);
         }
-        if ui
-            .add_enabled(preview.page + 1 < count, egui::Button::new("⏭"))
-            .on_hover_text("Última página (End)")
-            .clicked()
-        {
+        if nav(ui, Icon::NavLast, forward, "Última página (End)") {
             preview.last(count);
         }
         ui.separator();
-        if ui.button("−").on_hover_text("Reduzir (Ctrl+-)").clicked() {
+        if nav(ui, Icon::ZoomOut, true, "Reduzir (Ctrl+-)") {
             preview.zoom_out();
         }
         let mut pct = (preview.zoom * 100.0).round();
@@ -594,18 +615,19 @@ fn draw_preview(
         {
             preview.set_zoom(pct / 100.0);
         }
-        if ui.button("+").on_hover_text("Ampliar (Ctrl++)").clicked() {
+        if nav(ui, Icon::ZoomIn, true, "Ampliar (Ctrl++)") {
             preview.zoom_in();
         }
-        if ui
-            .selectable_label(preview.fit_width, "Ajustar à largura")
-            .clicked()
-        {
+        let fit = icons::image(ctx, Icon::FitWidth, size::SMALL_ICON)
+            .map(|i| i.tint(ui.visuals().text_color()));
+        let fit = egui::Button::opt_image_and_text(fit, Some("Ajustar à largura".into()))
+            .selected(preview.fit_width);
+        if ui.add(fit).clicked() {
             preview.fit_width = !preview.fit_width;
         }
         if vm.shown.loading {
             ui.separator();
-            ui.weak("lendo do Arquivo…");
+            hint(ui, "lendo do Arquivo…");
         }
     });
     // Page navigation / zoom keys act on this window only (and not while typing in a field).
@@ -656,7 +678,7 @@ fn draw_preview(
     }
     ui.separator();
     let Some(page) = vm.document().pages.get(preview.page) else {
-        ui.centered_and_justified(|ui| ui.weak("Nenhuma página para mostrar."));
+        empty_state(ui, "Nenhuma página para mostrar.", "");
         return;
     };
     let page_w_in = page.width as f32 / PER_INCH as f32;
@@ -818,6 +840,7 @@ impl PrinterWindow {
         let window = Arc::new(el.create_window(attrs).map_err(|e| e.to_string())?);
         let gfx = Gfx::for_window(shared, window.clone())?;
         let egui_ctx = Context::default();
+        theme::install(&egui_ctx);
         let egui_state = egui_winit::State::new(
             egui_ctx.clone(),
             egui::ViewportId::from_hash_of("printer-center"),
