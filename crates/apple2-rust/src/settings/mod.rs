@@ -10,6 +10,9 @@ pub mod model;
 mod options;
 mod pages;
 
+use crate::icons::Icon;
+use crate::theme::widgets::{data_block, list_item, Answer, ButtonKind, Dialog, Tone};
+use crate::theme::{palette, size, space};
 use crate::ui::UiEvent;
 use apple2_config::Settings;
 use egui::Context;
@@ -40,6 +43,16 @@ impl Page {
             Page::Sound => "Sound",
             Page::Slots => "Slots",
             Page::Advanced => "Advanced",
+        }
+    }
+
+    fn icon(self) -> Icon {
+        match self {
+            Page::Configuration => Icon::PageConfiguration,
+            Page::Input => Icon::PageInput,
+            Page::Sound => Icon::PageSound,
+            Page::Slots => Icon::PageSlots,
+            Page::Advanced => Icon::PageAdvanced,
         }
     }
 }
@@ -182,6 +195,11 @@ impl SettingsDialog {
         }
     }
 
+    fn turn_page(&mut self, by: usize) {
+        let at = Page::ALL.iter().position(|p| *p == self.page).unwrap_or(0);
+        self.page = Page::ALL[(at + by) % Page::ALL.len()];
+    }
+
     pub fn set_page(&mut self, page: Page) {
         self.page = page;
     }
@@ -245,47 +263,58 @@ impl SettingsDialog {
         if !self.open {
             return;
         }
-        let mut open = true;
-        let max_h = (ctx.available_rect().height() - 60.0).max(240.0);
-        egui::Window::new("Configuration")
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(true)
-            .default_width(520.0)
-            .max_height(max_h)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .enabled(self.sub.is_none() && self.confirm.is_none())
+        let buttons = [
+            (ButtonKind::Secondary, "Apply"),
+            (ButtonKind::Secondary, "Cancel"),
+            (ButtonKind::Primary, "OK"),
+        ];
+        let errors = self.errors.clone();
+        let answer = Dialog::new("Configuration", &buttons)
+            .fixed(size::SETTINGS)
+            .left(1)
+            .errors(&errors)
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    for p in Page::ALL {
-                        ui.selectable_value(&mut self.page, p, p.title());
-                    }
-                });
-                ui.separator();
-                egui::ScrollArea::vertical()
-                    .max_height((max_h - 240.0).max(160.0))
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        self.draw_page(ui, integer_scale, ev);
+                egui::SidePanel::left("settings-pages")
+                    .exact_width(size::NAV_WIDTH)
+                    .resizable(false)
+                    .frame(egui::Frame::new().fill(palette(ui.visuals()).rail))
+                    .show_inside(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.add_space(space::SM);
+                        for p in Page::ALL {
+                            let on = self.page == p;
+                            if list_item(ui, on, Some(p.icon()), p.title(), "").clicked() {
+                                self.page = p;
+                            }
+                        }
                     });
-                ui.separator();
-                for e in &self.errors {
-                    ui.colored_label(egui::Color32::from_rgb(230, 80, 60), e);
-                }
-                ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
-                        self.do_apply(true, ev);
-                    }
-                    if ui.button("Cancel").clicked() {
-                        self.open = false;
-                    }
-                    if ui.button("Apply").clicked() {
-                        self.do_apply(false, ev);
-                    }
-                });
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::new())
+                    .show_inside(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt(self.page.title())
+                            .auto_shrink(false)
+                            .show(ui, |ui| {
+                                egui::Frame::new().inner_margin(space::LG).show(ui, |ui| {
+                                    self.draw_page(ui, integer_scale, ev);
+                                });
+                            });
+                    });
             });
-        if !open {
-            self.open = false;
+        if self.sub.is_none() && self.confirm.is_none() {
+            use egui::{Key, Modifiers};
+            let turn = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
+            if turn(Modifiers::CTRL | Modifiers::SHIFT, Key::Tab) {
+                self.turn_page(Page::ALL.len() - 1);
+            } else if turn(Modifiers::CTRL, Key::Tab) {
+                self.turn_page(1);
+            }
+        }
+        match answer {
+            Answer::Open => {}
+            Answer::Button(0) => self.do_apply(false, ev),
+            Answer::Button(2) => self.do_apply(true, ev),
+            Answer::Button(_) | Answer::Dismissed => self.open = false,
         }
         self.draw_sub(ctx);
         self.draw_confirm(ctx, ev);
@@ -293,49 +322,42 @@ impl SettingsDialog {
 
     fn draw_confirm(&mut self, ctx: &Context, ev: &mut Vec<UiEvent>) {
         let Some(c) = &self.confirm else { return };
-        enum Answer {
-            Pending,
-            Yes,
-            No,
-        }
-        let mut answer = Answer::Pending;
-        let (title, text) = match c {
-            Confirm::Restart { reasons, .. } => {
-                let mut t = String::from("The emulator needs to restart as the hardware configuration has changed:\n\n");
-                for r in reasons {
-                    t.push_str(&format!(". {r}\n"));
-                }
-                t.push_str(
-                    "\nRestarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.\n\nAre you sure you want to do this?",
-                );
-                ("Configuration", t)
-            }
+        let (title, action, text) = match c {
+            Confirm::Restart { .. } => (
+                "Configuration",
+                "OK",
+                "The emulator needs to restart as the hardware configuration has changed:",
+            ),
             Confirm::ResetAll => (
                 "Reset Configuration",
-                "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.\n\nAre you sure you want to do this?".to_string(),
+                "OK",
+                "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.",
             ),
-            Confirm::ResetSlots => ("Slots", "Reset the cards of all slots to the defaults for this model?".to_string()),
+            Confirm::ResetSlots => (
+                "Slots",
+                "OK",
+                "Reset the cards of all slots to the defaults for this model?",
+            ),
         };
-        egui::Window::new(title)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .show(ctx, |ui| {
-                ui.set_max_width(420.0);
-                ui.label(text);
-                ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
-                        answer = Answer::Yes;
-                    }
-                    if ui.button("Cancel").clicked() {
-                        answer = Answer::No;
-                    }
-                });
-            });
+        let buttons = [
+            (ButtonKind::Secondary, "Cancel"),
+            (ButtonKind::Primary, action),
+        ];
+        let icon = Some((Icon::DlgWarning, Tone::Warning));
+        let answer = Dialog::question(title, icon, &buttons).show(ctx, |ui| {
+            ui.label(text);
+            if let Confirm::Restart { reasons, .. } = c {
+                data_block(ui, &reasons.join("\n"));
+                ui.label("Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.");
+            }
+            if !matches!(c, Confirm::ResetSlots) {
+                ui.label("Are you sure you want to do this?");
+            }
+        });
         match answer {
-            Answer::Pending => {}
-            Answer::No => self.confirm = None,
-            Answer::Yes => match self.confirm.take() {
+            Answer::Open => {}
+            Answer::Button(0) | Answer::Dismissed => self.confirm = None,
+            Answer::Button(_) => match self.confirm.take() {
                 Some(Confirm::Restart {
                     settings, close, ..
                 }) => {

@@ -2,6 +2,12 @@
 
 use super::model::{self, ModelChoice};
 use super::{Confirm, Page, SettingsDialog, Sub, AUX};
+use crate::icons::{self, Icon};
+use crate::theme::widgets::{
+    badge, caption, checkbox, field, form_row, hint, icon_button, keycap, notice, radio, section,
+    slider, Level,
+};
+use crate::theme::{font, palette, size, space};
 use crate::ui::UiEvent;
 use apple2_config::settings::{CloneKeyboard, DongleType, Joystick0Kind, Joystick1Kind, VideoType};
 use apple2_config::CardType;
@@ -21,6 +27,7 @@ pub const VIDEO_TYPES: [(VideoType, &str); 9] = [
     (VideoType::MonoWhite, "Monochrome (White)"),
 ];
 
+/// "Theme" drop-down of the interface.
 /// "Game I/O Connector" drop-down (PageAdvanced.cpp:48).
 pub const DONGLES: [(DongleType, &str); 7] = [
     (DongleType::Empty, "Empty"),
@@ -32,17 +39,50 @@ pub const DONGLES: [(DongleType, &str); 7] = [
     (DongleType::HaydenCompiler, "Hayden - Applesoft Compiler"),
 ];
 
-/// Framed group spanning the full width.
-pub fn group<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.group(|ui| {
-        ui.set_width(ui.available_width());
-        add(ui)
-    })
-    .inner
-}
-
 pub fn label_of<T: PartialEq + Copy>(items: &[(T, &'static str)], v: T) -> &'static str {
     items.iter().find(|(t, _)| *t == v).map_or("?", |(_, n)| *n)
+}
+
+/// Check boxes in two columns, each `(value, label)`.
+fn check_columns<const N: usize>(ui: &mut Ui, checks: [(&mut bool, &str); N]) {
+    ui.columns(2, |columns| {
+        for (i, (value, label)) in checks.into_iter().enumerate() {
+            checkbox(&mut columns[i % 2], value, label);
+        }
+    });
+}
+
+/// The marks of the speed slider under a rail of `width`.
+fn speed_scale(ui: &mut Ui, width: f32) {
+    let font = egui::FontId::monospace(font::LABEL);
+    let color = palette(ui.visuals()).text_muted;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 14.0), egui::Sense::hover());
+    let ends = ui.spacing().interact_size.y / 2.5;
+    let rail = rect.x_range().shrink(ends);
+    let span = (model::SPEED_MAX - model::SPEED_MIN) as f32;
+    for (tenths, text) in [
+        (model::SPEED_MIN, "0.5"),
+        (10, "1.0"),
+        (20, "2.0"),
+        (30, "3.0"),
+        (model::SPEED_MAX, "Fastest"),
+    ] {
+        let x = rail.min + rail.span() * (tenths - model::SPEED_MIN) as f32 / span;
+        ui.painter().text(
+            egui::pos2(x, rect.top()),
+            egui::Align2::CENTER_TOP,
+            text,
+            font.clone(),
+            color,
+        );
+    }
+}
+
+/// Controls that work only while `on`, and why.
+fn only_if<R>(ui: &mut Ui, on: bool, why: &str, add: impl FnOnce(&mut Ui) -> R) {
+    ui.add_enabled_ui(on, add)
+        .response
+        .on_disabled_hover_text(why);
 }
 
 /// Drop-down over `items`; true when the user picked something else.
@@ -81,6 +121,9 @@ pub fn browse_save(title: &str, file_name: &str) -> Option<PathBuf> {
         .save_file()
 }
 
+/// Room for the two buttons of a [`path_row`].
+const BROWSE_AND_CLEAR: f32 = 226.0;
+
 /// Path display + Browse... + clear. Returns true on change.
 pub fn path_row(
     ui: &mut Ui,
@@ -95,8 +138,8 @@ pub fn path_row(
         .unwrap_or_default();
     if ui
         .add(
-            egui::TextEdit::singleline(&mut text)
-                .desired_width(260.0)
+            field(egui::TextEdit::singleline(&mut text))
+                .desired_width((ui.available_width() - BROWSE_AND_CLEAR).max(120.0))
                 .hint_text("(none)"),
         )
         .changed()
@@ -104,7 +147,7 @@ pub fn path_row(
         *path = (!text.is_empty()).then(|| PathBuf::from(&text));
         changed = true;
     }
-    if ui.button("Browse...").clicked() {
+    if icon_button(ui, Icon::Folder, "Browse...").clicked() {
         if let Some(p) = browse_file(title, filter) {
             *path = Some(p);
             changed = true;
@@ -115,6 +158,58 @@ pub fn path_row(
         changed = true;
     }
     changed
+}
+
+/// One slot: its name, the card in it, its options and whether that changes the machine.
+struct SlotRow<'a> {
+    label: &'a str,
+    id: &'a str,
+    choices: Option<Vec<CardType>>,
+    current: CardType,
+    changed: bool,
+}
+
+impl SlotRow<'_> {
+    /// The card picked and whether the options were asked for.
+    fn show(self, ui: &mut Ui) -> (Option<CardType>, bool) {
+        ui.horizontal(|ui| {
+            let height = ui.spacing().interact_size.y;
+            ui.allocate_ui_with_layout(
+                egui::vec2(72.0, height),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_width(72.0);
+                    let p = palette(ui.visuals());
+                    let color = if self.changed { p.warn } else { p.text_muted };
+                    ui.label(egui::RichText::new(self.label).monospace().color(color));
+                },
+            );
+            let enabled = self.choices.is_some();
+            let items: Vec<(CardType, &'static str)> = self
+                .choices
+                .unwrap_or_else(|| vec![self.current])
+                .into_iter()
+                .map(|c| (c, model::card_name(c)))
+                .collect();
+            let mut card = self.current;
+            ui.spacing_mut().combo_width = 240.0;
+            let picked = ui
+                .add_enabled_ui(enabled, |ui| combo(ui, self.id, &items, &mut card))
+                .inner;
+            let options = ui
+                .add_enabled_ui(enabled && model::has_options(self.current), |ui| {
+                    icon_button(ui, Icon::Setup, "Options...")
+                })
+                .inner
+                .on_disabled_hover_text("This card has no options.")
+                .clicked();
+            if self.changed {
+                badge(ui, "Changed");
+            }
+            (picked.then_some(card), options)
+        })
+        .inner
+    }
 }
 
 impl SettingsDialog {
@@ -135,10 +230,8 @@ impl SettingsDialog {
 
     fn volume_slider(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
         let mut pos = model::volume_to_slider(self.draft.sound.master_volume);
-        if ui
-            .add(egui::Slider::new(&mut pos, 0..=model::VOLUME_MAX).show_value(false))
-            .changed()
-        {
+        let volume = egui::Slider::new(&mut pos, 0..=model::VOLUME_MAX).show_value(false);
+        if slider(ui, volume).changed() {
             self.draft.sound.master_volume = model::slider_to_volume(pos);
             ev.push(UiEvent::Volume(self.draft.sound.master_volume));
         }
@@ -147,8 +240,7 @@ impl SettingsDialog {
     // ---- Configuration -------------------------------------------------------------------
 
     fn page_configuration(&mut self, ui: &mut Ui, integer_scale: &mut bool, ev: &mut Vec<UiEvent>) {
-        ui.horizontal(|ui| {
-            ui.label("Model:");
+        form_row(ui, "Model:", |ui| {
             let mut choice = ModelChoice::of(self.draft.machine.model);
             let items: Vec<(ModelChoice, &'static str)> =
                 ModelChoice::ALL.iter().map(|c| (*c, c.label())).collect();
@@ -156,98 +248,109 @@ impl SettingsDialog {
                 let m = model::model_for_choice(choice, self.draft.machine.model);
                 model::set_model(&mut self.draft, m);
             }
-            ui.checkbox(&mut self.draft.misc.confirm_reboot, "Confirm reboot");
+            checkbox(ui, &mut self.draft.misc.confirm_reboot, "Confirm reboot");
         });
-        ui.horizontal(|ui| {
-            ui.label("Master Volume");
+        form_row(ui, "Master Volume", |ui| {
             self.volume_slider(ui, ev);
         });
-        ui.add_space(4.0);
 
-        group(ui, |ui| {
-            ui.strong("Video");
-            ui.horizontal(|ui| {
-                ui.label("Mode:");
+        section(ui, "Video", |ui| {
+            form_row(ui, "Mode:", |ui| {
                 combo(ui, "videotype", &VIDEO_TYPES, &mut self.draft.video.mode);
             });
-            ui.horizontal(|ui| {
-                let mono = self.draft.video.mode == VideoType::MonoCustom;
-                ui.add_enabled_ui(mono, |ui| {
-                    ui.label("Monochrome Color...");
+            let mono = self.draft.video.mode == VideoType::MonoCustom;
+            only_if(ui, mono, "Only for Monochrome (Custom).", |ui| {
+                form_row(ui, "Monochrome Color...", |ui| {
                     let mut c = model::rgb_to_array(self.draft.video.monochrome_rgb);
                     if ui.color_edit_button_srgb(&mut c).changed() {
                         self.draft.video.monochrome_rgb = model::array_to_rgb(c);
                     }
                 });
             });
-            ui.checkbox(&mut self.draft.video.half_scanlines, "50% Scan lines");
-            ui.checkbox(&mut self.draft.video.vertical_blend, "Vertical blend");
-            let mut hz50 =
-                self.draft.machine.refresh_rate == apple2_config::settings::RefreshRate::Hz50;
-            if ui.checkbox(&mut hz50, "50Hz video").changed() {
-                self.draft.machine.refresh_rate = if hz50 {
-                    apple2_config::settings::RefreshRate::Hz50
-                } else {
-                    apple2_config::settings::RefreshRate::Hz60
-                };
-            }
-            ui.checkbox(
-                &mut self.draft.video.fullscreen_show_subunit_status,
+            use apple2_config::settings::RefreshRate;
+            let was = self.draft.machine.refresh_rate == RefreshRate::Hz50;
+            let mut hz50 = was;
+            let video = &mut self.draft.video;
+            check_columns(
+                ui,
+                [
+                    (&mut video.half_scanlines, "50% Scan lines"),
+                    (&mut video.vertical_blend, "Vertical blend"),
+                    (&mut hz50, "50Hz video"),
+                    (
+                        &mut video.show_disk_leds,
+                        "Show Disk II status in the toolbar",
+                    ),
+                ],
+            );
+            checkbox(
+                ui,
+                &mut video.fullscreen_show_subunit_status,
                 "Full-Screen: Show drive/keyboard status",
             );
-            ui.checkbox(
-                &mut self.draft.video.show_disk_leds,
-                "Show Disk II status in the toolbar",
-            );
+            if hz50 != was {
+                self.draft.machine.refresh_rate = if hz50 {
+                    RefreshRate::Hz50
+                } else {
+                    RefreshRate::Hz60
+                };
+            }
         });
 
-        group(ui, |ui| {
-            ui.strong("Window and full screen");
-            ui.horizontal(|ui| {
-                ui.label("Window scale");
-                ui.add(egui::Slider::new(&mut self.draft.video.window_scale, 1..=4));
+        section(ui, "Window and full screen", |ui| {
+            form_row(ui, "Window scale", |ui| {
+                slider(
+                    ui,
+                    egui::Slider::new(&mut self.draft.video.window_scale, 1..=4),
+                );
             });
-            ui.checkbox(integer_scale, "Integer scaling");
-            ui.checkbox(
-                &mut self.draft.video.fullscreen,
-                "Start in full-screen mode",
-            );
-            ui.checkbox(
-                &mut self.draft.video.fullscreen_best_resolution,
-                "Full-screen: best resolution",
-            );
-            ui.checkbox(
-                &mut self.draft.video.multi_monitor,
-                "Full-screen across all monitors",
-            );
-            ui.checkbox(
-                &mut self.draft.video.alt_enter_toggles_fullscreen,
-                "Alt+Enter toggles full-screen",
+            let video = &mut self.draft.video;
+            check_columns(
+                ui,
+                [
+                    (integer_scale, "Integer scaling"),
+                    (&mut video.fullscreen, "Start in full-screen mode"),
+                    (
+                        &mut video.fullscreen_best_resolution,
+                        "Full-screen: best resolution",
+                    ),
+                    (&mut video.multi_monitor, "Full-screen across all monitors"),
+                    (
+                        &mut video.alt_enter_toggles_fullscreen,
+                        "Alt+Enter toggles full-screen",
+                    ),
+                ],
             );
         });
 
-        group(ui, |ui| {
-            ui.strong("Emulation Speed Control");
-            ui.checkbox(
+        section(ui, "Emulation Speed Control", |ui| {
+            checkbox(
+                ui,
                 &mut self.draft.storage.enhance_disk_speed,
                 "Enhanced floppy disk access speed (all drives)",
             );
-            ui.checkbox(
+            checkbox(
+                ui,
                 &mut self.draft.keyboard.scroll_lock_toggle,
                 "Scroll Lock acts as toggle for full-speed CPU",
             );
-            ui.radio_value(
+            radio(
+                ui,
                 &mut self.speed.authentic,
                 true,
                 "Use Authentic Machine Speed",
             );
-            ui.radio_value(
+            radio(
+                ui,
                 &mut self.speed.authentic,
                 false,
                 "Select Custom Speed (in MHz)",
             );
-            ui.add_enabled_ui(!self.speed.authentic, |ui| {
-                ui.add(
+            let width = ui.available_width() - 96.0;
+            only_if(ui, !self.speed.authentic, "Only at a custom speed.", |ui| {
+                ui.spacing_mut().slider_width = width;
+                slider(
+                    ui,
                     egui::Slider::new(&mut self.speed.custom, model::SPEED_MIN..=model::SPEED_MAX)
                         .custom_formatter(|v, _| model::speed_label(v as u32))
                         .custom_parser(|s| {
@@ -260,12 +363,7 @@ impl SettingsDialog {
                         }),
                 );
             });
-            ui.horizontal(|ui| {
-                ui.weak("0.5");
-                ui.weak("   1.0");
-                ui.weak("   2.0");
-                ui.weak("   ...   Fastest");
-            });
+            speed_scale(ui, width);
         });
 
         if ui.button("Reset all to Default").clicked() {
@@ -277,8 +375,7 @@ impl SettingsDialog {
 
     fn page_input(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
         let mouse_card = model::has_mouse_card(&self.draft);
-        group(ui, |ui| {
-            ui.strong("Joystick Control");
+        section(ui, "Joystick Control", |ui| {
             let j0: Vec<(Joystick0Kind, &'static str)> =
                 model::joystick0_choices(self.draft.joystick.joystick1, mouse_card)
                     .into_iter()
@@ -289,58 +386,69 @@ impl SettingsDialog {
                     .into_iter()
                     .map(|k| (k, model::joystick1_label(k)))
                     .collect();
-            ui.horizontal(|ui| {
-                ui.label("Joystick 1:");
+            form_row(ui, "Joystick 1:", |ui| {
                 combo(ui, "joy0", &j0, &mut self.draft.joystick.joystick0);
             });
-            ui.horizontal(|ui| {
-                ui.label("Joystick 2:");
+            form_row(ui, "Joystick 2:", |ui| {
                 combo(ui, "joy1", &j1, &mut self.draft.joystick.joystick1);
             });
-            ui.horizontal(|ui| {
-                ui.label("X-trim:");
+            form_row(ui, "X-trim:", |ui| {
                 ui.add(egui::DragValue::new(&mut self.draft.joystick.pdl_x_trim).range(-128..=127));
                 ui.label("Y-trim:");
                 ui.add(egui::DragValue::new(&mut self.draft.joystick.pdl_y_trim).range(-128..=127));
             });
             let cursors = model::cursor_control_enabled(&self.draft);
             let centering = model::centering_enabled(&self.draft);
-            ui.add_enabled(
+            only_if(
+                ui,
                 cursors,
-                egui::Checkbox::new(
-                    &mut self.draft.joystick.cursor_control,
-                    "Allow cursor keys to be read from keyboard",
-                ),
+                "Only when a joystick uses the cursor keys.",
+                |ui| {
+                    checkbox(
+                        ui,
+                        &mut self.draft.joystick.cursor_control,
+                        "Allow cursor keys to be read from keyboard",
+                    )
+                },
             );
-            ui.checkbox(&mut self.draft.joystick.swap_buttons, "Swap 0/1");
+            checkbox(ui, &mut self.draft.joystick.swap_buttons, "Swap 0/1");
             let mut af = model::autofire_all(self.draft.joystick.autofire);
-            if ui.checkbox(&mut af, "Auto-fire (all 3 buttons)").changed() {
+            if checkbox(ui, &mut af, "Auto-fire (all 3 buttons)").changed() {
                 model::set_autofire_all(&mut self.draft, af);
             }
-            ui.add_enabled(
+            only_if(
+                ui,
                 centering,
-                egui::Checkbox::new(
-                    &mut self.draft.joystick.centering,
-                    "Keyboard auto-centering",
-                ),
+                "Only when a joystick uses the keyboard.",
+                |ui| {
+                    checkbox(
+                        ui,
+                        &mut self.draft.joystick.centering,
+                        "Keyboard auto-centering",
+                    )
+                },
             );
-            ui.checkbox(&mut self.draft.joystick.shift_key_mod, "SHIFT key mod");
-            ui.checkbox(
+            checkbox(ui, &mut self.draft.joystick.shift_key_mod, "SHIFT key mod");
+            checkbox(
+                ui,
                 &mut self.draft.joystick.hook_alt_keys,
                 "Alt keys are joystick buttons 0 and 1",
             );
         });
-        group(ui, |ui| {
-            ui.strong("Keyboard");
-            ui.checkbox(&mut self.draft.keyboard.caps_lock, "Caps Lock on at start");
-            ui.checkbox(
+        section(ui, "Keyboard", |ui| {
+            checkbox(
+                ui,
+                &mut self.draft.keyboard.caps_lock,
+                "Caps Lock on at start",
+            );
+            checkbox(
+                ui,
                 &mut self.draft.keyboard.altgr_sends_char,
                 "AltGr sends characters",
             );
             let clone = self.draft.machine.model.is_clone();
-            ui.add_enabled_ui(clone, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label("Pravets / TK3000 keyboard:");
+            only_if(ui, clone, "Only for clone models.", |ui| {
+                form_row(ui, "Pravets / TK3000 keyboard:", |ui| {
                     let items = [
                         (CloneKeyboard::Auto, "Automatic"),
                         (CloneKeyboard::Latin, "Latin"),
@@ -355,101 +463,100 @@ impl SettingsDialog {
                 });
             });
         });
-        ui.horizontal(|ui| {
-            if ui.button("Paste From Clipboard").clicked() {
-                ev.push(UiEvent::Paste);
-            }
-            ui.label("(Shift+Insert during emulation)");
+        section(ui, "Clipboard", |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("Paste From Clipboard").clicked() {
+                    ev.push(UiEvent::Paste);
+                }
+                hint(ui, "(Shift+Insert during emulation)");
+            });
         });
     }
 
     // ---- Sound ---------------------------------------------------------------------------
 
     fn page_sound(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
-        ui.horizontal(|ui| {
-            ui.label("Speaker / master volume");
-            self.volume_slider(ui, ev);
+        section(ui, "Output", |ui| {
+            form_row(ui, "Speaker / master volume", |ui| {
+                self.volume_slider(ui, ev);
+            });
+            checkbox(ui, &mut self.draft.sound.disable_sound, "Disable all sound");
+            checkbox(
+                ui,
+                &mut self.draft.sound.disable_mockingboard,
+                "Disable Mockingboard, Phasor, MegaAudio and SD Music output",
+            );
+            checkbox(
+                ui,
+                &mut self.draft.sound.enable_speech,
+                "Enable speech (SSI263 / SC-01) output",
+            );
         });
-        ui.checkbox(&mut self.draft.sound.disable_sound, "Disable all sound");
-        ui.checkbox(
-            &mut self.draft.sound.disable_mockingboard,
-            "Disable Mockingboard, Phasor, MegaAudio and SD Music output",
-        );
-        ui.checkbox(
-            &mut self.draft.sound.enable_speech,
-            "Enable speech (SSI263 / SC-01) output",
-        );
-        ui.add_space(6.0);
-        ui.weak("Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the \"...\" button.");
+        notice(ui, Level::Info, "Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the \"...\" button.");
     }
 
     // ---- Slots ---------------------------------------------------------------------------
 
     fn page_slots(&mut self, ui: &mut Ui) {
         let m = self.draft.machine.model;
-        group(ui, |ui| {
-            ui.strong("Slots");
-            egui::Grid::new("slots")
-                .num_columns(3)
-                .spacing([8.0, 6.0])
-                .show(ui, |ui| {
-                    for slot in 0..8 {
-                        let types = model::current_types(&self.draft);
-                        ui.label(format!("Slot {slot}:"));
-                        match model::slot_choices(slot, m, &types) {
-                            None => {
-                                ui.add_enabled_ui(false, |ui| {
-                                    egui::ComboBox::from_id_salt(("slot", slot))
-                                        .selected_text(model::card_name(types[0]))
-                                        .show_ui(ui, |_| {});
-                                });
-                                ui.add_enabled(false, egui::Button::new("..."));
-                            }
-                            Some(choices) => {
-                                let mut cur = types[slot];
-                                let items: Vec<(CardType, &'static str)> =
-                                    choices.iter().map(|c| (*c, model::card_name(*c))).collect();
-                                if combo(ui, &format!("slot{slot}"), &items, &mut cur) {
-                                    model::set_slot_card(&mut self.draft, slot, cur);
-                                }
-                                let has = model::has_options(self.draft.slots.0[slot].card_type());
-                                if ui.add_enabled(has, egui::Button::new("...")).clicked() {
-                                    self.open_sub(slot);
-                                }
-                            }
-                        }
-                        ui.end_row();
+        let changes = model::restart_reasons(&self.original, &self.draft).len();
+        ui.horizontal(|ui| {
+            caption(ui, "Slots");
+            if changes > 0 {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let warn = palette(ui.visuals()).warn;
+                    let text = format!("{changes} change(s) restart the machine when applied");
+                    ui.label(egui::RichText::new(text).small().color(warn));
+                    if let Some(i) = icons::image(ui.ctx(), Icon::DlgWarning, size::SMALL_ICON) {
+                        ui.add(i.tint(warn));
                     }
-                    ui.label("Slot Aux:");
-                    match model::aux_choices(m) {
-                        None => {
-                            ui.add_enabled_ui(false, |ui| {
-                                egui::ComboBox::from_id_salt("slotaux")
-                                    .selected_text("Empty")
-                                    .show_ui(ui, |_| {});
-                            });
-                            ui.add_enabled(false, egui::Button::new("..."));
-                        }
-                        Some(choices) => {
-                            let mut cur = self.draft.aux.card.card_type();
-                            let items: Vec<(CardType, &'static str)> =
-                                choices.iter().map(|c| (*c, model::card_name(*c))).collect();
-                            if combo(ui, "slotaux", &items, &mut cur) {
-                                model::set_aux_card(&mut self.draft, cur);
-                            }
-                            let has = model::has_options(self.draft.aux.card.card_type());
-                            if ui.add_enabled(has, egui::Button::new("...")).clicked() {
-                                self.open_sub(AUX);
-                            }
-                        }
-                    }
-                    ui.end_row();
                 });
-            if ui.button("Reset to Default").clicked() {
-                self.confirm = Some(Confirm::ResetSlots);
             }
         });
-        ui.weak("Changing cards, the model, the CPU or the video refresh rate restarts the emulator when applied.");
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            for slot in 0..8 {
+                let types = model::current_types(&self.draft);
+                let (picked, options) = SlotRow {
+                    label: &format!("SLOT {slot}"),
+                    id: &format!("slot{slot}"),
+                    choices: model::slot_choices(slot, m, &types),
+                    current: types[slot],
+                    changed: self.draft.slots.0[slot] != self.original.slots.0[slot],
+                }
+                .show(ui);
+                if let Some(card) = picked {
+                    model::set_slot_card(&mut self.draft, slot, card);
+                }
+                if options {
+                    self.open_sub(slot);
+                }
+            }
+            let choices = model::aux_choices(m);
+            let current = if choices.is_some() {
+                self.draft.aux.card.card_type()
+            } else {
+                CardType::Empty
+            };
+            let (picked, options) = SlotRow {
+                label: "SLOT AUX",
+                id: "slotaux",
+                choices,
+                current,
+                changed: self.draft.aux.card != self.original.aux.card,
+            }
+            .show(ui);
+            if let Some(card) = picked {
+                model::set_aux_card(&mut self.draft, card);
+            }
+            if options {
+                self.open_sub(AUX);
+            }
+        });
+        if ui.button("Reset to Default").clicked() {
+            self.confirm = Some(Confirm::ResetSlots);
+        }
+        hint(ui, "Changing cards, the model, the CPU or the video refresh rate restarts the emulator when applied.");
     }
 
     pub(super) fn open_sub(&mut self, slot: usize) {
@@ -469,10 +576,9 @@ impl SettingsDialog {
     // ---- Advanced ------------------------------------------------------------------------
 
     fn page_advanced(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
-        group(ui, |ui| {
-            ui.strong("Save State");
+        section(ui, "Save State", |ui| {
+            ui.label("Filename:");
             ui.horizontal(|ui| {
-                ui.label("Filename:");
                 path_row(
                     ui,
                     "Save state file",
@@ -480,37 +586,38 @@ impl SettingsDialog {
                     Some(("Save states", &["aws.yaml", "yaml", "json"])),
                 );
             });
-            ui.checkbox(
+            checkbox(
+                ui,
                 &mut self.draft.storage.save_state_on_exit,
                 "Save state on exit",
             );
             ui.horizontal(|ui| {
-                if ui.button("Save State").clicked() {
+                if icon_button(ui, Icon::SaveState, "Save State").clicked() {
                     self.state_action(crate::actions::Action::SaveState, ev);
                 }
-                ui.label("(F11 during emulation)");
-            });
-            ui.horizontal(|ui| {
-                if ui.button("Load State").clicked() {
+                keycap(ui, "F11").on_hover_text("F11 during emulation");
+                ui.add_space(space::LG);
+                if icon_button(ui, Icon::LoadState, "Load State").clicked() {
                     self.state_action(crate::actions::Action::LoadState, ev);
                 }
-                ui.label("(F12 during emulation)");
+                keycap(ui, "F12").on_hover_text("F12 during emulation");
             });
         });
-        ui.horizontal(|ui| {
-            ui.label("CiderPress path:");
-            path_row(
-                ui,
-                "CiderPress",
-                &mut self.draft.storage.ciderpress_path,
-                None,
-            );
+        section(ui, "Machine", |ui| self.machine_options(ui));
+        section(ui, "Tools", |ui| {
+            form_row(ui, "CiderPress path:", |ui| {
+                let path = &mut self.draft.storage.ciderpress_path;
+                path_row(ui, "CiderPress", path, None);
+            });
+            self.tool_buttons(ui, ev);
         });
-        ui.separator();
+        section(ui, "Files", |ui| self.file_options(ui));
+    }
+
+    fn machine_options(&mut self, ui: &mut Ui) {
         let model_now = self.draft.machine.model;
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(model_now.is_clone(), |ui| {
-                ui.label("Clone:");
+        only_if(ui, model_now.is_clone(), "Only for clone models.", |ui| {
+            form_row(ui, "Clone:", |ui| {
                 let mut cur = model_now;
                 let items: Vec<(apple2_core::Model, &'static str)> = model::CLONES.to_vec();
                 if combo(ui, "clone", &items, &mut cur) {
@@ -522,18 +629,20 @@ impl SettingsDialog {
             model_now,
             apple2_core::Model::Apple2 | apple2_core::Model::Apple2Plus
         );
-        ui.add_enabled(
-            ii,
-            egui::Checkbox::new(
+        only_if(ui, ii, "Apple ][ and ][+ only.", |ui| {
+            checkbox(
+                ui,
                 &mut self.draft.machine.freeze_f8_rom,
                 "The Freeze's non-autostart F8 rom (Apple ][ or ][+ only)",
-            ),
-        );
-        ui.horizontal(|ui| {
-            ui.label("Game I/O Connector:");
+            )
+        });
+        form_row(ui, "Game I/O Connector:", |ui| {
             combo(ui, "gameio", &DONGLES, &mut self.draft.joystick.dongle);
         });
-        ui.checkbox(&mut self.draft.machine.no_slot_clock, "No-Slot clock");
+        checkbox(ui, &mut self.draft.machine.no_slot_clock, "No-Slot clock");
+    }
+
+    fn tool_buttons(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
         ui.horizontal(|ui| {
             if ui
                 .button("Benchmark Emulator")
@@ -555,58 +664,61 @@ impl SettingsDialog {
             }
         });
         if !self.import_note.is_empty() {
-            ui.label(&self.import_note);
+            notice(ui, Level::Info, &self.import_note);
         }
-        ui.separator();
+    }
+
+    fn file_options(&mut self, ui: &mut Ui) {
         ui.collapsing("Custom ROMs", |ui| {
             let rom = Some(("ROM images", &["rom", "bin"][..]));
-            ui.horizontal(|ui| {
-                ui.label("System ROM (16K or 12K):");
+            form_row(ui, "System ROM (16K or 12K):", |ui| {
                 path_row(ui, "System ROM", &mut self.draft.machine.custom_rom, rom);
             });
             // `[roms]` entry of the selected model: used when no `-rom` file is set above.
             let m = self.draft.machine.model;
             if let Some(entry) = self.draft.roms.system_for_mut(m) {
-                ui.horizontal(|ui| {
-                    ui.label(format!(
-                        "System ROM for this model ({}K):",
-                        m.system_rom().map_or(0, |r| r.len() / 1024)
-                    ));
+                let size = m.system_rom().map_or(0, |r| r.len() / 1024);
+                form_row(ui, &format!("System ROM for this model ({size}K):"), |ui| {
                     path_row(ui, "System ROM for this model", entry, rom);
                 });
             }
-            ui.horizontal(|ui| {
-                ui.label("F8 ROM (2K):");
+            form_row(ui, "F8 ROM (2K):", |ui| {
                 path_row(ui, "F8 ROM", &mut self.draft.machine.custom_f8_rom, rom);
             });
-            ui.horizontal(|ui| {
-                ui.label("Video ROM:");
+            form_row(ui, "Video ROM:", |ui| {
                 path_row(ui, "Video ROM", &mut self.draft.machine.video_rom, rom);
             });
-            ui.horizontal(|ui| {
-                ui.label("Boot sector:");
+            form_row(ui, "Boot sector:", |ui| {
                 path_row(ui, "Boot sector", &mut self.draft.machine.boot_sector, None);
             });
-            ui.horizontal(|ui| {
-                ui.label("Memory power-on pattern:");
+            form_row(ui, "Memory power-on pattern:", |ui| {
                 ui.add(
                     egui::DragValue::new(&mut self.draft.machine.memory_clear_type).range(0..=7),
                 );
             });
-            ui.weak("ROM and pattern changes restart the emulator when applied.");
+            hint(
+                ui,
+                "ROM and pattern changes restart the emulator when applied.",
+            );
         });
         ui.collapsing("New disk images", |ui| {
             ui.label("Files copied onto new ProDOS disks:");
-            ui.checkbox(
+            checkbox(
+                ui,
                 &mut self.draft.storage.new_disk_copy_bitsy_boot,
                 "BITSY.BOOT",
             );
-            ui.checkbox(
+            checkbox(
+                ui,
                 &mut self.draft.storage.new_disk_copy_bitsy_bye,
                 "QUIT.SYSTEM (Bitsy Bye)",
             );
-            ui.checkbox(&mut self.draft.storage.new_disk_copy_basic, "BASIC.SYSTEM");
-            ui.checkbox(&mut self.draft.storage.new_disk_copy_prodos, "PRODOS");
+            checkbox(
+                ui,
+                &mut self.draft.storage.new_disk_copy_basic,
+                "BASIC.SYSTEM",
+            );
+            checkbox(ui, &mut self.draft.storage.new_disk_copy_prodos, "PRODOS");
         });
     }
 
