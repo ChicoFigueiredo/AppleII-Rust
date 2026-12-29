@@ -240,6 +240,7 @@ dependencies = [
  "apple2-printer",
  "apple2-roms",
  "apple2-storage",
+ "flate2",
  "if-addrs",
  "pcap",
  "serialport",

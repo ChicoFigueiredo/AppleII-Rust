@@ -1,0 +1,46 @@
+diff --git a/bios/quit.asm b/bios/quit.asm
+index 2088a36..7c5fa8d 100644
+--- a/bios/quit.asm
++++ b/bios/quit.asm
+@@ -97,8 +97,7 @@ WAIT_BOOT:
+         DW      0000H           ;Offset 0
+         DW      0000H           ;Segment 0
+ 
+-MSG_QUIT DB     'Returning to ProDOS...',0DH,0AH
+-        DB      'Press any key at the Apple II to restart MS-DOS.',0DH,0AH,'$'
++MSG_QUIT DB     'Leaving MS-DOS...',0DH,0AH,'$'
+ 
+ CODE    ENDS
+         END     START
+diff --git a/bridge/bridge.s b/bridge/bridge.s
+index 641a362..4eed91a 100644
+--- a/bridge/bridge.s
++++ b/bridge/bridge.s
+@@ -242,10 +242,9 @@ PATH_TABLE:
+         .byte   16              ; Length
+         .byte   "/MSDOS/MSDOS.HDD"
+         .res    MAX_PATH - 16
+-; Slot 3 (DOS drive D:) default = /MSDOS/SOURCE.HDD
+-        .byte   17              ; Length
+-        .byte   "/MSDOS/SOURCE.HDD"
+-        .res    MAX_PATH - 17
++; Slot 3 (DOS drive D:) default = unconfigured
++        .byte   0
++        .res    MAX_PATH
+ ; Slot 4 (DOS drive E:) default = unconfigured
+         .byte   0
+         .res    MAX_PATH
+@@ -3584,11 +3583,11 @@ MSG_NODRV:
+ 
+ MSG_QUIT:
+         .byte   $0D
+-        .asciiz "Returning to ProDOS..."
++        .asciiz "Closing files..."
+ 
+ MSG_RESET:
+         .byte   $0D
+-        .asciiz "Reset - returning to ProDOS..."
++        .asciiz "Reset - closing files..."
+ 
+ MSG_DRIVES:
+         .byte   $0D
