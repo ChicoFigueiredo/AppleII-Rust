@@ -37,20 +37,22 @@ fn disc_path() -> Option<PathBuf> {
         })
 }
 
-/// Types a line one character at a time: CP/M and dBase poll the keyboard and drop keys that
-/// arrive in bursts (a whole-line paste loses characters).
-fn type_slow(r: &mut Rig, line: &str) {
-    for ch in line.chars().chain(['\r']) {
-        while !r.machine.paste(&ch.to_string()) {
-            r.frames(1);
-        }
-        r.frames(4);
+/// Pastes `text` whole: each key waits until CP/M or dBase asks for it (#109).
+fn paste(r: &mut Rig, text: &str) {
+    while !r.machine.paste(text) {
+        r.frames(1);
     }
+    r.frames(4);
 }
 
-/// Types `line`, lets the system settle and checks `expect` appears on the 40-column screen.
+/// Pastes `line` and RETURN, then checks `expect` appears on the screen.
 fn step(r: &mut Rig, line: &str, expect: &str) {
-    type_slow(r, line);
+    paste(r, &format!("{line}\r"));
+    wait_for(r, line, expect);
+}
+
+/// Lets the system settle and checks `expect` appears on the 40-column screen.
+fn wait_for(r: &mut Rig, line: &str, expect: &str) {
     for _ in 0..40 {
         r.frames(10);
         let seen = text_screen(&r.machine).iter().any(|l| {
@@ -112,8 +114,9 @@ fn dbase_ii_cpm_lst_prints_one_job_with_text_layer_and_pdf() {
     step(&mut r, "CIDADE,C,10", "003");
     step(&mut r, "VALOR,N,7,2", "004");
     step(&mut r, "", "INPUT DATA NOW");
-    step(&mut r, "Y", "RECORD # 00001");
-    // Numeric field of width 7 advances by itself when full; the others end with RETURN.
+    paste(&mut r, "Y"); // a single key answers: a RETURN would end the data entry
+    wait_for(&mut r, "Y", "RECORD # 00001");
+    // The numeric field (width 7) advances by itself when full; the others end with RETURN.
     for (i, rec) in [
         ("MARIA SILVA", "CAMPINAS", "0123.45"),
         ("JOAO LIMA", "CURITIBA", "0009.90"),
@@ -123,9 +126,8 @@ fn dbase_ii_cpm_lst_prints_one_job_with_text_layer_and_pdf() {
     .enumerate()
     {
         let next = format!("RECORD # {:05}", i + 2);
-        type_slow(&mut r, rec.0);
-        type_slow(&mut r, rec.1);
-        step(&mut r, rec.2, &next);
+        paste(&mut r, &format!("{}\r{}\r{}", rec.0, rec.1, rec.2));
+        wait_for(&mut r, rec.0, &next);
     }
     step(&mut r, "", ".");
     step(&mut r, "USE TESTE", "USE TESTE");
