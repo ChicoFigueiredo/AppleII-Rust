@@ -15,6 +15,8 @@
 //! - `run <frames>`: runs frames; `key <name>`: one key (a character, `RET`, `ESC`, `SPACE`,
 //!   `TAB`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `DEL`, `CTRL-x`), then the key gap;
 //! - `type <text>`: each character as a key, one key gap apart;
+//! - `paste <text>`: pastes the text at once, as Shift+Insert does (`\r` is RETURN, `\^X` is
+//!   CTRL-X);
 //! - `gap <frames>`: key gap (default 6; slow CP/M programs lose keys below about 20);
 //! - `caps on|off`: the Apple Caps Lock (on after power up);
 //! - `insert <drive> <path>`: swaps a disk after boot;
@@ -33,8 +35,7 @@
 use apple2_config::card::{PrinterDestination, PrinterProfile, PrinterSpec, PrinterTransport};
 use apple2_config::{Settings, SlotCardSpec};
 use apple2_core::keyboard::NavKey;
-use apple2_core::text_screen::{decode_char, row_address, text_screen, COLS, ROWS};
-use apple2_core::Machine;
+use apple2_core::text_screen::text_screen;
 use apple2_hostio::capture_channel;
 use apple2_printer::capture::CaptureEvent;
 use apple2_rust_shell::backend::DefaultBackend;
@@ -44,21 +45,28 @@ use apple2_rust_shell::keymap::KeyEvent;
 use apple2_rust_shell::screenshot::save_png;
 use std::path::PathBuf;
 
-/// The text screen, interleaving main and aux memory in 80 columns.
-fn screen(m: &Machine) -> Vec<String> {
-    let v = &m.board().video;
-    if !v.col80 {
-        return text_screen(m);
+/// `\r` to RETURN and `\^X` to CTRL-X.
+fn unescape(s: &str) -> String {
+    let mut out = String::new();
+    let mut parts = s.split('\\');
+    out.push_str(parts.next().unwrap_or(""));
+    for p in parts {
+        match p.as_bytes() {
+            [b'r', ..] => {
+                out.push('\r');
+                out.push_str(&p[1..]);
+            }
+            [b'^', c, ..] if c.is_ascii() => {
+                out.push(char::from(c & 0x1F));
+                out.push_str(&p[2..]);
+            }
+            _ => {
+                out.push('\\');
+                out.push_str(p);
+            }
+        }
     }
-    (0..ROWS)
-        .map(|r| {
-            let base = row_address(r);
-            let code = |a| decode_char(a, true, v.altcharset);
-            (0..COLS as u16)
-                .flat_map(|c| [code(m.peek_aux(base + c)), code(m.peek_main(base + c))])
-                .collect()
-        })
-        .collect()
+    out
 }
 
 fn main() -> Result<(), String> {
@@ -218,9 +226,12 @@ fn main() -> Result<(), String> {
                     frames(e, gap);
                 }
             }
+            "paste" => {
+                e.apply(Command::Paste(unescape(arg)));
+            }
             "shot" => save_png(&out.join(format!("{arg}.png")), &e.redraw_now().clone())?,
             "text" => {
-                for l in screen(&e.machine) {
+                for l in text_screen(&e.machine) {
                     println!("{l}");
                 }
             }
@@ -232,7 +243,7 @@ fn main() -> Result<(), String> {
             }
             "wait" => {
                 let mut left = 3600;
-                while !screen(&e.machine).iter().any(|l| l.contains(arg)) {
+                while !text_screen(&e.machine).iter().any(|l| l.contains(arg)) {
                     if left == 0 {
                         println!("TIMEOUT waiting for {arg:?}");
                         break;

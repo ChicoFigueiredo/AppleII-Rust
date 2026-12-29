@@ -130,3 +130,61 @@ fn state_roundtrip_keeps_z80_registers_and_owner() {
         .unwrap();
     assert_eq!(a, 0x99);
 }
+
+/// Z80 program at Apple `$1000` behaving as a CP/M application: it waits for a key in a loop,
+/// stores it at Apple `$1200`, then works for a while checking the keyboard and throwing away
+/// whatever it finds, before waiting again (#109). With `waits` false it never waits in a loop:
+/// it only polls between long delays.
+fn start_cpm_like_reader(m: &mut Machine, waits: bool) {
+    #[rustfmt::skip]
+    let mut code = [
+        0x21, 0x00, 0x02, //       LD HL,$0200
+        0x3A, 0x00, 0xE0, // wait: LD A,($C000)
+        0xB7, //                   OR A
+        0xF2, 0x03, 0x00, //       JP P,wait
+        0x32, 0x10, 0xE0, //       LD ($C010),A
+        0xE6, 0x7F, //             AND $7F
+        0x77, 0x23, //             LD (HL),A : INC HL
+        0x0E, 0x14, //             LD C,20
+        0x3A, 0x00, 0xE0, // busy: LD A,($C000)
+        0x32, 0x10, 0xE0, //       LD ($C010),A    ; flush
+        0x06, 0x00, 0x10, 0xFE, // delay
+        0x0D, 0x20, 0xF3, //       DEC C : JR NZ,busy
+        0x18, 0xE1, //             JR wait
+    ];
+    if !waits {
+        // JP P goes to a delay at $0022 instead of straight back to the read.
+        code[8] = 0x22;
+    }
+    load(m, 0x1000, &code);
+    load(m, 0x1022, &[0x06, 0x00, 0x10, 0xFE, 0x18, 0xDB]); // delay : JR wait
+    start_6502(m, &[0x8D, 0x00, 0xC4]);
+}
+
+fn stored(m: &Machine, n: u16) -> String {
+    (0..n).map(|i| char::from(m.peek(0x1200 + i))).collect()
+}
+
+#[test]
+fn paste_waits_for_a_z80_program_to_ask_for_each_key() {
+    let mut m = machine();
+    start_cpm_like_reader(&mut m, true);
+    m.run_cycles(1000);
+    let text = "HELLO, WORLD\r";
+    assert!(m.paste(text));
+    m.run_cycles(3000); // the program is busy with the first key
+    m.key_press(b'X'); // typed during a paste: ignored, as in AppleWin
+    m.run_cycles(1_000_000);
+    assert_eq!(stored(&m, text.len() as u16), text);
+    assert_eq!(m.peek(0x1200 + text.len() as u16), 0);
+}
+
+#[test]
+fn paste_reaches_a_z80_program_that_never_waits_in_a_loop() {
+    let mut m = machine();
+    start_cpm_like_reader(&mut m, false);
+    m.run_cycles(1000);
+    assert!(m.paste("AB"));
+    m.run_cycles(11_000_000);
+    assert_eq!(stored(&m, 2), "AB");
+}
