@@ -839,7 +839,7 @@ mod tests {
                 Z80,
                 // Card modules AppleWin does not have, in registry order.
                 Module("themill"),
-                Module("applicard")
+                Module("applicard"),
             ]
         );
     }

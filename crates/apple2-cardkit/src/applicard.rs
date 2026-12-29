@@ -16,7 +16,7 @@ pub static APPLICARD: Module = Module {
     card_names: &["Appli-Card"],
     cli_names: &["applicard"],
     slots: Slots::PERIPHERAL,
-    unique: Unique::No,
+    unique: Unique::Machine,
     listed: true,
     options: &[],
     roms: &[RomDesc {
