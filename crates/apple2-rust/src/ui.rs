@@ -11,6 +11,7 @@ use crate::toolbar::{self, Button};
 use crate::video::Frame;
 use apple2_config::Settings;
 use egui::{Color32, Context, Rect, TextureHandle, TextureOptions, Vec2};
+use std::time::{Duration, Instant};
 
 /// Toolbar icon / LED sizes in points (rasterised at the current pixels-per-point).
 const ICON_POINTS: f32 = 40.0;
@@ -56,6 +57,8 @@ pub struct UiState {
     /// Where the Drive 1 / Drive 2 buttons were drawn (drag-and-drop targets).
     pub drive_rects: [Option<Rect>; 2],
     pub message: String,
+    /// Save / load state confirmation drawn over the screen: text, is an error, when shown.
+    notice: Option<(String, bool, Instant)>,
     pub drive_menu: Option<usize>,
     /// The "Are you sure you want to reboot?" box is open (GH#183).
     pub confirm_reboot: bool,
@@ -99,6 +102,7 @@ impl UiState {
             screen_rect: None,
             drive_rects: [None; 2],
             message: String::new(),
+            notice: None,
             drive_menu: None,
             confirm_reboot: false,
             benchmark_report: None,
@@ -138,6 +142,9 @@ impl UiState {
                 .show(ctx, |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
                     for b in Button::ALL {
+                        self.button(ui, b, status, &mut ev);
+                    }
+                    for b in [Button::SaveState, Button::LoadState] {
                         self.button(ui, b, status, &mut ev);
                     }
                     if self.printer_available {
@@ -201,6 +208,7 @@ impl UiState {
             &mut ev,
         );
         self.settings.show(ctx, &mut self.integer_scale, &mut ev);
+        self.notice_area(ctx);
         self.reboot_window(ctx, &mut ev);
         self.benchmark_window(ctx);
         for e in &ev {
@@ -279,6 +287,37 @@ impl UiState {
                 });
             });
         });
+    }
+
+    pub fn show_notice(&mut self, text: String, error: bool) {
+        self.notice = Some((text, error, Instant::now()));
+    }
+
+    fn notice_area(&mut self, ctx: &Context) {
+        let Some((text, error, at)) = &self.notice else {
+            return;
+        };
+        let hold = Duration::from_secs(if *error { 8 } else { 4 });
+        let Some(left) = hold.checked_sub(at.elapsed()) else {
+            self.notice = None;
+            return;
+        };
+        egui::Area::new(egui::Id::new("state-notice"))
+            .anchor(egui::Align2::CENTER_TOP, [0.0, 8.0])
+            .order(egui::Order::Foreground)
+            .interactable(false)
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_max_width(ctx.screen_rect().width() * 0.8);
+                    let color = if *error {
+                        ui.visuals().error_fg_color
+                    } else {
+                        ui.visuals().strong_text_color()
+                    };
+                    ui.add(egui::Label::new(egui::RichText::new(text).color(color)).wrap());
+                });
+            });
+        ctx.request_repaint_after(left);
     }
 
     /// F2 / the Run button (WinFrame.cpp:1440, 1997-2010): unless "Confirm reboot" is off, ask

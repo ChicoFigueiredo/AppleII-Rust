@@ -88,7 +88,7 @@ Limitações: o ThunderClock Plus existe na biblioteca, mas não há como escolh
 - **Formato de configuração.** O AppleWin guarda a configuração no Registro do Windows (ou num INI no Linux). Este programa usa um arquivo TOML. O módulo `apple2-config` sabe importar um `.reg` e um INI do AppleWin; a interface ainda não oferece um comando de importação.
 - **`-conf arquivo`**: um `.ini` ou `.reg` do AppleWin é importado na partida; qualquer outro arquivo é lido e gravado como `settings.toml` alternativo. `-current-dir`, `-load-state`, `-screenshot-and-exit` (grava um PNG e sai) e `-debugger-auto-run` funcionam. `-power-on` é aceito (o programa já inicia em execução, sem tela de logo).
 - **`--help`, `-h` e `--version`** imprimem o texto e saem.
-- **Save-state.** F11 e F12 abrem o seletor de arquivos, como no AppleWin, e usam o formato `.aws.yaml` do AppleWin (padrão `SaveState.aws.yaml` no diretório atual, ou o nome do disco inserido). "Save State On Exit" é respeitado. Soltar um `.aws.yaml` na janela o carrega. O nome padrão não muda sozinho ao trocar de disco durante a sessão.
+- **Save-state.** F11 e F12 (e os botões Save state e Load state) abrem o seletor de arquivos, como no AppleWin, e usam o formato YAML do AppleWin; ao salvar, o nome sugerido é um `.star` com data e hora (o AppleWin sugere o arquivo atual). O arquivo de "Save State On Exit" continua sendo `SaveState.aws.yaml` ou o nome do disco inserido. "Save State On Exit" é respeitado. Soltar um `.star` ou `.aws.yaml` na janela o carrega. O nome padrão não muda sozinho ao trocar de disco durante a sessão.
 - **`DELREG.INF`.** Não existe; para restaurar os padrões, apague `settings.toml`.
 
 ## Emulação

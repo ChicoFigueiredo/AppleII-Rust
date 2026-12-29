@@ -3,7 +3,7 @@
 use crate::actions::{action_for_mode_with, Action};
 use crate::audio::AudioOut;
 use crate::backend::BackendFactory;
-use crate::emu::{self, default_state_path, Command, EmuHandle, EmuStatus};
+use crate::emu::{self, Command, EmuHandle, EmuStatus};
 use crate::gfx::{Gfx, GpuShared};
 use crate::host;
 use crate::input::{InputRouter, KeyCtx, Routed};
@@ -116,6 +116,7 @@ struct App {
     shots: ScreenshotNamer,
     drive_images: [Option<String>; 2],
     last_message_seq: u64,
+    last_notice_seq: u64,
     mods: ModifiersState,
     input: InputRouter,
     started: std::time::Instant,
@@ -214,6 +215,7 @@ impl App {
             shots: ScreenshotNamer::default(),
             drive_images: [None, None],
             last_message_seq: 0,
+            last_notice_seq: 0,
             mods: ModifiersState::empty(),
             input: InputRouter::new(&settings_for_joy),
             started: std::time::Instant::now(),
@@ -306,18 +308,28 @@ impl App {
         }
     }
 
-    /// F11 / F12 (`SaveStateSelectImage`): the file dialog starts at the current state file; the
-    /// chosen file becomes the current one (and is remembered, like AppleWin's registry value).
+    /// F11 / F12 (`SaveStateSelectImage`) and the toolbar's Save state / Load state buttons.
     fn state_dialog(&mut self, save: bool) {
         let was_paused = self.status.paused;
         self.emu.send(Command::SetPaused(true));
-        let picked = crate::state_io::pick_file(save, &default_state_path(&self.settings));
+        let picked = crate::state_io::pick_file(save, &self.settings);
         self.emu.send(Command::SetPaused(was_paused));
-        let Some(path) = picked else { return };
-        if let Err(e) = crate::state_io::remember_path(&mut self.settings, &path) {
+        let path = match picked {
+            Ok(Some(p)) => p,
+            Ok(None) => return,
+            Err(e) => {
+                self.ui.show_notice(e.clone(), true);
+                self.ui.message = e;
+                return;
+            }
+        };
+        let current = crate::state_io::note_used(&mut self.settings, &path);
+        if let Err(e) = self.settings.save_default() {
             self.ui.message = format!("Could not save settings: {e}");
         }
-        self.emu.send(Command::SetStatePath(path.clone()));
+        if current {
+            self.emu.send(Command::SetStatePath(path.clone()));
+        }
         self.emu.send(if save {
             Command::SaveState(path)
         } else {
@@ -756,6 +768,11 @@ impl App {
                 if let Some(c) = self.clipboard.as_mut() {
                     let _ = c.set_text(text);
                 }
+            }
+            if self.status.notice_seq != self.last_notice_seq {
+                self.last_notice_seq = self.status.notice_seq;
+                self.ui
+                    .show_notice(self.status.notice.clone(), self.status.notice_error);
             }
             if self.status.message_seq != self.last_message_seq {
                 self.last_message_seq = self.status.message_seq;
