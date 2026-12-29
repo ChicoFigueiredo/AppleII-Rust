@@ -122,6 +122,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "apple2-cardkit"
+version = "0.1.0"
+dependencies = [
+ "apple2-cards",
+ "apple2-core",
+ "apple2-cpu",
+ "serde",
+]
+
+[[package]]
 name = "apple2-cards"
 version = "0.1.0"
 dependencies = [
@@ -137,6 +147,7 @@ dependencies = [
 name = "apple2-config"
 version = "0.1.0"
 dependencies = [
+ "apple2-cardkit",
  "apple2-core",
  "apple2-cpu",
  "apple2-roms",
@@ -264,6 +275,7 @@ name = "apple2-rust"
 version = "0.1.0"
 dependencies = [
  "apple2-audio",
+ "apple2-cardkit",
  "apple2-cards",
  "apple2-config",
  "apple2-core",
@@ -289,6 +301,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "toml 0.8.23",
  "wgpu",
  "winit",
  "winresource",
@@ -310,6 +323,7 @@ name = "apple2-savestate"
 version = "0.1.0"
 dependencies = [
  "apple2-audio",
+ "apple2-cardkit",
  "apple2-cards",
  "apple2-core",
  "apple2-cpu",

@@ -68,6 +68,15 @@ pub fn default_card(name: &str, slot: u8, model: Model) -> Option<Box<dyn Card>>
         "Mouse Card" => Box::new(apple2_cards::MouseCard::new()),
         "Z80 SoftCard" => Box::new(apple2_cards::SoftCard::new()),
         "Breakpoint" => Box::new(apple2_cards::BreakpointCard::new()),
-        _ => return None,
+        // A module card with its default options and embedded ROMs.
+        _ => apple2_cardkit::by_card_name(name)?
+            .create(
+                slot,
+                model,
+                &Default::default(),
+                &Default::default(),
+                &mut Vec::new(),
+            )
+            .ok()?,
     })
 }

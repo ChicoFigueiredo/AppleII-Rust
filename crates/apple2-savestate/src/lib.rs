@@ -414,6 +414,12 @@ pub fn load_aws_yaml(text: &str, host: &mut dyn LoadHost) -> Result<Loaded, Erro
     if let Some(e) = &extension {
         match machine.load_state(&e.state) {
             Ok(()) => exact = true,
+            // A module card has nothing but the extension to restore it from.
+            Err(err) if e.has_modules => {
+                return Err(Error::Unsupported(format!(
+                    "card module state cannot be restored: {err}"
+                )))
+            }
             Err(err) => ctx
                 .warnings
                 .push(format!("AppleII-Rust Extension ignored: {err}")),
