@@ -42,7 +42,7 @@ fn expected_name(ty: CardType) -> Option<&'static str> {
         VidHd => "VidHD",
         BreakpointCard => "Breakpoint",
         Empty | GenericClock | Echo | Col80 | Extended80Col | RamWorksIII | LanguageCard
-        | LanguageCardIIe | Saturn128K => return None,
+        | LanguageCardIIe | Saturn128K | Module(_) => return None,
     })
 }
 

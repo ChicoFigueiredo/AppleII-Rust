@@ -8,6 +8,7 @@
 use crate::card::*;
 use crate::settings::*;
 use crate::Settings;
+use apple2_cardkit::{OptionKind, OptionValue, Unique};
 use apple2_core::Model;
 use std::path::{Path, PathBuf};
 
@@ -61,6 +62,12 @@ pub enum Opt {
     Bad6522 {
         slot: usize,
         b: bool,
+    },
+    /// `-sN-opt key=value`: an option of the card module in slot N.
+    ModuleOption {
+        slot: usize,
+        key: String,
+        value: String,
     },
     AySocket {
         slot: usize,
@@ -336,6 +343,16 @@ impl CmdLine {
                             unit: (rb[1] - b'1') as usize,
                             path: val(a)?.into(),
                         });
+                    } else if rest == "-opt" {
+                        let v = val(a)?;
+                        match v.split_once('=') {
+                            Some((key, value)) => c.opts.push(Opt::ModuleOption {
+                                slot,
+                                key: key.into(),
+                                value: value.into(),
+                            }),
+                            None => c.warnings.push(format!("{a}: expected key=value, got {v}")),
+                        }
                     } else {
                         c.unsupported.push(a.to_string());
                     }
@@ -525,6 +542,16 @@ impl CmdLine {
                 _ => c.unsupported.push(a.to_string()),
             }
         }
+        for o in &c.opts {
+            if let Opt::ModuleOption { slot, key, .. } = o {
+                let card = cmd_cards[*slot];
+                if card != CardType::Empty && !matches!(card, CardType::Module(_)) {
+                    c.warnings.push(format!(
+                        "-s{slot}-opt {key}: the card in slot {slot} has no module options"
+                    ));
+                }
+            }
+        }
         Ok(c)
     }
 
@@ -537,18 +564,15 @@ impl CmdLine {
 
     /// `-sN <name>` for N in 1..=7 (CmdLine.cpp:200-327).
     fn slot_card(&mut self, slot: usize, name: &str, cmd_cards: &mut [CardType; 8]) {
-        let (has_printer, has_ssc, has_vidhd) = (
-            cmd_cards.contains(&CardType::GenericPrinter),
-            cmd_cards.contains(&CardType::Ssc),
-            cmd_cards.contains(&CardType::VidHd),
-        );
+        let module = apple2_cardkit::by_cli_name(name).filter(|m| m.slots.contains(slot));
+        let duplicate = module.is_some_and(|m| {
+            m.unique == Unique::Machine && cmd_cards.contains(&CardType::from_id(m.id))
+        });
         let mut insert = |c: &mut CmdLine, card: SlotCardSpec| {
             cmd_cards[slot] = card.card_type();
             c.opts.push(Opt::InsertCard { slot, card });
         };
         match name {
-            "empty" => insert(self, SlotCardSpec::Empty),
-            "diskii" => insert(self, SlotCardSpec::new(CardType::Disk2)),
             "diskii13" => insert(
                 self,
                 SlotCardSpec::Disk2 {
@@ -571,22 +595,8 @@ impl CmdLine {
                     });
                 }
             }
-            "saturn" | "saturn128" => insert(self, SlotCardSpec::Saturn128K { banks: 8 }),
-            "megaaudio" => {
-                self.support_extra_mb_card_types = true;
-                insert(self, SlotCardSpec::new(CardType::MegaAudio));
-            }
-            "sdmusic" => {
-                self.support_extra_mb_card_types = true;
-                insert(self, SlotCardSpec::new(CardType::SdMusic));
-            }
-            "breakpointcard" => insert(self, SlotCardSpec::BreakpointCard),
             "6522a-bad" => self.opts.push(Opt::Bad6522 { slot, b: false }),
             "6522b-bad" => self.opts.push(Opt::Bad6522 { slot, b: true }),
-            "parallel" if !has_printer => insert(self, SlotCardSpec::new(CardType::GenericPrinter)),
-            "ssc" if !has_ssc => insert(self, SlotCardSpec::new(CardType::Ssc)),
-            "vidhd" if !has_vidhd => insert(self, SlotCardSpec::VidHd),
-            "parallel" | "ssc" | "vidhd" => {} // single-instance card already on the command line
             "sc01" => self.opts.push(Opt::Sc01 {
                 slot,
                 present: true,
@@ -633,9 +643,19 @@ impl CmdLine {
                         .push(format!("Unsupported SSI263 type: {}", &n[8..])),
                 }
             }
-            _ => self
-                .warnings
-                .push(format!("Unsupported slot-{slot} card: {name}")),
+            _ => match module {
+                // A single-instance card already on the command line is ignored.
+                Some(_) if duplicate => {}
+                Some(m) => {
+                    if matches!(m.id, "megaaudio" | "sdmusic") {
+                        self.support_extra_mb_card_types = true;
+                    }
+                    insert(self, SlotCardSpec::new(CardType::from_id(m.id)))
+                }
+                None => self
+                    .warnings
+                    .push(format!("Unsupported slot-{slot} card: {name}")),
+            },
         }
     }
 
@@ -689,6 +709,21 @@ fn apply_one(o: &Opt, s: &mut Settings) {
         Opt::Model(m) => s.machine.model = *m,
         Opt::RefreshRate(r) => s.machine.refresh_rate = *r,
         Opt::InsertCard { slot, card } => s.slots.0[*slot] = card.clone(),
+        Opt::ModuleOption { slot, key, value } => {
+            if let SlotCardSpec::Module { id, options } = &mut s.slots.0[*slot] {
+                let module = apple2_cardkit::find(id);
+                let desc = module.and_then(|m| m.options.iter().find(|d| d.key == key));
+                let is_path = desc.is_some_and(|d| matches!(d.kind, OptionKind::Path { .. }))
+                    || module.is_some_and(|m| m.roms.iter().any(|r| r.option_key() == *key));
+                let value = if is_path && !value.is_empty() {
+                    OptionValue::Text(full_path(Path::new(value)).to_string_lossy().into_owned())
+                } else {
+                    let text = OptionValue::Text(value.clone());
+                    desc.and_then(|d| d.accept(&text)).unwrap_or(text)
+                };
+                options.insert(key.clone(), value);
+            }
+        }
         Opt::Aux(c) => s.aux.card = c.clone(),
         Opt::DiskImage { slot, drive, path } => {
             // AppleWin keeps the full pathname (GH#108, GH#960: `DiskGetFullPathName`), and
@@ -863,6 +898,8 @@ Disks:
   -h1 <img> | -h2 <img>            Hard disk 1/2 image in slot 7
   -sN <card>                       Card in slot N (1-7): empty diskii diskii13 hdc hdc-sp hdc-bm2 hdc-bm4
                                    parallel ssc vidhd saturn(128) megaaudio sdmusic breakpointcard
+                                   z80|softcard
+  -sN-opt <key>=<value>            Option of the card module in slot N (rom-<name>=<file> replaces a ROM)
   -s0 <card>                       Slot 0 (][ and ][+): empty lc|languagecard saturn|saturn128 saturn64
   -sNdD <img>                      Disk II image (N = 1-7, D = 1|2)
   -sNhD <img>                      Hard disk image (N = 1-7, D = 1-8)
@@ -931,6 +968,18 @@ mod tests {
         let mut s = Settings::default();
         c.apply(&mut s);
         (c, s)
+    }
+
+    #[test]
+    fn z80_softcard_in_any_slot() {
+        for name in ["z80", "softcard"] {
+            for slot in 1..=7 {
+                let (c, s) = run(&[&format!("-s{slot}"), name]);
+                assert_eq!(c.warnings, Vec::<String>::new());
+                assert_eq!(s.slots.0[slot], SlotCardSpec::Z80);
+            }
+        }
+        assert!(HELP.contains("z80|softcard"));
     }
 
     #[test]

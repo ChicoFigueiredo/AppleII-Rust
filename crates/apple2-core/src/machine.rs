@@ -1,5 +1,6 @@
 //! The [`Machine`]: CPU plus board, advanced cycle by cycle through `Bus::tick`.
 
+use crate::autonomous::AppleBus;
 use crate::card::{card_event_id, AltCpu, CardCtx, CardOp, OpcodeInfo};
 use crate::game_port::GamePort;
 use crate::hooks::{GameIoDevice, RomTap};
@@ -73,6 +74,10 @@ pub struct Board {
     cpu_owner: Option<u8>,
     /// Slots with cards that want [`Card::io_snoop`].
     snoop_mask: u8,
+    /// Slots with cards that run an autonomous CPU.
+    autonomous_mask: u8,
+    /// [`Board::apple_hz`].
+    apple_hz: u32,
     rom_tap: Option<Box<dyn RomTap>>,
     game_io: Option<Box<dyn GameIoDevice>>,
     observer: Option<Box<dyn AccessObserver>>,
@@ -108,6 +113,33 @@ impl Board {
             indexed_base,
             cmos,
         }
+    }
+
+    /// Absolute cycle counter since power-on.
+    pub(crate) fn cycles(&self) -> u64 {
+        self.cycles
+    }
+
+    /// Apple II CPU clock in Hz, rounded.
+    pub(crate) fn apple_hz(&self) -> u32 {
+        self.apple_hz
+    }
+
+    /// Gives every autonomous CPU the `n` cycles that just elapsed.
+    fn run_autonomous(&mut self, n: u32) {
+        // Their accesses are not part of the 6502's last instruction (RMW and false-read
+        // detection look at it).
+        let opcode = std::mem::replace(&mut self.opcode, 0);
+        let mut mask = self.autonomous_mask;
+        while mask != 0 {
+            let slot = mask.trailing_zeros() as u8;
+            mask &= mask - 1;
+            if let Some(mut card) = self.slots.cards[usize::from(slot)].take() {
+                card.run_autonomous(n, &mut AppleBus { board: self, slot });
+                self.slots.cards[usize::from(slot)] = Some(card);
+            }
+        }
+        self.opcode = opcode;
     }
 
     fn refresh_hooked(&mut self) {
@@ -415,6 +447,8 @@ impl Machine {
             opcode: 0,
             cpu_owner: None,
             snoop_mask: 0,
+            autonomous_mask: 0,
+            apple_hz: config.video_standard.cpu_clock_hz().round() as u32,
             rom_tap: None,
             game_io: None,
             observer: None,
@@ -583,6 +617,14 @@ impl Machine {
         {
             self.board.snoop_mask |= 1 << slot;
         }
+        if self
+            .board
+            .slots
+            .card(slot)
+            .is_some_and(|c| c.has_autonomous_cpu())
+        {
+            self.board.autonomous_mask |= 1 << slot;
+        }
         true
     }
 
@@ -662,7 +704,8 @@ impl Machine {
         self.board.keyboard.press_nav(self.config.model, key)
     }
 
-    /// Queues `text` for pasting, one character per strobe clear; false if one is pending.
+    /// Queues `text` for pasting, one character per strobe clear; false if one is pending. Once
+    /// an alternate CPU has run, each character also waits for the program to ask for it.
     pub fn paste(&mut self, text: &str) -> bool {
         self.board.keyboard.paste(text)
     }
@@ -832,6 +875,9 @@ impl Machine {
             self.irq_on_last_opcode_cycle = true;
         }
         self.board.opcode_ticks = 0; // the scanner catches up (CPU.cpp after CheckSynchronousInterruptSources)
+        if self.board.autonomous_mask != 0 {
+            self.board.run_autonomous(cycles);
+        }
         cycles
     }
 
@@ -843,6 +889,7 @@ impl Machine {
             .as_deref_mut()?
             .take_alt_cpu()?;
         self.board.opcode_ticks = 0;
+        self.board.keyboard.pace_paste();
         let n = cpu.step(&mut self.board);
         self.board.slots.cards[slot as usize]
             .as_deref_mut()?
@@ -853,6 +900,9 @@ impl Machine {
         self.board.flush_card_ops();
         self.board.update_events();
         self.board.opcode_ticks = 0;
+        if self.board.autonomous_mask != 0 {
+            self.board.run_autonomous(n);
+        }
         Some(n)
     }
 

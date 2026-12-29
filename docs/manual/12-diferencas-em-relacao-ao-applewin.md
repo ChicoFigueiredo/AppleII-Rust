@@ -73,6 +73,7 @@ Limitações: o ThunderClock Plus existe na biblioteca, mas não há como escolh
 ## Teclado
 
 - **Ctrl+V** não cola (envia ^V ao Apple, como no AppleWin); a colagem extra é Ctrl+Shift+V. O AppleWin não toca sons de drive, e este programa também não.
+- Com a Z80 SoftCard em uso, a colagem espera o programa pedir cada tecla; no AppleWin teclas se perdem no CP/M.
 - A imagem de Print Screen vai para o diretório atual como `AppleWin_NNNN.png`. Ctrl+Print Screen copia o texto de 40 ou 80 colunas e a página 2, como o AppleWin.
 - O "SHIFT key mod" liga o Shift ao botão 2 e, como no AppleWin, não conta como joystick 1: a temporização dos paddles 2 e 3 continua "sempre ativa".
 - As opções de captura de teclas do sistema (`-hook-alt-tab`, `-no-hook-system-key` e outras) são aceitas, mas só fazem sentido no AppleWin para Windows e não têm efeito aqui.

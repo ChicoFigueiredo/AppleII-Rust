@@ -4,3 +4,6 @@
 .claude/
 /dist
 disks/
+
+# Impressão dos testes
+/crates/*/Printer.txt
