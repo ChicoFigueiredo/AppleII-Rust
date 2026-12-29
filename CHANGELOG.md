@@ -19,7 +19,7 @@
 
 ### Conformidade com o AppleWin (novo)
 - Uma suíte de conformidade (`conformance`) compara o programa com o AppleWin, num commit fixo, ciclo a ciclo. Resultados desta versão: trace de CPU idêntico nos Modelos ][, ][+, //e e //e Enhanced (até 5 milhões de ciclos, inclusive o boot do DOS 3.3) e mais de 10 milhões de vetores de hardware do 6502 e do 65C02; 1.573 telas idênticas pixel a pixel (todos os modos de vídeo e os 9 tipos de vídeo, NTSC e PAL, inclusive o Color Monitor PAL com floating bus, GH#241); mais de 103 milhões de instruções de disco idênticas, com a imagem final conferida; 88 de 115 save-states reais do AppleWin importados com o mesmo trace (0 divergem; 27 não puderam ser comparados); eventos de áudio idênticos, inclusive o IRQ do 6522 no último ciclo do opcode; 1.604.000 vetores e os testes ZEXDOC/ZEXALL do Z80.
-- Suíte de 779 casos de conformidade (774 PASS, 5 FAIL de áudio que são Limitações aceitas) e, em 28/12/2026, 1.878 testes no Linux e 1.868 no Windows 11 em máquina virtual (0 falham).
+- Suíte de 779 casos de conformidade (774 PASS, 5 FAIL de áudio que são Limitações aceitas) e, em 29/12/2026, 1.882 testes no Linux (0 falham). No Windows 11 em máquina virtual, 1.868 testes passaram em 28/12/2026 (0 falham), antes das correções #109, #114 e #115.
 - Matriz com as 1.115 issues do AppleWin e o estado de verificação de cada uma, todas com evidência ou justificativa: 489 PASS, 6 FAIL, 132 BLOCKED, 488 não aplicáveis, 0 não verificadas. Cada PASS registra o tipo de oráculo: 147 contra o AppleWin executado, 202 contra o C++ do AppleWin transcrito em teste, 128 de regressão, 7 com fixture real e 5 por especificação. Backlog importável e relatórios por área em `docs/conformance`.
 
 ### Corrigido

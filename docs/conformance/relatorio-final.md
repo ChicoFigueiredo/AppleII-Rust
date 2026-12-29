@@ -15,6 +15,7 @@ O dono pediu que a `0.2.0-rc.1` passasse a ser a última `main`, com a impressor
 | Verificação | Resultado em 28/12/2026 |
 |---|---|
 | `cargo test --workspace --release` no Linux | 1.878 passaram, 0 falharam, 17 ignorados |
+| A mesma suíte no Linux em 29/12/2026, com as correções #109, #114 e #115 | 1.882 passaram, 0 falharam, 17 ignorados; conformidade com 774 PASS e as mesmas 5 FAIL de áudio. No Windows a suíte não foi repetida com essas correções |
 | A mesma suíte, compilada para `x86_64-pc-windows-msvc` e executada no Windows 11 | 1.868 passaram, 0 falharam, 15 ignorados (os casos que pedem corpora ou discos de terceiros se declaram BLOCKED lá, porque esses arquivos não foram levados à VM) |
 | Conformidade com o AppleWin (`conformance run --all`) | 774 PASS, 5 FAIL (Limitações aceitas), 0 BLOCKED, em 779 casos |
 | Oráculo e corpora refeitos do zero, em SHA fixo | os 5 traces grandes têm os mesmos SHA-256 registrados em outubro |
