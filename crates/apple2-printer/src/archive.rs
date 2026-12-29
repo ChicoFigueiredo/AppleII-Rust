@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -262,8 +262,15 @@ impl RawSink for FileSink {
         self.0.sync_data()
     }
     fn truncate(&mut self, len: u64) -> io::Result<()> {
-        self.0.set_len(len)
+        self.0.set_len(len)?;
+        self.0.seek(SeekFrom::Start(len)).map(|_| ())
     }
+}
+
+/// Creates `raw.bin`. Plain write access, not append: on Windows an append-only handle cannot be
+/// shortened, so the partial tail of a failed write would stay and the job would look damaged.
+fn create_raw(path: &Path) -> io::Result<File> {
+    OpenOptions::new().write(true).create_new(true).open(path)
 }
 
 type SinkFactory = Box<dyn Fn(File) -> Box<dyn RawSink> + Send>;
@@ -675,11 +682,7 @@ impl Archive {
         started: String,
     ) -> Result<String> {
         let raw_path = dir.join(RAW_FILE);
-        let opened = OpenOptions::new()
-            .append(true)
-            .create_new(true)
-            .open(&raw_path)
-            .map_err(|e| io_err(&raw_path, e));
+        let opened = create_raw(&raw_path).map_err(|e| io_err(&raw_path, e));
         let file = match opened {
             Ok(f) => f,
             Err(e) => {
@@ -1013,5 +1016,24 @@ impl Archive {
         }
         self.entries.retain(|e| e.id() != id);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The real sink drops the partial tail and goes on writing right after it, on every OS.
+    #[test]
+    fn a_truncated_raw_file_continues_at_the_cut() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join(RAW_FILE);
+        let mut s = FileSink(create_raw(&p).unwrap());
+        s.write_all(b"12345678").unwrap();
+        s.truncate(5).unwrap();
+        s.write_all(b"X").unwrap();
+        s.sync().unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"12345X");
+        assert!(create_raw(&p).is_err(), "never overwrites");
     }
 }
