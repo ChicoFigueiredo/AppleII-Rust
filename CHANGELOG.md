@@ -1,6 +1,8 @@
 # Changelog
 
-## Não lançado
+## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)
+
+Marco da `main` com a interface redesenhada e as Cartas de processador próprio. Só a tag: sem pacotes publicados. Testado no Linux x86_64; a interface nova ainda não foi testada em janela no Windows nem no macOS.
 
 ### Adicionado
 - **Botões Save state e Load state** na barra (mesmas ações de F11 e F12) e arquivos **`.star`** (#123): ao salvar, o nome sugerido é `Save-State-AppleRust-yyyymmdd-hhmmss.star`, na hora local; o conteúdo é o mesmo YAML de antes e `.aws.yaml` continua abrindo e podendo ser salvo. Um `.star` nunca vira o arquivo de "Save State On Exit". Um aviso na tela confirma o nome do arquivo ou mostra a causa do erro.
