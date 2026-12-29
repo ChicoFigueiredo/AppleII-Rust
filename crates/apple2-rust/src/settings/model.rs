@@ -836,7 +836,8 @@ mod tests {
                 Uthernet,
                 Uthernet2,
                 VidHd,
-                Z80
+                Z80,
+                Module("applicard")
             ]
         );
     }

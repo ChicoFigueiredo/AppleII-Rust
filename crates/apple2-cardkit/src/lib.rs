@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+mod applicard;
 mod builtin;
 mod module;
 mod options;

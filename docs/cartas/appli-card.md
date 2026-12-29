@@ -171,6 +171,8 @@ No MAME, o reset do cartão mapeia a ROM em 0000 e reinicia o Z80 (`reset_from_b
 
 ## Programas CP/M provados no emulador (28/12/2026)
 
+A Carta é o Módulo `applicard` (`-s5 applicard`; `rom-boot` troca a ROM).
+
 Os discos de SoftCard têm o mesmo formato CP/M da Appli-Card: com o `STARCPM.DSK` no drive 1, `DIR B:` os lê no drive 2. A exceção de tamanho é `006_DBaseIICPM_Master.dsk` (626 KB), que dá `Rd Bios Err`.
 
 | Programa | Grava, relê e imprime (Carta de impressora no Slot 1) |
