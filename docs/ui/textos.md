@@ -1,7 +1,7 @@
 # Textos da interface (issue #125)
 
-495 textos, cada um com um método em `crates/apple2-rust/src/lang.rs` (os dois idiomas lado a lado).
-Levantados na `main` de antes do redesenho (08edc50): na fase 2, conferir contra as telas novas.
+629 textos, cada um com um método em `crates/apple2-rust/src/lang.rs` (os dois idiomas lado a lado).
+A tabela é por arquivo que usa o texto.
 
 - `{nome}` é um valor preenchido em tempo de execução; `\n` é quebra de linha e `\t` é tabulação.
 - Não se traduzem: nomes de Cartas e de modelos, chips, opções da linha de comando, chaves de
@@ -15,49 +15,65 @@ if ui.button(t.save_pdf()).clicked() { /* ... */ }
 ui.label(t.page_of(page + 1, count));
 ```
 
-Cuidados para a fase 2:
+Cuidados:
 
-- O título de `egui::Window`, `ComboBox::from_label` e `CollapsingHeader` também é o id do
-  elemento: dar um `id`/`id_salt` fixo, senão trocar o idioma perde posição e estado.
-- O título da janela da Central é definido na criação: chamar `set_title` quando o idioma mudar.
-- `lang::apply(settings.misc.language)` ao abrir e a cada Apply/ApplyLive.
-- `Page::title()` também serve a `APPLE2_RUST_OPEN_DIALOG`: comparar com o nome em inglês.
-- Testes atuais que comparam textos em inglês ou português precisam de um idioma explícito.
+- Título traduzido não serve de id: usar `Dialog::id`, `id` ou `id_salt` fixo.
+- O título da janela da Central e o da janela principal são reescritos quando o idioma muda.
+- `Page::name()` (em inglês) serve a `APPLE2_RUST_OPEN_DIALOG`; `Page::title()` é o traduzido.
+- Teste que troca o idioma usa `lang::isolate_thread`, para não mudar o dos outros.
 - Mensagens já guardadas como `String` (barra de estado, Central) ficam no idioma anterior.
+- `tests/lang_texts.rs` reprova texto escrito fora do `lang.rs`; as exceções estão nele.
 
 
 ## comum (várias telas)
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `ok` | comum | OK | OK |
 | `cancel` | comum | Cancel | Cancelar |
 | `apply` | comum | Apply | Aplicar |
-| `yes` | comum | Yes | Sim |
-| `no` | comum | No | Não |
 | `none` | comum | (none) | (nenhum) |
 | `empty_paren` | comum | (empty) | (vazio) |
-| `empty` | comum | Empty | Vazio |
-| `browse` | comum | Browse... | Procurar... |
 | `clear` | comum | Clear | Limpar |
-| `could_not_save_settings` | comum | Could not save settings: {e} | Não foi possível salvar as configurações: {e} |
+| `caps_lock` | comum | Caps Lock | Caps Lock |
+| `paused` | comum | PAUSED | PAUSADO |
+| `debugger` | comum | DEBUGGER | DEPURADOR |
+| `select` | comum | Select... | Escolher... |
+| `confirm_reboot` | comum | Confirm reboot | Confirmar reinício |
+| `master_volume` | comum | Master volume | Volume geral |
+| `vertical_blend` | comum | Vertical blend | Mistura vertical |
+| `autofire` | comum | Auto-fire (all 3 buttons) | Tiro automático (os 3 botões) |
+| `mouse` | comum | Mouse | Mouse |
+| `swap` | comum | Swap | Trocar |
+| `write_protect` | comum | Write protect | Proteger contra gravação |
+| `support_dcd` | comum | Support DCD (modem control lines) | Suportar DCD (linhas de controle do modem) |
+| `paper` | comum | Paper | Papel |
+| `delete` | comum | Delete | Apagar |
+| `ok_button` | comum | OK | OK |
+| `save` | comum | Save | Salvar |
+| `machine_error` | comum | Machines: {e} | Máquinas: {e} |
+| `restart` | comum | Restart | Reiniciar |
 
 ## ui.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `caps_lock` | ui.rs | Caps Lock | Caps Lock |
 | `run_paused` | ui.rs | Run (paused) | Executar (pausado) |
-| `printer_activity` | ui.rs | Printer activity | Atividade da impressora |
 | `reboot_title` | ui.rs | Reboot | Reiniciar |
-| `reboot_question` | ui.rs | Are you sure you want to reboot?\n(All data will be lost!)\n\nYou can skip this dialog by unchecking "Confirm reboot" in the Configuration dialog. | Reiniciar mesmo?\n(Todos os dados serão perdidos!)\n\nPara não ver este aviso, desmarque "Confirmar reinício" na Configuração. |
+| `reboot_question` | ui.rs | Are you sure you want to reboot?\n(All data will be lost!) | Reiniciar mesmo?\n(Todos os dados serão perdidos!) |
 | `benchmarks_title` | ui.rs | Benchmarks | Medição de desempenho |
 | `benchmark_running` | ui.rs | Running the benchmark (about 7 seconds)... | Medindo o desempenho (cerca de 7 segundos)... |
+| `audio_underruns` | ui.rs | audio underruns: {n} | falhas de áudio: {n} |
+| `drive_no_image` | ui.rs | empty | vazio |
+| `reboot_window_title` | ui.rs | Reboot the Apple II? | Reiniciar o Apple II? |
+| `reboot_hint` | ui.rs | You can skip this dialog by unchecking "Confirm reboot" in the Configuration dialog. | Para não ver este aviso, desmarque "Confirmar reinício" na Configuração. |
+| `state_file_title` | ui.rs | State file | Arquivo de estado |
 
 ## toolbar.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
+| `tool_machines` | toolbar.rs | Machines | Máquinas |
 | `tool_help` | toolbar.rs | Help | Ajuda |
 | `tool_run` | toolbar.rs | Run | Executar |
 | `tool_drive1` | toolbar.rs | Drive 1 | Drive 1 |
@@ -68,21 +84,23 @@ Cuidados para a fase 2:
 | `tool_settings` | toolbar.rs | Config | Config |
 | `tool_printer` | toolbar.rs | Printer | Impressora |
 | `drive_absent` | toolbar.rs | Drive {n}: - | Drive {n}: - |
-| `paused` | toolbar.rs | PAUSED | PAUSADO |
-| `debugger` | toolbar.rs | DEBUGGER | DEPURADOR |
 | `max_speed` | toolbar.rs | MAX SPEED | VELOCIDADE MÁXIMA |
-| `audio_underruns` | toolbar.rs | audio underruns: {n} | falhas de áudio: {n} |
+| `drive_title` | toolbar.rs | Drive {n} | Drive {n} |
+| `tool_save` | toolbar.rs | Save state | Salvar |
+| `tool_load` | toolbar.rs | Load state | Carregar |
+| `tip_save` | toolbar.rs | Save state | Salvar estado |
+| `tip_load` | toolbar.rs | Load state | Carregar estado |
 
 ## overlay.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `release_mouse` | overlay.rs | Ctrl+click to release the mouse | Ctrl+clique solta o mouse |
 | `capture_mouse` | overlay.rs | Click to capture the mouse | Clique para capturar o mouse |
 
 ## disk_ui.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `new_disk_blank` | disk_ui.rs | Blank data disk | Disco de dados vazio |
 | `new_disk_dos33` | disk_ui.rs | DOS 3.3 system disk | Disco de sistema DOS 3.3 |
@@ -91,9 +109,6 @@ Cuidados para a fase 2:
 | `size_800k` | disk_ui.rs | 800K (3.5") | 800K (3,5") |
 | `size_hd5` | disk_ui.rs | 5MB hard disk | Disco rígido de 5 MB |
 | `size_hd32` | disk_ui.rs | 32MB hard disk | Disco rígido de 32 MB |
-| `drive_title` | disk_ui.rs | Drive {n} | Drive {n} |
-| `disk_named` | disk_ui.rs | Disk: {name} | Disco: {name} |
-| `disk_empty` | disk_ui.rs | Disk: (empty) | Disco: (vazio) |
 | `insert_disk` | disk_ui.rs | Insert disk image... | Inserir imagem de disco... |
 | `insert_disk_ro` | disk_ui.rs | Insert disk image (read only)... | Inserir imagem (somente leitura)... |
 | `insert_disk_ro_hint` | disk_ui.rs | Open as Read Only: the disk is mounted write-protected | Abrir como somente leitura: o disco entra protegido contra gravação |
@@ -108,47 +123,61 @@ Cuidados para a fase 2:
 | `cannot_create` | disk_ui.rs | Cannot create {path}: {e} | Não foi possível criar {path}: {e} |
 | `hard_disks` | disk_ui.rs | Hard disks (slot {slot}) | Discos rígidos (slot {slot}) |
 | `hdd_named` | disk_ui.rs | HDD {n}: {name} | HD {n}: {name} |
-| `select` | disk_ui.rs | Select... | Escolher... |
 | `hard_disk_image` | disk_ui.rs | Hard disk image | Imagem de disco rígido |
 | `hard_disk_images` | disk_ui.rs | Hard disk images | Imagens de disco rígido |
 | `unplug` | disk_ui.rs | Unplug | Desconectar |
+| `show_all` | disk_ui.rs | Show all | Mostrar todos |
 
 ## app.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
+| `empty` | app.rs | Empty | Vazio |
+| `could_not_save_settings` | app.rs | Could not save settings: {e} | Não foi possível salvar as configurações: {e} |
 | `select_disk` | app.rs | Select disk image for drive {n} | Escolha a imagem de disco do drive {n} |
 | `select_disk_ro` | app.rs | Select disk image for drive {n} (read only) | Escolha a imagem de disco do drive {n} (somente leitura) |
 | `disk_images` | app.rs | Disk images | Imagens de disco |
 | `screenshot_saved` | app.rs | Screenshot: {path} | Captura de tela: {path} |
 | `screenshot_failed` | app.rs | Screenshot failed: {e} | Falha na captura de tela: {e} |
 | `benchmark_failed` | app.rs | Benchmark failed: {e} | Falha na medição: {e} |
-
-## app.rs
-
-| chave | arquivo | texto atual (pt-BR) | tradução (en) |
-|---|---|---|---|
-| `archive_unavailable` | app.rs | Arquivo de impressões indisponível ({e}); usando {path} | Print archive unavailable ({e}); using {path} |
-| `virtual_printer_unavailable` | app.rs | Impressora virtual indisponível: {e} | Virtual printer unavailable: {e} |
-| `save_pdf_title` | app.rs | Salvar PDF | Save PDF |
-| `save_raw_title` | app.rs | Salvar bytes brutos | Save raw bytes |
-| `default_print_name` | app.rs | impressao | print |
+| `archive_unavailable` | app.rs | Print archive unavailable ({e}); using {path} | Arquivo de impressões indisponível ({e}); usando {path} |
+| `virtual_printer_unavailable` | app.rs | Virtual printer unavailable: {e} | Impressora virtual indisponível: {e} |
+| `save_pdf_title` | app.rs | Save PDF | Salvar PDF |
+| `save_raw_title` | app.rs | Save raw bytes | Salvar bytes brutos |
+| `default_print_name` | app.rs | print | impressao |
+| `window_scale` | app.rs | Window scale | Escala da janela |
+| `scroll_lock_toggle` | app.rs | Scroll Lock acts as toggle for full-speed CPU | Scroll Lock liga e desliga a velocidade máxima |
+| `save_raw` | app.rs | Save RAW… | Salvar RAW… |
+| `export_pdf` | app.rs | Export PDF… | Exportar PDF… |
 
 ## state_io.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `select_state_save` | state_io.rs | Select Save State file | Escolha o arquivo do estado salvo |
 | `select_state_load` | state_io.rs | Select Save State file to load | Escolha o estado salvo para carregar |
-| `state_files` | state_io.rs | Save State files (*.aws.yaml) | Estados salvos (*.aws.yaml) |
 | `all_files` | state_io.rs | All Files | Todos os arquivos |
 | `state_v1_unsupported` | state_io.rs | Save-state v1 no longer supported. Please load using AppleWin 1.27, and re-save as a v2 state file. | Estado salvo v1 não é mais aceito. Abra no AppleWin 1.27 e salve de novo como v2. |
 | `state_media_not_found` | state_io.rs | {file}: not found | {file}: não encontrado |
 | `state_card_unavailable` | state_io.rs | slot {slot}: '{name}' not available with the current settings | slot {slot}: '{name}' não disponível com a configuração atual |
+| `filename` | state_io.rs | Filename: | Arquivo: |
+| `replace_file_title` | state_io.rs | Replace file? | Substituir o arquivo? |
+| `replace_file_question` | state_io.rs | {path} already exists. Replace it? | {path} já existe. Substituir? |
+| `save_cancelled_exists` | state_io.rs | Save state cancelled: {path} already exists | Salvamento cancelado: {path} já existe |
+| `state_filter_star` | state_io.rs | AppleII-Rust state (*.star) | Estado do AppleII-Rust (*.star) |
+| `state_filter_applewin` | state_io.rs | AppleWin state (*.aws.yaml) | Estado do AppleWin (*.aws.yaml) |
+| `state_filter_load` | state_io.rs | Save State files (*.star, *.aws.yaml) | Estados salvos (*.star, *.aws.yaml) |
+| `file_incomplete` | state_io.rs | {path}: the file is incomplete | {path}: o arquivo está incompleto |
+
+## screenshot.rs
+
+| chave | arquivo | inglês | português |
+|---|---|---|---|
+| `no_frame` | screenshot.rs | no frame to save | não há quadro para gravar |
 
 ## settings/mod.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `page_configuration` | settings/mod.rs | Configuration | Configuração |
 | `page_input` | settings/mod.rs | Input | Entrada |
@@ -157,15 +186,21 @@ Cuidados para a fase 2:
 | `page_advanced` | settings/mod.rs | Advanced | Avançado |
 | `settings_title` | settings/mod.rs | Configuration | Configuração |
 | `restart_intro` | settings/mod.rs | The emulator needs to restart as the hardware configuration has changed: | O emulador precisa reiniciar porque o hardware mudou: |
-| `restart_outro` | settings/mod.rs | Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.\n\nAre you sure you want to do this? | Reiniciar apaga o estado da máquina emulada, e o que não foi salvo se perde.\n\nContinuar? |
-| `reset_all_title` | settings/mod.rs | Reset Configuration | Restaurar a configuração |
-| `reset_all_text` | settings/mod.rs | Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.\n\nAre you sure you want to do this? | Restaurar os padrões com a máquina ligada pode perder trabalho não salvo ou corromper imagens de disco.\n\nContinuar? |
+| `restart_outro` | settings/mod.rs | Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work. | Reiniciar apaga o estado da máquina emulada, e o que não foi salvo se perde. |
+| `reset_all_title` | settings/mod.rs | Reset configuration? | Restaurar a configuração? |
+| `reset_all_text` | settings/mod.rs | Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images. | Restaurar os padrões com a máquina ligada pode perder trabalho não salvo ou corromper imagens de disco. |
 | `reset_slots_text` | settings/mod.rs | Reset the cards of all slots to the defaults for this model? | Voltar as Cartas de todos os slots ao padrão deste modelo? |
+| `reset_slots_title` | settings/mod.rs | Reset slots? | Restaurar os slots? |
+| `reset_button` | settings/mod.rs | Reset | Restaurar |
+| `sure_question` | settings/mod.rs | Are you sure you want to do this? | Continuar? |
+| `switch_title` | settings/mod.rs | Restart needed | É preciso reiniciar |
+| `save_state_first` | settings/mod.rs | Save state first... | Salvar o estado antes... |
 
 ## settings/pages.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
+| `browse` | settings/pages.rs | Browse... | Procurar... |
 | `video_mono_custom` | settings/pages.rs | Monochrome (Custom) | Monocromático (personalizado) |
 | `video_color_idealized` | settings/pages.rs | Color (Composite Idealized) | Colorido (composto idealizado) |
 | `video_color_rgb` | settings/pages.rs | Color (RGB Card/Monitor) | Colorido (Carta RGB/monitor) |
@@ -176,18 +211,14 @@ Cuidados para a fase 2:
 | `video_mono_green` | settings/pages.rs | Monochrome (Green) | Monocromático (verde) |
 | `video_mono_white` | settings/pages.rs | Monochrome (White) | Monocromático (branco) |
 | `model_label` | settings/pages.rs | Model: | Modelo: |
-| `confirm_reboot` | settings/pages.rs | Confirm reboot | Confirmar reinício |
-| `master_volume` | settings/pages.rs | Master Volume | Volume geral |
 | `video_group` | settings/pages.rs | Video | Vídeo |
 | `video_mode` | settings/pages.rs | Mode: | Modo: |
-| `monochrome_color` | settings/pages.rs | Monochrome Color... | Cor do monocromático... |
-| `scan_lines` | settings/pages.rs | 50% Scan lines | Linhas de varredura a 50% |
-| `vertical_blend` | settings/pages.rs | Vertical blend | Mistura vertical |
+| `monochrome_color` | settings/pages.rs | Monochrome color... | Cor do monocromático... |
+| `scan_lines` | settings/pages.rs | 50% scan lines | Linhas de varredura a 50% |
 | `video_50hz` | settings/pages.rs | 50Hz video | Vídeo a 50 Hz |
-| `fullscreen_status` | settings/pages.rs | Full-Screen: Show drive/keyboard status | Tela cheia: mostrar estado dos drives e do teclado |
+| `fullscreen_status` | settings/pages.rs | Full-screen: show drive/keyboard status | Tela cheia: mostrar estado dos drives e do teclado |
 | `show_disk_status` | settings/pages.rs | Show Disk II status in the toolbar | Mostrar o estado do Disk II na barra |
 | `window_group` | settings/pages.rs | Window and full screen | Janela e tela cheia |
-| `window_scale` | settings/pages.rs | Window scale | Escala da janela |
 | `integer_scaling` | settings/pages.rs | Integer scaling | Escala em números inteiros |
 | `start_fullscreen` | settings/pages.rs | Start in full-screen mode | Iniciar em tela cheia |
 | `fullscreen_best` | settings/pages.rs | Full-screen: best resolution | Tela cheia: melhor resolução |
@@ -195,11 +226,9 @@ Cuidados para a fase 2:
 | `alt_enter` | settings/pages.rs | Alt+Enter toggles full-screen | Alt+Enter alterna a tela cheia |
 | `speed_group` | settings/pages.rs | Emulation Speed Control | Velocidade da emulação |
 | `enhanced_disk` | settings/pages.rs | Enhanced floppy disk access speed (all drives) | Acesso acelerado ao disquete (todos os drives) |
-| `scroll_lock_toggle` | settings/pages.rs | Scroll Lock acts as toggle for full-speed CPU | Scroll Lock liga e desliga a velocidade máxima |
-| `speed_authentic` | settings/pages.rs | Use Authentic Machine Speed | Usar a velocidade original |
-| `speed_custom` | settings/pages.rs | Select Custom Speed (in MHz) | Escolher a velocidade (em MHz) |
-| `speed_scale_fastest` | settings/pages.rs | ...   Fastest | ...   Máxima |
-| `reset_all` | settings/pages.rs | Reset all to Default | Restaurar tudo ao padrão |
+| `speed_authentic` | settings/pages.rs | Use authentic machine speed | Usar a velocidade original |
+| `speed_custom` | settings/pages.rs | Select custom speed (in MHz) | Escolher a velocidade (em MHz) |
+| `reset_all` | settings/pages.rs | Reset all to default | Restaurar tudo ao padrão |
 | `joystick_group` | settings/pages.rs | Joystick Control | Joystick |
 | `joystick1` | settings/pages.rs | Joystick 1: | Joystick 1: |
 | `joystick2` | settings/pages.rs | Joystick 2: | Joystick 2: |
@@ -207,7 +236,6 @@ Cuidados para a fase 2:
 | `y_trim` | settings/pages.rs | Y-trim: | Ajuste Y: |
 | `cursor_keys` | settings/pages.rs | Allow cursor keys to be read from keyboard | Deixar as setas também no teclado |
 | `swap_buttons` | settings/pages.rs | Swap 0/1 | Trocar os botões 0 e 1 |
-| `autofire` | settings/pages.rs | Auto-fire (all 3 buttons) | Tiro automático (os 3 botões) |
 | `auto_centering` | settings/pages.rs | Keyboard auto-centering | Centralização automática no teclado |
 | `shift_key_mod` | settings/pages.rs | SHIFT key mod | Modificação da tecla SHIFT |
 | `alt_keys` | settings/pages.rs | Alt keys are joystick buttons 0 and 1 | As teclas Alt são os botões 0 e 1 do joystick |
@@ -218,32 +246,31 @@ Cuidados para a fase 2:
 | `automatic` | settings/pages.rs | Automatic | Automático |
 | `latin` | settings/pages.rs | Latin | Latino |
 | `cyrillic` | settings/pages.rs | Cyrillic | Cirílico |
-| `paste_clipboard` | settings/pages.rs | Paste From Clipboard | Colar da área de transferência |
+| `paste_clipboard` | settings/pages.rs | Paste from clipboard | Colar da área de transferência |
 | `paste_shortcut` | settings/pages.rs | (Shift+Insert during emulation) | (Shift+Insert durante a emulação) |
 | `speaker_volume` | settings/pages.rs | Speaker / master volume | Alto-falante / volume geral |
 | `disable_sound` | settings/pages.rs | Disable all sound | Desligar todo o som |
 | `disable_mockingboard` | settings/pages.rs | Disable Mockingboard, Phasor, MegaAudio and SD Music output | Desligar o som de Mockingboard, Phasor, MegaAudio e SD Music |
 | `enable_speech` | settings/pages.rs | Enable speech (SSI263 / SC-01) output | Ligar a voz (SSI263 / SC-01) |
-| `sound_cards_note` | settings/pages.rs | Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the "..." button. | As Cartas de som são escolhidas na página Slots (Mockingboard C, Phasor, SAM). Os chips são definidos no botão "...". |
-| `slot_n` | settings/pages.rs | Slot {slot}: | Slot {slot}: |
-| `slot_aux` | settings/pages.rs | Slot Aux: | Slot AUX: |
-| `reset_default` | settings/pages.rs | Reset to Default | Restaurar padrão |
+| `sound_cards_note` | settings/pages.rs | Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the "Options..." button. | As Cartas de som são escolhidas na página Slots (Mockingboard C, Phasor, SAM). Os chips são definidos no botão "Opções...". |
+| `slot_n` | settings/pages.rs | SLOT {slot} | SLOT {slot} |
+| `slot_aux` | settings/pages.rs | SLOT AUX | SLOT AUX |
+| `reset_default` | settings/pages.rs | Reset to default | Restaurar padrão |
 | `slots_note` | settings/pages.rs | Changing cards, the model, the CPU or the video refresh rate restarts the emulator when applied. | Mudar Cartas, modelo, CPU ou frequência de vídeo reinicia o emulador ao aplicar. |
 | `save_state_group` | settings/pages.rs | Save State | Estado salvo |
-| `filename` | settings/pages.rs | Filename: | Arquivo: |
 | `save_state_file` | settings/pages.rs | Save state file | Arquivo do estado salvo |
 | `save_states_filter` | settings/pages.rs | Save states | Estados salvos |
 | `save_on_exit` | settings/pages.rs | Save state on exit | Salvar o estado ao sair |
-| `save_state` | settings/pages.rs | Save State | Salvar estado |
+| `save_state` | settings/pages.rs | Save state | Salvar estado |
 | `f11_hint` | settings/pages.rs | (F11 during emulation) | (F11 durante a emulação) |
-| `load_state` | settings/pages.rs | Load State | Carregar estado |
+| `load_state` | settings/pages.rs | Load state | Carregar estado |
 | `f12_hint` | settings/pages.rs | (F12 during emulation) | (F12 durante a emulação) |
 | `ciderpress_path` | settings/pages.rs | CiderPress path: | Caminho do CiderPress: |
 | `clone_label` | settings/pages.rs | Clone: | Clone: |
 | `freeze_f8` | settings/pages.rs | The Freeze's non-autostart F8 rom (Apple ][ or ][+ only) | ROM F8 sem autostart do The Freeze (só Apple ][ e ][+) |
-| `game_io` | settings/pages.rs | Game I/O Connector: | Porta de jogos: |
+| `game_io` | settings/pages.rs | Game I/O connector: | Porta de jogos: |
 | `no_slot_clock` | settings/pages.rs | No-Slot clock | Relógio No-Slot |
-| `benchmark_button` | settings/pages.rs | Benchmark Emulator | Medir desempenho |
+| `benchmark_button` | settings/pages.rs | Benchmark emulator | Medir desempenho |
 | `benchmark_hint` | settings/pages.rs | Measures video FPS and CPU speed for about 7 seconds on a machine of its own | Mede quadros por segundo e velocidade da CPU por cerca de 7 segundos, em uma máquina à parte |
 | `import_applewin` | settings/pages.rs | Import AppleWin settings... | Importar do AppleWin... |
 | `import_applewin_hint` | settings/pages.rs | Reads an AppleWin .reg export or .ini file into this form; press OK to apply | Lê um .reg ou .ini do AppleWin para este formulário; OK aplica |
@@ -268,10 +295,32 @@ Cuidados para a fase 2:
 | `new_disk_images` | settings/pages.rs | New disk images | Novas imagens de disco |
 | `prodos_files_note` | settings/pages.rs | Files copied onto new ProDOS disks: | Arquivos copiados para discos ProDOS novos: |
 | `dongle_empty` | settings/pages.rs | Empty | Vazio |
+| `fastest` | settings/pages.rs | Fastest | Máxima |
+| `options_button` | settings/pages.rs | Options... | Opções... |
+| `no_options_short` | settings/pages.rs | This card has no options. | Esta Carta não tem opções. |
+| `changed_badge` | settings/pages.rs | Changed | Alterada |
+| `changes_restart` | settings/pages.rs | {n} change(s) restart the machine when applied | {n} mudança(s) reiniciam a máquina ao aplicar |
+| `only_mono_custom` | settings/pages.rs | Only for Monochrome (Custom). | Só no Monocromático (personalizado). |
+| `only_custom_speed` | settings/pages.rs | Only at a custom speed. | Só com a velocidade escolhida. |
+| `only_cursor_joystick` | settings/pages.rs | Only when a joystick uses the cursor keys. | Só quando um joystick usa as setas. |
+| `only_keyboard_joystick` | settings/pages.rs | Only when a joystick uses the keyboard. | Só quando um joystick usa o teclado. |
+| `only_clones` | settings/pages.rs | Only for clone models. | Só nos modelos clones. |
+| `only_ii_plus` | settings/pages.rs | Apple ][ and ][+ only. | Só no Apple ][ e ][+. |
+| `interface_group` | settings/pages.rs | Interface | Interface |
+| `theme_label` | settings/pages.rs | Theme: | Tema: |
+| `theme_dark` | settings/pages.rs | Dark | Escuro |
+| `theme_light` | settings/pages.rs | Light | Claro |
+| `theme_system` | settings/pages.rs | Follow system | Seguir o sistema |
+| `clipboard_group` | settings/pages.rs | Clipboard | Área de transferência |
+| `output_group` | settings/pages.rs | Output | Saída |
+| `machine_group` | settings/pages.rs | Machine | Máquina |
+| `tools_group` | settings/pages.rs | Tools | Ferramentas |
+| `files_group` | settings/pages.rs | Files | Arquivos |
+| `language_label` | settings/pages.rs | Language: | Idioma: |
 
 ## settings/model.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `model_clone` | settings/model.rs | Clone | Clone |
 | `unknown_module` | settings/model.rs | Unknown module | Módulo desconhecido |
@@ -280,9 +329,7 @@ Cuidados para a fase 2:
 | `joy_pc2` | settings/model.rs | PC Joystick #2 | Joystick do PC nº 2 |
 | `joy_cursors` | settings/model.rs | Keyboard (cursors) | Teclado (setas) |
 | `joy_numpad` | settings/model.rs | Keyboard (numpad) | Teclado (numérico) |
-| `mouse` | settings/model.rs | Mouse | Mouse |
 | `joy_pc1_stick2` | settings/model.rs | PC Joystick #1 Thumbstick 2 | Joystick do PC nº 1, alavanca 2 |
-| `fastest` | settings/model.rs | Fastest | Máxima |
 | `ssc_tcp_warning` | settings/model.rs | Warning: TCP mode listens on ALL network interfaces, port 1977 by default, with no authentication. Anyone who can reach this machine can connect to the emulated serial port. | Atenção: o modo TCP escuta em TODAS as interfaces de rede, na porta 1977 por padrão, sem autenticação. Quem alcançar este computador pode conectar na porta serial emulada. |
 | `reason_model` | settings/model.rs | Emulated computer has changed | O computador emulado mudou |
 | `reason_cpu` | settings/model.rs | Emulated main CPU has changed | A CPU principal mudou |
@@ -314,14 +361,18 @@ Cuidados para a fase 2:
 | `drive_image_missing` | settings/model.rs | Slot {slot} drive {drive}: image file not found | Slot {slot}, drive {drive}: imagem não encontrada |
 | `hdd_image_missing` | settings/model.rs | Slot {slot} HDD {unit}: image file not found | Slot {slot}, HD {unit}: imagem não encontrada |
 | `file_not_found` | settings/model.rs | {name}: file not found | {name}: arquivo não encontrado |
+| `hdc_default` | settings/model.rs | Default | Padrão |
+| `hdc_block2` | settings/model.rs | Block mode (2 devices) | Modo bloco (2 unidades) |
+| `hdc_block4` | settings/model.rs | Block mode (4 devices) | Modo bloco (4 unidades) |
+| `tcp_port` | settings/model.rs | TCP port: | Porta TCP: |
+| `rom_problem` | settings/model.rs | ROM problem: {e} | Problema na ROM: {e} |
+| `custom_rom_name` | settings/model.rs | Custom ROM | ROM personalizada |
+| `custom_f8_rom_name` | settings/model.rs | Custom F8 ROM | ROM F8 personalizada |
 
 ## settings/options.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `hdc_default` | settings/options.rs | Default | Padrão |
-| `hdc_block2` | settings/options.rs | Block mode (2 devices) | Modo bloco (2 unidades) |
-| `hdc_block4` | settings/options.rs | Block mode (4 devices) | Modo bloco (4 unidades) |
 | `cfg_paper_greenbar` | settings/options.rs | Green-bar continuous form 9.5" x 11" | Formulário zebrado verde 9,5" x 11" |
 | `cfg_paper_bluebar` | settings/options.rs | Blue-bar continuous form 9.5" x 11" | Formulário zebrado azul 9,5" x 11" |
 | `cfg_paper_plain` | settings/options.rs | Plain continuous 9.5" x 11" | Formulário contínuo liso 9,5" x 11" |
@@ -333,10 +384,8 @@ Cuidados para a fase 2:
 | `ethernet_settings` | settings/options.rs | Ethernet Settings | Configuração de rede |
 | `card_options` | settings/options.rs | Card options | Opções da Carta |
 | `floppy_drives` | settings/options.rs | Floppy Disk Drives | Drives de disquete |
-| `swap` | settings/options.rs | Swap | Trocar |
 | `floppy_n` | settings/options.rs | Floppy {n}: | Disquete {n}: |
 | `disk_image` | settings/options.rs | Disk image | Imagem de disco |
-| `write_protect` | settings/options.rs | Write protect | Proteger contra gravação |
 | `drive_connected` | settings/options.rs | Drive connected | Drive conectado |
 | `sector13` | settings/options.rs | 13-sector Firmware | Firmware de 13 setores |
 | `hard_disk_drives` | settings/options.rs | Hard Disk Drives | Discos rígidos |
@@ -345,10 +394,8 @@ Cuidados para a fase 2:
 | `firmware_type` | settings/options.rs | Firmware type: | Tipo de firmware: |
 | `serial_port_radio` | settings/options.rs | Serial port | Porta serial |
 | `tcp_server` | settings/options.rs | TCP server | Servidor TCP |
-| `tcp_port` | settings/options.rs | TCP port: | Porta TCP: |
 | `serial_port_label` | settings/options.rs | Serial Port: | Porta serial: |
 | `or_type_name` | settings/options.rs | or type a name: | ou digite um nome: |
-| `support_dcd` | settings/options.rs | Support DCD (modem control lines) | Suportar DCD (linhas de controle do modem) |
 | `dump_filename` | settings/options.rs | Printer dump filename: | Arquivo de impressão: |
 | `dump_file_title` | settings/options.rs | Printer dump file | Arquivo de impressão |
 | `virtual_printer_group` | settings/options.rs | Virtual printer | Impressora virtual |
@@ -363,7 +410,6 @@ Cuidados para a fase 2:
 | `printer_profile` | settings/options.rs | Printer profile: | Perfil de impressora: |
 | `model_jx80_cfg` | settings/options.rs | Epson JX-80 (colour) | Epson JX-80 (colorida) |
 | `next_job_note` | settings/options.rs | Profile, paper and ribbon changes apply from the next print job. | Perfil, papel e fita valem a partir do próximo Trabalho de impressão. |
-| `paper` | settings/options.rs | Paper | Papel |
 | `ribbon_colon` | settings/options.rs | Ribbon: | Fita: |
 | `ribbon_new_cfg` | settings/options.rs | New | Nova |
 | `ribbon_worn_cfg` | settings/options.rs | Worn | Usada |
@@ -390,8 +436,6 @@ Cuidados para a fase 2:
 | `ram_size` | settings/options.rs | RAM Size | Tamanho da RAM |
 | `no_options` | settings/options.rs | This card has no options. | Esta Carta não tem opções. |
 | `unknown_card_module` | settings/options.rs | Unknown card module '{id}'. | Módulo de Carta desconhecido: '{id}'. |
-| `rom_original` | settings/options.rs | ROM {name} (empty = embedded, original): | ROM {name} (vazio = embutida, original): |
-| `rom_not_original` | settings/options.rs | ROM {name} (empty = embedded, not the original): | ROM {name} (vazio = embutida, não é a original): |
 | `files_filter` | settings/options.rs | Files | Arquivos |
 | `speech_group` | settings/options.rs | Speech | Voz |
 | `ssi_main` | settings/options.rs | SSI263  $Cs40 (main): | SSI263  $Cs40 (principal): |
@@ -401,10 +445,39 @@ Cuidados para a fase 2:
 | `interface` | settings/options.rs | Interface | Interface |
 | `virtual_dns` | settings/options.rs | Virtual DNS | DNS virtual |
 | `pcap_note` | settings/options.rs | The Uthernet cards send raw Ethernet frames through Npcap (Windows) or libpcap (Linux, macOS). Install it and run with enough privileges to capture, otherwise the card has no network. | As Cartas Uthernet enviam quadros Ethernet crus pelo Npcap (Windows) ou libpcap (Linux, macOS). Instale e rode com permissão de captura; sem isso a Carta fica sem rede. |
+| `change_restarts` | settings/options.rs | Changing this card restarts the machine when the configuration is applied. | Mudar esta Carta reinicia a máquina ao aplicar a configuração. |
+| `roms_group` | settings/options.rs | ROMs | ROMs |
+| `rom_wrong_size` | settings/options.rs | {n} bytes: wrong size | {n} bytes: tamanho errado |
+| `rom_embedded_state` | settings/options.rs | Embedded | Embutida |
+| `rom_custom_badge` | settings/options.rs | Custom | Personalizada |
+| `rom_original_word` | settings/options.rs | original | original |
+| `rom_not_original_word` | settings/options.rs | not the original | não é a original |
+| `rom_size_line` | settings/options.rs | {size} bytes, {origin} | {size} bytes, {origin} |
+| `rom_or` | settings/options.rs | or | ou |
+| `rom_no_rom` | settings/options.rs | no ROM in this socket | soquete sem ROM |
+| `rom_embedded_word` | settings/options.rs | embedded | embutida |
+| `rom_takes` | settings/options.rs | Takes {sizes} bytes. Empty = {without}. | Aceita {sizes} bytes. Vazio = {without}. |
+| `mill_memory_map` | settings/options.rs | Memory map | Mapa de memória |
+| `mill_original` | settings/options.rs | Original | Original |
+| `mill_os9` | settings/options.rs | OS-9 board | Placa do OS-9 |
+| `ad8088_memory` | settings/options.rs | Memory | Memória |
+| `ad8088_2k` | settings/options.rs | 2K on board | 2K na Carta |
+| `ad8088_8k` | settings/options.rs | 8K on board | 8K na Carta |
+| `empty_socket` | settings/options.rs | empty socket | soquete vazio |
+| `card_disk2` | settings/options.rs | Disk II interface | Interface do Disk II |
+| `card_hdc` | settings/options.rs | Hard Disk Controller | Controladora de disco rígido |
+| `card_printer` | settings/options.rs | Printer Card | Carta de impressora |
+| `card_mouse` | settings/options.rs | Mouse Card | Carta de mouse |
+
+## theme/widgets.rs
+
+| chave | arquivo | inglês | português |
+|---|---|---|---|
+| `close_hint` | theme/widgets.rs | Close (Esc) | Fechar (Esc) |
 
 ## emu.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `settings_applied` | emu.rs | Settings applied | Configurações aplicadas |
 | `cannot_apply` | emu.rs | Cannot apply settings: {e} | Não foi possível aplicar as configurações: {e} |
@@ -424,7 +497,7 @@ Cuidados para a fase 2:
 
 ## factory.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `warn_serial_feature` | factory.rs | SSC: serial port '{port}' needs the `serialport` feature; using loopback | SSC: a porta serial '{port}' exige o recurso `serialport`; usando loopback |
 | `warn_pcap_feature` | factory.rs | Uthernet: interface '{interface}' needs the `pcap` feature; no network attached | Uthernet: a interface '{interface}' exige o recurso `pcap`; sem rede |
@@ -440,210 +513,288 @@ Cuidados para a fase 2:
 | `warn_only_slot0` | factory.rs | Slot {slot}: {card} only works in slot 0 and was ignored | Slot {slot}: {card} só funciona no slot 0 e foi ignorada |
 | `warn_not_accepted` | factory.rs | slot {slot}: card not accepted | slot {slot}: Carta não aceita |
 
+## backend.rs
+
+| chave | arquivo | inglês | português |
+|---|---|---|---|
+| `no_disk_controller` | backend.rs | no disk controller available | nenhuma controladora de disco disponível |
+| `no_disk_card` | backend.rs | no Disk II card in this slot | não há placa Disk II neste slot |
+| `eject_disk` | backend.rs | Eject | Ejetar |
+
+## machines.rs
+
+| chave | arquivo | inglês | português |
+|---|---|---|---|
+| `no_machines_dir` | machines.rs | no machines directory | não há pasta de máquinas |
+| `my_apple` | machines.rs | My Apple II | Meu Apple II |
+| `builtin_apple2e` | machines.rs | Standard Apple //e | Apple //e padrão |
+| `builtin_ramworks` | machines.rs | Apple //e with RamWorks III (1 MB) | Apple //e com RamWorks III (1 MB) |
+| `builtin_softcard` | machines.rs | CP/M on the SoftCard | CP/M na SoftCard |
+| `builtin_applicard` | machines.rs | CP/M on the Appli-Card | CP/M na Appli-Card |
+| `builtin_ad8088` | machines.rs | AD8088: CP/M-86 and MS-DOS | AD8088: CP/M-86 e MS-DOS |
+| `builtin_mill` | machines.rs | The Mill (6809) | The Mill (6809) |
+| `hint_softcard` | machines.rs | Insert a SoftCard CP/M disk in drive 1. | Insira um disco CP/M da SoftCard no drive 1. |
+| `hint_applicard` | machines.rs | Insert an Appli-Card (StarCard) CP/M disk in drive 1. | Insira um disco CP/M da Appli-Card (StarCard) no drive 1. |
+| `hint_ad8088` | machines.rs | Insert a hard disk image with CP/M-86 or MS-DOS as hard disk 1. | Insira como disco rígido 1 uma imagem com CP/M-86 ou MS-DOS. |
+| `hint_mill` | machines.rs | Insert an OS-9 disk for The Mill in drive 1. For the demonstration disk, set the card's memory map to Original (F8). | Insira no drive 1 um disco do OS-9 para a The Mill. Para o disco de demonstração, mude o mapa de memória da Carta para Original (F8). |
+
 ## benchmark.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
 | `benchmark_report` | benchmark.rs | AppleII-Rust {version}\n\nCPU: {cpu}\n\nPure Video FPS:\t{hires} hires, {text} text\nPure CPU MHz:\t{video_mhz}{tag} (video update)\nPure CPU MHz:\t{full_mhz}{tag} (full-speed)\n\nEXPECTED AVERAGE VIDEO GAME\nPERFORMANCE: {fps} FPS | AppleII-Rust {version}\n\nCPU: {cpu}\n\nQPS só de vídeo:\t{hires} hires, {text} texto\nMHz só de CPU:\t{video_mhz}{tag} (atualizando o vídeo)\nMHz só de CPU:\t{full_mhz}{tag} (velocidade máxima)\n\nDESEMPENHO MÉDIO ESPERADO\nEM JOGOS: {fps} QPS |
 | `benchmark_cpu_problem` | benchmark.rs | The emulator has detected a problem while running the CPU benchmark (the program counter left the benchmark code). | O emulador detectou um problema na medição da CPU (o contador de programa saiu do código de teste). |
 
 ## help.rs
 
-| chave | arquivo | texto atual (pt-BR) | tradução (en) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `help_title` | help.rs | Ajuda - Manual do AppleII-Rust | Help - AppleII-Rust Manual |
-| `search_manual` | help.rs | Buscar no manual... | Search the manual... |
-| `search_results` | help.rs | {n} resultado(s) | {n} result(s) |
-| `manual_untranslated` | help.rs | (novo) | The manual is not translated yet: it is shown in Portuguese. / O manual ainda não foi traduzido: aparece em português. |
+| `manual_title` | help.rs | AppleII-Rust manual | Manual do AppleII-Rust |
+| `search_manual` | help.rs | Search the manual... | Buscar no manual... |
+| `search_results` | help.rs | {n} result(s) | {n} resultado(s) |
+| `manual_untranslated` | help.rs | The manual is not translated yet: it is shown in Portuguese. | O manual ainda não foi traduzido: aparece em português. |
 
 ## printer_window.rs
 
-| chave | arquivo | texto atual (pt-BR) | tradução (en) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `center_title` | printer_window.rs | Central de Impressoras — apple2-rust | Printer Center — apple2-rust |
-| `tab_preview` | printer_window.rs | Visualização | Preview |
-| `tab_archive` | printer_window.rs | Arquivo de impressões | Print archive |
-| `first_page` | printer_window.rs | Primeira página (Home) | First page (Home) |
-| `prev_page` | printer_window.rs | Página anterior (Page Up) | Previous page (Page Up) |
-| `page_of` | printer_window.rs | Página {page} de {count} | Page {page} of {count} |
-| `next_page` | printer_window.rs | Próxima página (Page Down) | Next page (Page Down) |
-| `last_page` | printer_window.rs | Última página (End) | Last page (End) |
-| `zoom_out` | printer_window.rs | Reduzir (Ctrl+-) | Zoom out (Ctrl+-) |
-| `zoom_in` | printer_window.rs | Ampliar (Ctrl++) | Zoom in (Ctrl++) |
-| `fit_width` | printer_window.rs | Ajustar à largura | Fit width |
-| `reading_archive` | printer_window.rs | lendo do Arquivo… | reading from the archive… |
-| `diagnostics` | printer_window.rs | Diagnósticos ({n}) | Diagnostics ({n}) |
-| `no_pages` | printer_window.rs | Nenhuma página para mostrar. | No pages to show. |
+| `center_title` | printer_window.rs | Printer Center — apple2-rust | Central de Impressoras — apple2-rust |
+| `tab_preview` | printer_window.rs | Preview | Visualização |
+| `tab_archive` | printer_window.rs | Print archive | Arquivo de impressões |
+| `first_page` | printer_window.rs | First page (Home) | Primeira página (Home) |
+| `prev_page` | printer_window.rs | Previous page (Page Up) | Página anterior (Page Up) |
+| `page_of` | printer_window.rs | Page {page} of {count} | Página {page} de {count} |
+| `next_page` | printer_window.rs | Next page (Page Down) | Próxima página (Page Down) |
+| `last_page` | printer_window.rs | Last page (End) | Última página (End) |
+| `zoom_out` | printer_window.rs | Zoom out (Ctrl+-) | Reduzir (Ctrl+-) |
+| `zoom_in` | printer_window.rs | Zoom in (Ctrl++) | Ampliar (Ctrl++) |
+| `fit_width` | printer_window.rs | Fit width | Ajustar à largura |
+| `reading_archive` | printer_window.rs | reading from the archive… | lendo do Arquivo… |
+| `diagnostics` | printer_window.rs | Diagnostics ({n}) | Diagnósticos ({n}) |
+| `no_pages` | printer_window.rs | No pages to show. | Nenhuma página para mostrar. |
 
 ## printer_panels.rs
 
-| chave | arquivo | texto atual (pt-BR) | tradução (en) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `paper_greenbar` | printer_panels.rs | Formulário zebrado verde | Green-bar continuous form |
-| `paper_bluebar` | printer_panels.rs | Formulário zebrado azul | Blue-bar continuous form |
-| `paper_plain` | printer_panels.rs | Contínuo liso | Plain continuous form |
+| `paper_greenbar` | printer_panels.rs | Green-bar continuous form | Formulário zebrado verde |
+| `paper_bluebar` | printer_panels.rs | Blue-bar continuous form | Formulário zebrado azul |
+| `paper_plain` | printer_panels.rs | Plain continuous form | Contínuo liso |
 | `paper_a4` | printer_panels.rs | A4 | A4 |
-| `paper_letter` | printer_panels.rs | Carta | Letter |
-| `ink_ignored` | printer_panels.rs | Na Epson JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica. | On the Epson JX-80 the colours come from the program (ESC r); the ribbon colour does not apply. |
-| `ribbon_new` | printer_panels.rs | Nova | New |
-| `ribbon_worn` | printer_panels.rs | Usada | Worn |
-| `country_usa` | printer_panels.rs | EUA | USA |
-| `country_france` | printer_panels.rs | França | France |
-| `country_germany` | printer_panels.rs | Alemanha | Germany |
-| `country_uk` | printer_panels.rs | Reino Unido | United Kingdom |
-| `country_denmark1` | printer_panels.rs | Dinamarca I | Denmark I |
-| `country_sweden` | printer_panels.rs | Suécia | Sweden |
-| `country_italy` | printer_panels.rs | Itália | Italy |
-| `country_spain1` | printer_panels.rs | Espanha I | Spain I |
-| `country_japan` | printer_panels.rs | Japão | Japan |
-| `country_norway` | printer_panels.rs | Noruega | Norway |
-| `country_denmark2` | printer_panels.rs | Dinamarca II | Denmark II |
-| `country_spain2` | printer_panels.rs | Espanha II | Spain II |
-| `country_latin_america` | printer_panels.rs | América Latina | Latin America |
-| `printer_status` | printer_panels.rs | Impressora {status} | Printer {status} |
-| `apple_slot` | printer_panels.rs | Apple II: {machine}, slot {slot} | Apple II: {machine}, slot {slot} |
-| `no_printer_card` | printer_panels.rs | Sem Carta Generic Printer enviando à impressora virtual | No Generic Printer card is sending to the virtual printer |
-| `profile_named` | printer_panels.rs | Perfil: {name} | Profile: {name} |
-| `job_transport` | printer_panels.rs | Transporte do Trabalho: {transport} | Job transport: {transport} |
-| `printer_colon` | printer_panels.rs | Impressora: | Printer: |
-| `paper_colon` | printer_panels.rs | Papel: | Paper: |
-| `colour_colon` | printer_panels.rs | Cor: | Colour: |
-| `table_colon` | printer_panels.rs | Tabela: | Table: |
-| `country_colon` | printer_panels.rs | País: | Country: |
-| `insert_printer_card` | printer_panels.rs | Insira uma Carta Generic Printer (impressora virtual) num slot. | Put a Generic Printer card (virtual printer) in a slot. |
-| `setup_note` | printer_panels.rs | Impressora, papel, fita, cor e tabela valem para o próximo Trabalho; o Trabalho em andamento continua com os que tinha ao começar. | Printer, paper, ribbon, colour and table apply to the next job; the running job keeps those it started with. |
-| `no_job_to_save` | printer_panels.rs | Não há Trabalho para salvar. | There is no job to save. |
-| `wait_reading` | printer_panels.rs | Aguarde: o Trabalho está sendo lido do Arquivo. | Wait: the job is being read from the archive. |
-| `job_has_no_pages` | printer_panels.rs | O Trabalho ainda não tem páginas. | The job has no pages yet. |
-| `save_pdf` | printer_panels.rs | Salvar PDF… | Save PDF… |
-| `save_raw` | printer_panels.rs | Salvar RAW… | Save RAW… |
-| `no_active_job` | printer_panels.rs | Não há Trabalho em andamento. | There is no job in progress. |
-| `finish_job` | printer_panels.rs | Concluir Trabalho | Finish job |
-| `cancel_job` | printer_panels.rs | Cancelar Trabalho | Cancel job |
-| `jobs_heading` | printer_panels.rs | Trabalhos | Jobs |
-| `no_jobs` | printer_panels.rs | Nenhum Trabalho de impressão. | No print jobs. |
-| `job_line` | printer_panels.rs | {title} — {state} | {title} — {state} |
-| `archive_id` | printer_panels.rs | Id no Arquivo: {id} | Archive id: {id} |
-| `ink_colour` | printer_panels.rs | colorida | colour |
-| `job_options` | printer_panels.rs | {model}, {paper}, fita {ribbon}, {ink}, {table}/{country} | {model}, {paper}, {ribbon} ribbon, {ink}, {table}/{country} |
-| `archive_heading` | printer_panels.rs | Arquivo de impressões | Print archive |
-| `archive_count` | printer_panels.rs | {n} Trabalho(s); nada é apagado sem o seu pedido | {n} job(s); nothing is deleted unless you ask |
-| `col_title` | printer_panels.rs | Título | Title |
-| `col_date` | printer_panels.rs | Data | Date |
-| `col_machine` | printer_panels.rs | Máquina | Machine |
-| `col_transport` | printer_panels.rs | Transporte | Transport |
-| `col_pages` | printer_panels.rs | Páginas | Pages |
-| `col_state` | printer_panels.rs | Estado | State |
-| `col_versions` | printer_panels.rs | Versões | Versions |
+| `paper_letter` | printer_panels.rs | Letter | Carta |
+| `ink_ignored` | printer_panels.rs | On the Epson JX-80 the colours come from the program (ESC r); the ribbon colour does not apply. | Na Epson JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica. |
+| `ribbon_new` | printer_panels.rs | New | Nova |
+| `ribbon_worn` | printer_panels.rs | Worn | Usada |
+| `country_usa` | printer_panels.rs | USA | EUA |
+| `country_france` | printer_panels.rs | France | França |
+| `country_germany` | printer_panels.rs | Germany | Alemanha |
+| `country_uk` | printer_panels.rs | United Kingdom | Reino Unido |
+| `country_denmark1` | printer_panels.rs | Denmark I | Dinamarca I |
+| `country_sweden` | printer_panels.rs | Sweden | Suécia |
+| `country_italy` | printer_panels.rs | Italy | Itália |
+| `country_spain1` | printer_panels.rs | Spain I | Espanha I |
+| `country_japan` | printer_panels.rs | Japan | Japão |
+| `country_norway` | printer_panels.rs | Norway | Noruega |
+| `country_denmark2` | printer_panels.rs | Denmark II | Dinamarca II |
+| `country_spain2` | printer_panels.rs | Spain II | Espanha II |
+| `country_latin_america` | printer_panels.rs | Latin America | América Latina |
+| `printer_status` | printer_panels.rs | Printer {status} | Impressora {status} |
+| `no_printer_card` | printer_panels.rs | No Generic Printer card is sending to the virtual printer | Sem Carta Generic Printer enviando à impressora virtual |
+| `printer_colon` | printer_panels.rs | Printer: | Impressora: |
+| `paper_colon` | printer_panels.rs | Paper: | Papel: |
+| `colour_colon` | printer_panels.rs | Colour: | Cor: |
+| `table_colon` | printer_panels.rs | Table: | Tabela: |
+| `country_colon` | printer_panels.rs | Country: | País: |
+| `insert_printer_card` | printer_panels.rs | Put a Generic Printer card (virtual printer) in a slot. | Insira uma Carta Generic Printer (impressora virtual) num slot. |
+| `setup_note` | printer_panels.rs | Printer, paper, ribbon, colour and table apply to the next job; the running job keeps those it started with. | Impressora, papel, fita, cor e tabela valem para o próximo Trabalho; o Trabalho em andamento continua com os que tinha ao começar. |
+| `no_job_to_save` | printer_panels.rs | There is no job to save. | Não há Trabalho para salvar. |
+| `wait_reading` | printer_panels.rs | Wait: the job is being read from the archive. | Aguarde: o Trabalho está sendo lido do Arquivo. |
+| `job_has_no_pages` | printer_panels.rs | The job has no pages yet. | O Trabalho ainda não tem páginas. |
+| `save_pdf` | printer_panels.rs | Save PDF… | Salvar PDF… |
+| `no_active_job` | printer_panels.rs | There is no job in progress. | Não há Trabalho em andamento. |
+| `finish_job` | printer_panels.rs | Finish job | Concluir Trabalho |
+| `cancel_job` | printer_panels.rs | Cancel job | Cancelar Trabalho |
+| `jobs_heading` | printer_panels.rs | Jobs | Trabalhos |
+| `no_jobs` | printer_panels.rs | No print jobs. | Nenhum Trabalho de impressão. |
+| `archive_id` | printer_panels.rs | Archive id: {id} | Id no Arquivo: {id} |
+| `ink_colour` | printer_panels.rs | colour | colorida |
+| `job_options` | printer_panels.rs | {model}, {paper}, {ribbon} ribbon, {ink}, {table}/{country} | {model}, {paper}, fita {ribbon}, {ink}, {table}/{country} |
+| `archive_heading` | printer_panels.rs | Print archive | Arquivo de impressões |
+| `archive_count` | printer_panels.rs | {n} job(s); nothing is deleted unless you ask | {n} Trabalho(s); nada é apagado sem o seu pedido |
+| `col_title` | printer_panels.rs | Title | Título |
+| `col_date` | printer_panels.rs | Date | Data |
+| `col_machine` | printer_panels.rs | Machine | Máquina |
+| `col_transport` | printer_panels.rs | Transport | Transporte |
+| `col_pages` | printer_panels.rs | Pages | Páginas |
+| `col_state` | printer_panels.rs | State | Estado |
+| `col_versions` | printer_panels.rs | Versions | Versões |
 | `machine_slot` | printer_panels.rs | {machine} (slot {slot}) | {machine} (slot {slot}) |
-| `damaged` | printer_panels.rs | danificado | damaged |
-| `select_job` | printer_panels.rs | Selecione um Trabalho na lista. | Select a job in the list. |
-| `damaged_job` | printer_panels.rs | Trabalho danificado: {why} | Damaged job: {why} |
-| `title_label` | printer_panels.rs | Título: | Title: |
-| `title_hint` | printer_panels.rs | Primeira linha impressa e data; edite à vontade. O id do Trabalho fica ao lado. | First printed line and date; edit freely. The job id is shown beside it. |
-| `save_title` | printer_panels.rs | Salvar título | Save title |
-| `title_unchanged` | printer_panels.rs | O título não foi alterado. | The title has not changed. |
-| `note_label` | printer_panels.rs | Nota: | Note: |
-| `save_note` | printer_panels.rs | Salvar nota | Save note |
-| `note_unchanged` | printer_panels.rs | A nota não foi alterada. | The note has not changed. |
-| `versions_heading` | printer_panels.rs | Versões | Versions |
-| `no_versions` | printer_panels.rs | Sem versões registradas ainda. | No versions recorded yet. |
-| `version_line` | printer_panels.rs | v{id} — {options} — {pages} página(s) — {created} | v{id} — {options} — {pages} page(s) — {created} |
-| `in_preview` | printer_panels.rs | (na prévia) | (in preview) |
-| `view` | printer_panels.rs | Ver | View |
-| `export_pdf` | printer_panels.rs | Exportar PDF… | Export PDF… |
-| `job_not_closed` | printer_panels.rs | O Trabalho em andamento ainda não tem versão fechada. | The job in progress has no closed version yet. |
-| `version_has_no_pages` | printer_panels.rs | Esta versão não tem páginas. | This version has no pages. |
-| `raw_saved_entry` | printer_panels.rs | Bytes brutos salvos: {path} | Raw bytes saved: {path} |
-| `pdf_saved_entry` | printer_panels.rs | PDF salvo (versão {version}): {path} | PDF saved (version {version}): {path} |
-| `reprint_heading` | printer_panels.rs | Reimprimir com outra impressora, papel, fita, cor, tabela ou país (gera uma nova versão) | Reprint with another printer, paper, ribbon, colour, table or country (creates a new version) |
-| `ribbon_named` | printer_panels.rs | Fita {ribbon} | Ribbon {ribbon} |
-| `table_named` | printer_panels.rs | Tabela {table} | Table {table} |
-| `country_named` | printer_panels.rs | País {country} | Country {country} |
-| `reprint` | printer_panels.rs | Reimprimir | Reprint |
-| `reprint_blocked` | printer_panels.rs | O Trabalho em andamento só pode ser reimpresso depois de concluído. | The job in progress can only be reprinted after it finishes. |
-| `reprint_note` | printer_panels.rs | Tabela e país são as chaves da impressora para esta versão (o programa ainda pode trocá-los por comandos); reimprimir não altera os bytes gravados. | Table and country are the printer's switches for this version (the program can still change them by commands); reprinting does not change the recorded bytes. |
-| `delete_job` | printer_panels.rs | Apagar Trabalho… | Delete job… |
-| `delete_blocked` | printer_panels.rs | O Trabalho em andamento não pode ser apagado; use Cancelar Trabalho. | The job in progress cannot be deleted; use Cancel job. |
-| `cancel_job_question` | printer_panels.rs | Cancelar o Trabalho em andamento? Ele é fechado na impressora e marcado como cancelado; o que já foi impresso continua no Arquivo (nada é apagado). | Cancel the job in progress? It is closed on the printer and marked as cancelled; what was already printed stays in the archive (nothing is deleted). |
-| `delete_job_title` | printer_panels.rs | Apagar Trabalho | Delete job |
-| `delete_job_question` | printer_panels.rs | Apagar "{title}" do Arquivo de impressões? Isto não pode ser desfeito. | Delete "{title}" from the print archive? This cannot be undone. |
-| `delete` | printer_panels.rs | Apagar | Delete |
-| `back` | printer_panels.rs | Voltar | Back |
-| `save_pdf_window` | printer_panels.rs | Salvar PDF | Save PDF |
-| `pages_colon` | printer_panels.rs | Páginas: | Pages: |
-| `all_pages` | printer_panels.rs | todas ({n}) | all ({n}) |
-| `page_range` | printer_panels.rs | intervalo | range |
-| `range_from` | printer_panels.rs | de | from |
-| `range_to` | printer_panels.rs | até | to |
-| `include_cover` | printer_panels.rs | Incluir folha de rosto (capa) | Include cover sheet |
-| `title_note_kept` | printer_panels.rs | Título e nota também ficam no Arquivo de impressões. | Title and note are also kept in the print archive. |
-| `choose_file` | printer_panels.rs | Escolher arquivo… | Choose file… |
+| `damaged` | printer_panels.rs | damaged | danificado |
+| `select_job` | printer_panels.rs | Select a job in the list. | Selecione um Trabalho na lista. |
+| `damaged_job` | printer_panels.rs | Damaged job: {why} | Trabalho danificado: {why} |
+| `title_label` | printer_panels.rs | Title: | Título: |
+| `title_hint` | printer_panels.rs | First printed line and date; edit freely. The job id is shown beside it. | Primeira linha impressa e data; edite à vontade. O id do Trabalho fica ao lado. |
+| `save_title` | printer_panels.rs | Save title | Salvar título |
+| `title_unchanged` | printer_panels.rs | The title has not changed. | O título não foi alterado. |
+| `note_label` | printer_panels.rs | Note: | Nota: |
+| `save_note` | printer_panels.rs | Save note | Salvar nota |
+| `note_unchanged` | printer_panels.rs | The note has not changed. | A nota não foi alterada. |
+| `versions_heading` | printer_panels.rs | Versions | Versões |
+| `no_versions` | printer_panels.rs | No versions recorded yet. | Sem versões registradas ainda. |
+| `version_line` | printer_panels.rs | v{id} — {options} — {pages} page(s) — {created} | v{id} — {options} — {pages} página(s) — {created} |
+| `in_preview` | printer_panels.rs | (in preview) | (na prévia) |
+| `view` | printer_panels.rs | View | Ver |
+| `job_not_closed` | printer_panels.rs | The job in progress has no closed version yet. | O Trabalho em andamento ainda não tem versão fechada. |
+| `version_has_no_pages` | printer_panels.rs | This version has no pages. | Esta versão não tem páginas. |
+| `raw_saved_entry` | printer_panels.rs | Raw bytes saved: {path} | Bytes brutos salvos: {path} |
+| `pdf_saved_entry` | printer_panels.rs | PDF saved (version {version}): {path} | PDF salvo (versão {version}): {path} |
+| `reprint_heading` | printer_panels.rs | Reprint with another printer, paper, ribbon, colour, table or country (creates a new version) | Reimprimir com outra impressora, papel, fita, cor, tabela ou país (gera uma nova versão) |
+| `ribbon_named` | printer_panels.rs | Ribbon {ribbon} | Fita {ribbon} |
+| `table_named` | printer_panels.rs | Table {table} | Tabela {table} |
+| `country_named` | printer_panels.rs | Country {country} | País {country} |
+| `reprint` | printer_panels.rs | Reprint | Reimprimir |
+| `reprint_blocked` | printer_panels.rs | The job in progress can only be reprinted after it finishes. | O Trabalho em andamento só pode ser reimpresso depois de concluído. |
+| `reprint_note` | printer_panels.rs | Table and country are the printer's switches for this version (the program can still change them by commands); reprinting does not change the recorded bytes. | Tabela e país são as chaves da impressora para esta versão (o programa ainda pode trocá-los por comandos); reimprimir não altera os bytes gravados. |
+| `delete_job` | printer_panels.rs | Delete job… | Apagar Trabalho… |
+| `delete_blocked` | printer_panels.rs | The job in progress cannot be deleted; use Cancel job. | O Trabalho em andamento não pode ser apagado; use Cancelar Trabalho. |
+| `cancel_job_question` | printer_panels.rs | Cancel the job in progress? It is closed on the printer and marked as cancelled; what was already printed stays in the archive (nothing is deleted). | Cancelar o Trabalho em andamento? Ele é fechado na impressora e marcado como cancelado; o que já foi impresso continua no Arquivo (nada é apagado). |
+| `delete_job_question` | printer_panels.rs | Delete "{title}" from the print archive? This cannot be undone. | Apagar "{title}" do Arquivo de impressões? Isto não pode ser desfeito. |
+| `back` | printer_panels.rs | Back | Voltar |
+| `save_pdf_window` | printer_panels.rs | Save PDF | Salvar PDF |
+| `pages_colon` | printer_panels.rs | Pages: | Páginas: |
+| `all_pages` | printer_panels.rs | all ({n}) | todas ({n}) |
+| `page_range` | printer_panels.rs | range | intervalo |
+| `range_from` | printer_panels.rs | from | de |
+| `range_to` | printer_panels.rs | to | até |
+| `include_cover` | printer_panels.rs | Include cover sheet | Incluir folha de rosto (capa) |
+| `title_note_kept` | printer_panels.rs | Title and note are also kept in the print archive. | Título e nota também ficam no Arquivo de impressões. |
+| `choose_file` | printer_panels.rs | Choose file… | Escolher arquivo… |
+| `profile_caption` | printer_panels.rs | Profile | Perfil |
+| `job_transport_caption` | printer_panels.rs | Job transport | Transporte do Trabalho |
+| `status_slot` | printer_panels.rs | {machine}, slot {slot} | {machine}, slot {slot} |
+| `cancel_job_title` | printer_panels.rs | Cancel the job? | Cancelar o Trabalho? |
+| `delete_job_ask_title` | printer_panels.rs | Delete job? | Apagar Trabalho? |
 
 ## printer_model.rs
 
-| chave | arquivo | texto atual (pt-BR) | tradução (en) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `status_offline` | printer_model.rs | desligada | off |
+| `status_offline` | printer_model.rs | off | desligada |
 | `status_online` | printer_model.rs | online | online |
-| `status_receiving` | printer_model.rs | recebendo | receiving |
-| `status_waiting` | printer_model.rs | aguardando | waiting |
-| `status_finished` | printer_model.rs | concluído | finished |
-| `status_error` | printer_model.rs | erro | error |
-| `job_receiving` | printer_model.rs | recebendo | receiving |
-| `job_finished` | printer_model.rs | concluído | finished |
-| `job_cancelled` | printer_model.rs | cancelado | cancelled |
-| `job_failed` | printer_model.rs | com erro | with error |
+| `status_receiving` | printer_model.rs | receiving | recebendo |
+| `status_waiting` | printer_model.rs | waiting | aguardando |
+| `status_finished` | printer_model.rs | finished | concluído |
+| `status_error` | printer_model.rs | error | erro |
+| `job_receiving` | printer_model.rs | receiving | recebendo |
+| `job_finished` | printer_model.rs | finished | concluído |
+| `job_cancelled` | printer_model.rs | cancelled | cancelado |
+| `job_failed` | printer_model.rs | with error | com erro |
 
 ## printer_hub.rs
 
-| chave | arquivo | texto atual (pt-BR) | tradução (en) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `invalid_job_id` | printer_hub.rs | identificador de trabalho inválido: {id} | invalid job identifier: {id} |
-| `queue_full` | printer_hub.rs | A fila de impressão encheu: {dropped} byte(s) do Apple II não foram guardados (o Trabalho em andamento fica incompleto) | The print queue filled up: {dropped} byte(s) from the Apple II were not kept (the job in progress is incomplete) |
-| `cannot_read_job` | printer_hub.rs | Não foi possível ler o Trabalho {job}: {e} | Could not read job {job}: {e} |
-| `pdf_saved` | printer_hub.rs | PDF salvo em {path} ({pages} página(s)) | PDF saved to {path} ({pages} page(s)) |
-| `pdf_failed` | printer_hub.rs | Falha ao salvar o PDF: {e} | Could not save the PDF: {e} |
-| `raw_saved` | printer_hub.rs | Bytes brutos salvos em {path} ({n} bytes) | Raw bytes saved to {path} ({n} bytes) |
-| `raw_failed` | printer_hub.rs | Falha ao salvar os bytes brutos: {e} | Could not save the raw bytes: {e} |
-| `storage_error` | printer_hub.rs | Armazenamento: {e} | Storage: {e} |
-| `reprint_done` | printer_hub.rs | Reimpressão pronta: versão {version} do Trabalho {job} | Reprint ready: version {version} of job {job} |
-| `interrupted_job` | printer_hub.rs | Trabalho interrompido | job interrupted |
-| `damaged_title` | printer_hub.rs | {id} (danificado) | {id} (damaged) |
-| `version_label` | printer_hub.rs | {title} (versão {version}) | {title} (version {version}) |
-| `job_cancelled_notice` | printer_hub.rs | Trabalho cancelado: fechado na impressora e marcado como cancelado; os bytes continuam no Arquivo de impressões. | Job cancelled: closed on the printer and marked as cancelled; the bytes stay in the print archive. |
-| `pdf_damaged` | printer_hub.rs | Falha ao salvar o PDF: o Trabalho está danificado ({why}) | Could not save the PDF: the job is damaged ({why}) |
-| `raw_invalid_id` | printer_hub.rs | Falha ao salvar os bytes brutos: identificador de trabalho inválido: {job} | Could not save the raw bytes: invalid job identifier: {job} |
-| `raw_damaged` | printer_hub.rs | Falha ao salvar os bytes brutos: o Trabalho está danificado ({why}) | Could not save the raw bytes: the job is damaged ({why}) |
-| `raw_too_big` | printer_hub.rs | {path}: {size} bytes passam do limite de {mib} MiB para cópia | {path}: {size} bytes exceed the {mib} MiB copy limit |
-| `transport_auto` | printer_hub.rs | Automático | Automatic |
-| `date_format` | printer_hub.rs | %d/%m/%Y %H:%M | %Y-%m-%d %H:%M |
+| `invalid_job_id` | printer_hub.rs | invalid job identifier: {id} | identificador de trabalho inválido: {id} |
+| `queue_full` | printer_hub.rs | The print queue filled up: {dropped} byte(s) from the Apple II were not kept (the job in progress is incomplete) | A fila de impressão encheu: {dropped} byte(s) do Apple II não foram guardados (o Trabalho em andamento fica incompleto) |
+| `cannot_read_job` | printer_hub.rs | Could not read job {job}: {e} | Não foi possível ler o Trabalho {job}: {e} |
+| `pdf_saved` | printer_hub.rs | PDF saved to {path} ({pages} page(s)) | PDF salvo em {path} ({pages} página(s)) |
+| `pdf_failed` | printer_hub.rs | Could not save the PDF: {e} | Falha ao salvar o PDF: {e} |
+| `raw_saved` | printer_hub.rs | Raw bytes saved to {path} ({n} bytes) | Bytes brutos salvos em {path} ({n} bytes) |
+| `raw_failed` | printer_hub.rs | Could not save the raw bytes: {e} | Falha ao salvar os bytes brutos: {e} |
+| `storage_error` | printer_hub.rs | Storage: {e} | Armazenamento: {e} |
+| `reprint_done` | printer_hub.rs | Reprint ready: version {version} of job {job} | Reimpressão pronta: versão {version} do Trabalho {job} |
+| `interrupted_job` | printer_hub.rs | job interrupted | Trabalho interrompido |
+| `damaged_title` | printer_hub.rs | {id} (damaged) | {id} (danificado) |
+| `version_label` | printer_hub.rs | {title} (version {version}) | {title} (versão {version}) |
+| `job_cancelled_notice` | printer_hub.rs | Job cancelled: closed on the printer and marked as cancelled; the bytes stay in the print archive. | Trabalho cancelado: fechado na impressora e marcado como cancelado; os bytes continuam no Arquivo de impressões. |
+| `pdf_damaged` | printer_hub.rs | Could not save the PDF: the job is damaged ({why}) | Falha ao salvar o PDF: o Trabalho está danificado ({why}) |
+| `raw_invalid_id` | printer_hub.rs | Could not save the raw bytes: invalid job identifier: {job} | Falha ao salvar os bytes brutos: identificador de trabalho inválido: {job} |
+| `raw_damaged` | printer_hub.rs | Could not save the raw bytes: the job is damaged ({why}) | Falha ao salvar os bytes brutos: o Trabalho está danificado ({why}) |
+| `raw_too_big` | printer_hub.rs | {path}: {size} bytes exceed the {mib} MiB copy limit | {path}: {size} bytes passam do limite de {mib} MiB para cópia |
+| `transport_auto` | printer_hub.rs | Automatic | Automático |
+| `date_format` | printer_hub.rs | %Y-%m-%d %H:%M | %d/%m/%Y %H:%M |
+| `pdf_default_title` | printer_hub.rs | Apple II printout | Impressão do Apple II |
+| `cover_date` | printer_hub.rs | Date | Data |
+| `cover_machine` | printer_hub.rs | Machine | Máquina |
+| `cover_printer` | printer_hub.rs | Printer | Impressora |
+| `cover_author` | printer_hub.rs | Author | Autor |
+| `cover_note` | printer_hub.rs | Note | Nota |
+| `cover_generated_by` | printer_hub.rs | Generated by | Gerado por |
 
-## configuração (novo seletor)
+## machines_dialog.rs
 
-| chave | arquivo | texto atual (en) | tradução (pt-BR) |
+| chave | arquivo | inglês | português |
 |---|---|---|---|
-| `language_label` | configuração | (novo) | Language: / Idioma: |
-| `language_system` | configuração | (novo) | Follow the system / Seguir o sistema |
+| `machines_title` | machines_dialog.rs | Machines | Máquinas |
+| `use_machine` | machines_dialog.rs | Use this machine | Usar esta máquina |
+| `machine_new` | machines_dialog.rs | New | Nova |
+| `machine_duplicate` | machines_dialog.rs | Duplicate | Duplicar |
+| `machine_rename` | machines_dialog.rs | Rename | Renomear |
+| `machine_delete` | machines_dialog.rs | Delete | Apagar |
+| `machines_restore` | machines_dialog.rs | Restore built-in machines | Restaurar as prontas |
+| `current_cannot_be_deleted` | machines_dialog.rs | The machine in use cannot be deleted. | A máquina em uso não pode ser apagada. |
+| `machine_in_use` | machines_dialog.rs | In use | Em uso |
+| `machine_changed` | machines_dialog.rs | Changed | Alterada |
+| `machine_damaged` | machines_dialog.rs | Damaged file | Arquivo danificado |
+| `machine_damaged_detail` | machines_dialog.rs | This file cannot be read. It was left as it is. | Não foi possível ler este arquivo. Ele foi deixado como está. |
+| `machine_name_label` | machines_dialog.rs | Name: | Nome: |
+| `new_machine_title` | machines_dialog.rs | New machine | Nova máquina |
+| `duplicate_machine_title` | machines_dialog.rs | Duplicate machine | Duplicar máquina |
+| `rename_machine_title` | machines_dialog.rs | Rename machine | Renomear máquina |
+| `copy_of` | machines_dialog.rs | {name} (copy) | {name} (cópia) |
+| `delete_machine_title` | machines_dialog.rs | Delete machine? | Apagar a máquina? |
+| `delete_machine_question` | machines_dialog.rs | Delete "{name}"? Disk images are not touched. | Apagar "{name}"? As imagens de disco não são tocadas. |
+| `name_empty` | machines_dialog.rs | Type a name. | Digite um nome. |
+| `name_too_long` | machines_dialog.rs | The name is too long. | O nome é longo demais. |
+| `name_bad` | machines_dialog.rs | The name has characters that cannot be used. | O nome tem caracteres que não podem ser usados. |
+| `name_taken` | machines_dialog.rs | There is already a machine with this name. | Já há uma máquina com esse nome. |
+| `switch_question` | machines_dialog.rs | The Apple II restarts to use "{name}". Unsaved work is lost. | O Apple II reinicia para usar "{name}". O que não foi salvo se perde. |
+| `save_machine_question` | machines_dialog.rs | The Apple II restarts because the machine in use has changed. Unsaved work is lost. | O Apple II reinicia porque a máquina em uso mudou. O que não foi salvo se perde. |
+| `machine_model_label` | machines_dialog.rs | Model: | Modelo: |
+| `aux_label` | machines_dialog.rs | Aux memory: | Memória aux.: |
+| `no_aux_slot` | machines_dialog.rs | This model has no auxiliary slot. | Este modelo não tem slot auxiliar. |
+| `slots_section` | machines_dialog.rs | Slots | Slots |
+| `built_in` | machines_dialog.rs | built in | embutida |
+| `remove_card` | machines_dialog.rs | Remove | Tirar |
+| `add_card` | machines_dialog.rs | Add | Colocar |
+| `cards_out` | machines_dialog.rs | Cards not installed (add to slot {n}) | Cartas não colocadas (colocar no slot {n}) |
+| `cards_again` | machines_dialog.rs | Already installed | Já colocadas |
+| `unfit_aux_only` | machines_dialog.rs | goes in the auxiliary slot (aux memory, above) | vai no slot auxiliar (memória aux., acima) |
+| `unfit_no_aux` | machines_dialog.rs | this model has no auxiliary slot | este modelo não tem slot auxiliar |
+| `unfit_slot0_only` | machines_dialog.rs | goes only in slot 0 | só vai no slot 0 |
+| `unfit_not_slot0` | machines_dialog.rs | does not fit slot 0 | não cabe no slot 0 |
+| `unfit_built_in` | machines_dialog.rs | built into this model | já vem embutida neste modelo |
+| `unfit_already` | machines_dialog.rs | already in slot {n} | já está no slot {n} |
+| `unfit_conflict` | machines_dialog.rs | conflicts with the {card} in slot {n} | conflita com a {card} do slot {n} |
+| `drive_label` | machines_dialog.rs | Drive {n} | Drive {n} |
+| `hard_disk_label` | machines_dialog.rs | Hard disk {n} | Disco rígido {n} |
+| `choose_disk` | machines_dialog.rs | Choose... | Escolher... |
+| `disk_missing` | machines_dialog.rs | File not found. Choose it again or eject. | Arquivo não encontrado. Escolha de novo ou ejete. |
+| `select_disk_title` | machines_dialog.rs | Select disk image | Escolha a imagem de disco |
+| `card_options_elsewhere` | machines_dialog.rs | Card options are in the Configuration (F8). | As opções de cada Carta ficam na Configuração (F8). |
 
-## Textos fora desta base (ainda sem chave)
+## lang.rs
 
-Aparecem para o usuário, mas vêm de outros crates ou exigem mudar tipos:
+| chave | arquivo | inglês | português |
+|---|---|---|---|
+| `language_system` | lang.rs | Follow the system | Seguir o sistema |
 
-| origem | o que é |
-|---|---|
-| apple2-cardkit (`themill.rs`) | opções declaradas pelo Módulo de Carta: "Memory map", "Original", "OS-9 board", "empty socket" |
-| apple2-printer (`spool.rs`) | avisos na Central e o título automático "Impressão sem texto — data" (gravado no Arquivo) |
-| apple2-printer (`pdf.rs`) | folha de rosto e metadados do PDF, em português |
-| apple2-config (`roms.rs`, `store.rs`) | avisos de ROM e da migração das configurações |
-| apple2-config (`cmdline.rs`), `main.rs` | saída da linha de comando |
-| apple2-video | descrição do Tipo de vídeo na barra de estado e no título |
-| apple2-debugger | console do depurador (comandos do AppleWin, em inglês) |
-| apple2-storage, apple2-savestate | textos de erro anexados a avisos (`{e}`) |
-| apple2-rust-web | frontend web |
+## Textos que ficam fora da base
+
+| origem | o que é | por quê |
+|---|---|---|
+| apple2-printer (`spool.rs`) | avisos na Central e o título automático "Impressão sem texto — data" | o título é gravado no Arquivo; traduzir exige mudar o crate |
+| apple2-printer (diagnósticos da Página) | lista "Diagnósticos" da prévia | gerada pelo crate |
+| apple2-config (`roms.rs`, `store.rs`) | detalhe dos avisos de ROM e da migração | a moldura do aviso é traduzida |
+| Módulos de Carta | erros ao montar a Carta ("The Mill: the PROM must be…") | vêm do crate da Carta |
+| apple2-config (`cmdline.rs`), `main.rs`, logs | linha de comando e logs | CA-05 |
+| apple2-video | descrição do Tipo de vídeo na barra de estado e no título | vem do crate |
+| apple2-debugger | console do depurador | comandos do AppleWin |
+| apple2-storage, apple2-savestate, sistema operacional | textos de erro anexados a avisos (`{e}`) | vêm prontos |
+| apple2-rust-web | frontend web | fora do #125 |
 
 ## Manual (CA-04, depois)
 
 `docs/manual`: 18 arquivos `.md`, cerca de 19.600 palavras (117 KB), mais `impressora.html`
 (19 KB). Os maiores: diferenças para o AppleWin (2.700 palavras), configuração (2.400) e
-Cartas por slot (1.800).
+Cartas por slot (1.800). Em inglês, a Ajuda mostra o manual em português com um aviso.

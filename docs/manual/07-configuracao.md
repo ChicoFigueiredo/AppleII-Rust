@@ -68,6 +68,10 @@ No ][ e no ][+ a modificação da tecla Shift fica ligada por padrão (só com o
 
 O **Theme** (seção Interface) escolhe as cores do programa: `Dark` (padrão), `Light` ou `Follow system`. A mudança aparece na hora e fica gravada com **OK** ou **Apply**, na chave `theme` de `[ui]`. A tela do Apple não muda.
 
+O **Language** / **Idioma** (mesma seção) escolhe o idioma do programa: `Follow the system` / `Seguir o sistema` (padrão), `Português` ou `English`. A mudança aparece na hora, sem reiniciar o Apple II, e fica gravada com **OK** ou **Apply** (**Aplicar**), na chave `language` de `[misc]`. **Cancel** (**Cancelar**) volta ao idioma anterior. Seguindo o sistema, um sistema em português mostra o programa em português; qualquer outro, em inglês. As mensagens que já estavam na tela continuam no idioma em que apareceram. Este manual só existe em português: com o programa em inglês, a Ajuda avisa.
+
+Não se traduzem: nomes de Cartas e de modelos, opções da linha de comando, chaves de configuração e logs. Com o programa em português, **Configuration** se chama **Configuração** e **Theme** se chama **Tema**.
+
 ## Vídeo
 
 O tipo de monitor emulado (também percorrido por F9):

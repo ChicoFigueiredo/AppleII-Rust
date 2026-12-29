@@ -4,6 +4,7 @@
 
 ### Adicionado
 - **Máquinas salvas** (#126): a primeira tecla da barra, **Machines** / **Máquinas**, abre a lista de configurações com nome (Modelo, memória, Cartas com opções e ROMs, discos). Dá para criar, renomear, duplicar, apagar, colocar e tirar Cartas, escolher os discos e trocar de máquina. A configuração que já existia vira "My Apple II" / "Meu Apple II", e vêm seis prontas. Cada uma é um arquivo TOML na pasta `machines/`, ao lado do `settings.toml`.
+- **Português e inglês** (#125): menus, Configuração, avisos, erros, dicas, discos e Central de Impressoras nos dois idiomas. Em **Configuration** > **Interface** (ou **Configuração**) há a opção **Language** / **Idioma**: seguir o sistema (padrão), Português ou English. Vale na hora, sem reiniciar o Apple II, e é gravada com **OK** ou **Apply** (chave `language` de `[misc]`). Na barra em português, as teclas de estado são **Salvar** e **Carregar**. A folha de rosto do PDF sai no idioma escolhido; o que o Apple II imprimiu não muda. O manual da Ajuda (F1) ainda só existe em português, e em inglês a Ajuda avisa. Nomes de Cartas e de modelos, opções da linha de comando, chaves de configuração e logs não são traduzidos.
 - **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
 
 ### Mudado

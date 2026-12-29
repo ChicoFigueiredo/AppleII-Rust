@@ -168,7 +168,8 @@ Páginas (rótulos e ordem dos controles como hoje, salvo indicação):
   rádios, slider com o valor (`1.0 MHz`, `Fastest`) em mono à direita e, embaixo, a régua
   `0.5 1.0 2.0 3.0 Fastest` em mono 11 **alinhada à escala** (posições 0, 1/7, 3/7, 5/7 e 1
   da largura do slider, que vai de 0,5 a 4,0). Seção INTERFACE (nova): `Theme:` combo
-  `Dark` / `Light` / `Follow system`. Fim: `Reset all to default`.
+  `Dark` / `Light` / `Follow system`; `Language:` combo
+  `Follow the system` / `Português` / `English`. Fim: `Reset all to default`.
 - **Input**: seção JOYSTICK CONTROL (2 combos de 220; `X-trim:` e `Y-trim:` na mesma linha,
   campos de 64; 6 checkboxes em duas colunas); seção KEYBOARD; seção CLIPBOARD com
   `Paste from clipboard` e a nota `Shift+Insert during emulation`.
@@ -343,6 +344,17 @@ PNG: `dialogo-confirmacao-*.png`, `dialogo-aviso-*.png`, `dialogo-erro-*.png`. T
 - A falha de save ou load state continua indo também para a barra de estado.
 - **Proposta de texto**: `Yes` / `No` passam ao verbo (`Reboot` / `Cancel`); `Save state
   first…` é função nova e opcional (abre o salvar estado e volta ao diálogo).
+
+## 8.1. Dois idiomas (issue #125)
+
+- Todo texto de tela vem de `lang.rs`. `tests/lang_texts.rs` reprova um texto escrito direto no
+  código; as exceções, com o motivo, estão no próprio teste.
+- O título traduzido não serve de id: os diálogos usam `Dialog::id`, a rolagem da Configuração usa
+  `Page::name()` (em inglês, o mesmo de `APPLE2_RUST_OPEN_DIALOG`) e os recolhíveis têm `id_salt`.
+- `UiState` aplica o idioma quando a preferência muda, inclusive a que está sendo provada na
+  Configuração aberta. A janela da Central e o título da janela principal são reescritos.
+- Nos testes, `lang::isolate_thread` dá a cada thread o seu idioma.
+- PNGs nos dois idiomas: `UI_SCREENS_OUT=<pasta> cargo test -p apple2-rust --test ui_screens`.
 
 ## 9. Conferência
 
