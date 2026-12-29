@@ -2,6 +2,8 @@
 
 #![forbid(unsafe_code)]
 
+/// Our own firmware for the ALF AD8088 (not the original), source in `roms/AD8088.asm`.
+pub const AD8088: &[u8] = include_bytes!("../../../roms/AD8088.rom");
 /// PCPI Appli-Card Z80 boot ROM, v9 (SHA-1 71d633be864b6084362e85108a4e600cbe6e44fe).
 pub const APPLICARD: &[u8] = include_bytes!("../../../roms/Applicard-v9.rom");
 pub const APPLE2: &[u8] = include_bytes!("../../../roms/Apple2.rom");
@@ -139,6 +141,7 @@ mod tests {
 
     #[test]
     fn embedded_roms_have_expected_sizes() {
+        assert_eq!(AD8088.len(), 4096);
         assert_eq!(APPLICARD.len(), 2048);
         assert_eq!(APPLE2.len(), 12288);
         assert_eq!(APPLE2_JPLUS.len(), 12288);
