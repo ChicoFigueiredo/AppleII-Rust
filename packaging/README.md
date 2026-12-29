@@ -1,6 +1,7 @@
 # Packaging
 
-- `make_icons.py <AppleWin/resource>`: regenerates `icons/` (PNG 16..512, `.ico`, `.icns`) from AppleWin's `APPLEWIN.ICO`/`DISK.ICO`. The originals only have 16/32 px frames, so larger sizes are nearest-neighbour upscales.
+- `icons/apple2-rust*`: renders of `assets/ui/app-icon.svg`, the program's icon.
+- `make_icons.py <AppleWin/resource>`: regenerates `icons/disk*` (PNG 16..512, `.ico`, `.icns`) from AppleWin's `DISK.ICO`. The original only has 16/32 px frames, so larger sizes are nearest-neighbour upscales.
 - `package.sh <linux|windows|macos> <version> <bindir>`: builds `dist/apple2-rust-<ver>-<platform>.{tar.gz,zip}`; used by `.github/workflows/release.yml` and GitLab CI.
 - `windows/apple2-rust.manifest`: PerMonitorV2 DPI awareness, long paths; embedded by `crates/apple2-rust/build.rs` together with the icon and version info.
 - `linux/`: `.desktop`, shared-mime-info XML, `install.sh` (user-level install). No AppImage: the binary dlopens Vulkan/Wayland/X11/ALSA, which AppImage bundling handles badly.

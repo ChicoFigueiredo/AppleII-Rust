@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Regenerates packaging/icons/* from AppleWin's APPLEWIN.ICO and DISK.ICO (GPL, AppleWin project).
+"""Regenerates packaging/icons/disk* from AppleWin's DISK.ICO (GPL, AppleWin project).
+
+The program's own icons (apple2-rust*) are not made here: they are renders of
+assets/ui/app-icon.svg (issue #122).
 
 Usage: python3 packaging/make_icons.py /path/to/AppleWin/resource
 Needs Pillow. The originals only carry 16x16 and 32x32 frames, so larger sizes are the 32x32
@@ -24,7 +27,7 @@ def render(src, size):
 
 
 out.mkdir(parents=True, exist_ok=True)
-for ico, name in (("APPLEWIN.ICO", "apple2-rust"), ("DISK.ICO", "disk")):
+for ico, name in (("DISK.ICO", "disk"),):
     src = base(res / ico)
     for s in SIZES:
         render(src, s).save(out / f"{name}-{s}.png")
