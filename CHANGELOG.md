@@ -1,5 +1,10 @@
 # Changelog
 
+## Não lançado
+
+### Adicionado
+- **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
+
 ## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)
 
 Marco da `main` com a interface redesenhada e as Cartas de processador próprio. Só a tag: sem pacotes publicados. Testado no Linux x86_64; a interface nova ainda não foi testada em janela no Windows nem no macOS.
@@ -10,7 +15,6 @@ Marco da `main` com a interface redesenhada e as Cartas de processador próprio.
 - **CPU autônoma**: o núcleo passa a suportar Cartas com processador próprio que trabalha junto com o 6502.
 - **PCPI Appli-Card** (#119): Z80 autônomo de 6 MHz com 64 KB próprios (`-s5 applicard`, ROM trocável por `rom-boot`). O AppleWin não a tem.
 - **Carta ALF AD8088** (`-sN ad8088`, [docs/cartas/ad8088.md](docs/cartas/ad8088.md)): coprocessador 8088 que roda o CP/M-86 e os programas da ALF, inclusive o `FTL`, que leva a matemática do Applesoft para a Carta. A PROM é própria, **não é a original**, com os comandos do manual (inteiros, ponto flutuante de 5 bytes, rotinas do usuário e blocos de memória), e pode ser trocada por um arquivo do usuário (`rom-prom`).
-- **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
 - `-sN z80` e `-sN softcard` na linha de comando.
 - **Impressora virtual Epson LX-310** (ADR 0008; guia em [docs/printer/README.md](docs/printer/README.md)): a Generic Printer do slot 1 entrega os bytes a uma impressora de 9 agulhas emulada (ESC/P, Draft e NLQ, gráficos de bit-image, tabelas PC437/PC850/PC860/BRASCII/ABICOMP). A **Central de Impressoras** abre sozinha no primeiro byte, mostra as Páginas ao vivo em papel contínuo zebrado (ou A4/Carta), com Fita nova ou usada, e **Salvar PDF** grava pontos vetoriais com camada de texto invisível e metadados. Cada Trabalho de impressão fica no **Arquivo de impressões** permanente (`apple2-rust/impressoes`), com os bytes brutos e reimpressão em versões; nada é apagado sozinho.
 - **Perfil Epson JX-80 (colorida)** na impressora virtual (#111): o The New Print Shop configurado como "Epson JX 80 (C)" sai em cores na prévia e no PDF, com mistura subtrativa das tintas (`ESC r` 0 a 6). O Perfil se escolhe nas opções da Carta, na Central e na reimpressão, e fica gravado em cada Trabalho; a LX-310 segue como padrão, com o mesmo PDF de antes.
