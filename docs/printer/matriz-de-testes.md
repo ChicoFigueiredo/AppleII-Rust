@@ -1,6 +1,6 @@
 # Matriz de testes T-001 a T-030 da Impressora virtual
 
-Ponto de partida: o parecer independente da v0.3.0 (fases A a D, só o Perfil Epson LX-310), atualizado com as correções desta branch. Estados: **PASS** (teste executado prova o critério), **PARTIAL** (passa com aproximação documentada ou cobertura incompleta), **FAIL**, **BLOCKED** (não executável aqui, com a causa), **N/A** (fora do escopo).
+Ponto de partida: o parecer independente das fases A a D (só o Perfil Epson LX-310), atualizado em 28/12/2026 com o prazo de inatividade próprio (#110) e o Perfil Epson JX-80 (#111). Estados: **PASS** (teste executado prova o critério), **PARTIAL** (passa com aproximação documentada ou cobertura incompleta), **FAIL**, **BLOCKED** (não executável aqui, com a causa), **N/A** (fora do escopo).
 
 Os caminhos são relativos a `crates/`; `lx310_*`, `escp_*`, `spool_*`, `pdf_*`, `font_*`, `archive_*` ficam em `apple2-printer/tests/`.
 
@@ -29,7 +29,7 @@ Os caminhos são relativos a `crates/`; `lx310_*`, `escp_*`, `spool_*`, `pdf_*`,
 | T-021 | PASS | `archive_recovery.rs::t021_crash_recovers_interrupted_truncated_to_checkpoint`, `recovery_never_invents_bytes_when_raw_is_shorter_than_checkpoint` | |
 | T-022 | PASS | `pdf_export.rs::in_progress_document_exports_consistently`, `twenty_five_pages_are_valid_and_small`, `double_width_text_stays_searchable_as_whole_words`; `pdf_raster.rs::golden_*` | Texto em largura dupla agora é pesquisável ("Largura dupla", "APPLE II-RUST") |
 | T-023 | PASS | `archive_faults.rs::t023_*`; `pdf_files.rs::never_overwrites_without_the_flag`, `odd_file_names_work`, `failure_leaves_nothing_behind` | |
-| T-024 | N/A | cobertura parcial: `spool_flow.rs::reprint_adds_version_and_keeps_raw_sha` | Perfil FX-80 fora do escopo; o reprocessamento LX-310 para LX-310 está coberto |
+| T-024 | N/A | cobertura parcial: `spool_flow.rs::reprint_adds_version_and_keeps_raw_sha`; `apple2-rust/tests/printer_center.rs::a_job_captured_on_the_lx310_reprints_in_colour_on_the_jx80` | Perfil FX-80 fora do escopo; o reprocessamento com outro Perfil está coberto de LX-310 para JX-80 |
 | T-025 | BLOCKED | só `apple2-rust/tests/printer_window.rs::keys_of_the_secondary_window_never_reach_the_emulator` (roteamento) | Sem evidência humana; roteiro datável em [manual-tests/impressora.md](../conformance/manual-tests/impressora.md). Latência ponta a ponta medida no Linux: P95 199 ms |
 | T-026 | PASS | toda a suíte de `apple2-printer` e o exemplo `imprimir`, sem GPU nem desktop | |
 | T-027 | PASS | `escp_fuzz.rs::t027_ten_thousand_random_streams`, `t027_pathological_streams_stay_bounded` | |
@@ -41,4 +41,6 @@ Os caminhos são relativos a `crates/`; `lx310_*`, `escp_*`, `spool_*`, `pdf_*`,
 
 PASS: 25. PARTIAL: 2 (T-007 e T-015; no parecer eram PASS com ressalva). FAIL: 0. BLOCKED: 1 (T-025). N/A: 2 (T-024 e T-030). Total 30.
 
-Evidência que falta para passar de PASS a aceite: latência P95 da prévia no Windows e no macOS (no Linux, P95 199 ms até a tela), T-025 nativo, aceite com AppleWorks e Print Shop ([aceite.md](aceite.md); BLOCKED sem discos). dBase II no CP/M da Z80 SoftCard: PASS automatizado (`apple2-hostio/tests/printer_aceite_dbase2.rs`, só com o disco do dono), Windows e macOS.
+Evidência que falta para passar de PASS a aceite: latência P95 da prévia no Windows e no macOS (no Linux, P95 199 ms até a tela), T-025 nativo e aceite com AppleWorks ([aceite.md](aceite.md); BLOCKED sem disco). Já em PASS automatizado, só com os discos do dono: dBase II no CP/M da Z80 SoftCard (`apple2-hostio/tests/printer_aceite_dbase2.rs`) e The New Print Shop (`apple2-rust/tests/printer_aceite_printshop.rs`).
+
+Fora da numeração T: o Perfil JX-80 tem `apple2-printer/tests/jx80_colour.rs` (cores, reset, partição do fluxo, PDF por passada) e `lx310_pdf_identity.rs` (o PDF da LX-310 não mudou).
