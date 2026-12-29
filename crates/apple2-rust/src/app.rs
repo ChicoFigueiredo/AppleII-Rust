@@ -117,6 +117,8 @@ struct App {
     frame_seq: u64,
     status: EmuStatus,
     last_title: String,
+    /// The language the title and the Printer Center were last written in.
+    lang: crate::lang::Lang,
     /// Screenshot file names (AppleWin names them after the last floppy inserted).
     shots: ScreenshotNamer,
     drive_images: [Option<String>; 2],
@@ -220,6 +222,7 @@ impl App {
             frame_seq: 0,
             status: EmuStatus::default(),
             last_title: String::new(),
+            lang: crate::lang::current(),
             shots: ScreenshotNamer::default(),
             drive_images: [None, None],
             last_message_seq: 0,
@@ -411,13 +414,12 @@ impl App {
         let was_paused = self.status.paused;
         self.emu.send(Command::SetPaused(true));
         let mut dialog = rfd::FileDialog::new()
-            .set_title(format!(
-                "Select disk image for drive {}{}",
-                drive + 1,
-                if read_only { " (read only)" } else { "" }
-            ))
+            .set_title(match read_only {
+                true => crate::lang::current().select_disk_ro(drive + 1),
+                false => crate::lang::current().select_disk(drive + 1),
+            })
             .add_filter(
-                "Disk images",
+                crate::lang::current().disk_images(),
                 &[
                     "dsk", "do", "po", "nib", "woz", "2mg", "2img", "hdv", "gz", "zip", "iie",
                 ],
@@ -448,8 +450,8 @@ impl App {
         let dir = std::env::current_dir().unwrap_or_default();
         let path = self.shots.next_path(&dir);
         self.ui.message = match save_png(&path, &f) {
-            Ok(()) => format!("Screenshot: {}", path.display()),
-            Err(e) => format!("Screenshot failed: {e}"),
+            Ok(()) => crate::lang::current().screenshot_saved(&path.display()),
+            Err(e) => crate::lang::current().screenshot_failed(&e),
         };
     }
 
@@ -603,7 +605,8 @@ impl App {
         if let Ok(r) = rx.try_recv() {
             self.bench_rx = None;
             self.ui.benchmark_running = false;
-            self.ui.benchmark_report = Some(r.unwrap_or_else(|e| format!("Benchmark failed: {e}")));
+            self.ui.benchmark_report =
+                Some(r.unwrap_or_else(|e| crate::lang::current().benchmark_failed(&e)));
         }
     }
 
@@ -790,6 +793,25 @@ impl App {
         }
     }
 
+    /// Writes again what is not drawn every frame when the language changes.
+    fn follow_language(&mut self) {
+        let lang = crate::lang::current();
+        if lang == self.lang {
+            return;
+        }
+        self.lang = lang;
+        self.last_title = crate::toolbar::title(&self.status);
+        if let Some(w) = &self.window {
+            w.set_title(&self.last_title);
+            w.request_redraw();
+        }
+        if let Some(h) = self.hub.as_mut() {
+            h.retranslate();
+        }
+        self.printer.invalidate();
+        self.poll_printer();
+    }
+
     fn redraw(&mut self) {
         self.poll_benchmark();
         theme::choose(&self.egui_ctx, self.theme());
@@ -891,6 +913,7 @@ impl App {
             window.request_redraw();
         }
         self.handle_ui_events(events);
+        self.follow_language();
     }
 
     /// The theme in force, or the one being tried in the open Configuration.
@@ -990,7 +1013,7 @@ pub fn file_stem_for(title: &str) -> String {
         .collect();
     let s = s.trim().to_string();
     if s.is_empty() {
-        "impressao".into()
+        crate::lang::current().default_print_name().into()
     } else {
         s
     }
@@ -1015,15 +1038,13 @@ impl App {
             let started = PrinterHub::start(root, events.clone(), config.clone(), wake.clone())
                 .or_else(|e| {
                     let fallback = std::env::temp_dir().join("apple2-rust-impressoes");
-                    self.ui.message = format!(
-                        "Arquivo de impressões indisponível ({e}); usando {}",
-                        fallback.display()
-                    );
+                    self.ui.message =
+                        crate::lang::current().archive_unavailable(&e, &fallback.display());
                     PrinterHub::start(fallback, events, config.clone(), wake)
                 });
             match started {
                 Ok(h) => self.hub = Some(h),
-                Err(e) => self.ui.message = format!("Impressora virtual indisponível: {e}"),
+                Err(e) => self.ui.message = crate::lang::current().virtual_printer_unavailable(&e),
             }
         } else if let Some(h) = self.hub.as_mut() {
             h.configure(config.clone());
@@ -1062,7 +1083,7 @@ impl App {
             match ev {
                 CenterEvent::ExportPdf(req) => {
                     let picked = rfd::FileDialog::new()
-                        .set_title("Salvar PDF")
+                        .set_title(crate::lang::current().save_pdf_title())
                         .set_file_name(format!("{}.pdf", file_stem_for(&req.title)))
                         .add_filter("PDF", &["pdf"])
                         .save_file();
@@ -1077,7 +1098,7 @@ impl App {
                 }
                 CenterEvent::SaveRaw { job } => {
                     let picked = rfd::FileDialog::new()
-                        .set_title("Salvar bytes brutos")
+                        .set_title(crate::lang::current().save_raw_title())
                         .set_file_name(format!("{job}.prn"))
                         .save_file();
                     if let (Some(path), Some(hub)) = (picked, self.hub.as_mut()) {

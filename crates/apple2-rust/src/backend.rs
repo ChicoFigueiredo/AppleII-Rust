@@ -80,7 +80,7 @@ pub struct NullDisks;
 
 impl DiskSink for NullDisks {
     fn insert(&mut self, _: &mut Machine, _: usize, _: &Path, _: bool) -> Result<(), String> {
-        Err("no disk controller available yet (apple2-storage not plugged in)".into())
+        Err(crate::lang::current().no_disk_controller().into())
     }
     fn eject(&mut self, _: &mut Machine, _: usize) {}
     fn swap(&mut self, _: &mut Machine) {}
@@ -155,7 +155,7 @@ impl DiskSink for Disk2Sink {
     ) -> Result<(), String> {
         let card = m
             .card_mut::<Disk2Card>(self.slot)
-            .ok_or("no Disk II card in this slot")?;
+            .ok_or(crate::lang::current().no_disk_card())?;
         card.insert_path(drive, path, read_only)
             .map_err(|e| format!("{}: {e:?}", path.display()))
     }

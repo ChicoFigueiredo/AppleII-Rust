@@ -98,7 +98,10 @@ impl Session {
     /// The configuration with machine `id` in force. What the running machine had stays in its
     /// own file; the command line does not follow into the new one.
     pub fn switch(&mut self, running: &Settings, id: &str) -> Result<Settings, String> {
-        let store = self.store.as_ref().ok_or("no machines directory")?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or(crate::lang::current().no_machines_dir())?;
         let mut s = store
             .switch(&self.persisted(running), id)
             .map_err(|e| e.to_string())?;

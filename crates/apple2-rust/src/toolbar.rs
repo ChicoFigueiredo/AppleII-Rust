@@ -5,6 +5,7 @@ use crate::actions::Action;
 use crate::backend::{DriveActivity, DriveStatus};
 use crate::emu::EmuStatus;
 use crate::icons::Icon;
+use crate::lang;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
@@ -52,20 +53,31 @@ impl Button {
             .map(|i| i as u8 + 1)
     }
 
+    /// The name written on the key.
     pub fn label(self) -> &'static str {
+        let t = lang::current();
         match self {
-            Button::Machines => crate::lang::current().tool_machines(),
-            Button::Help => "Help",
-            Button::Run => "Run",
-            Button::Drive1 => "Drive 1",
-            Button::Drive2 => "Drive 2",
-            Button::Swap => "Swap",
-            Button::Fullscreen => "Full",
-            Button::Debug => "Debug",
-            Button::Settings => "Config",
-            Button::SaveState => "Save state",
-            Button::LoadState => "Load state",
-            Button::Printer => "Printer",
+            Button::Machines => t.tool_machines(),
+            Button::Help => t.tool_help(),
+            Button::Run => t.tool_run(),
+            Button::Drive1 => t.tool_drive1(),
+            Button::Drive2 => t.tool_drive2(),
+            Button::Swap => t.tool_swap(),
+            Button::Fullscreen => t.tool_fullscreen(),
+            Button::Debug => t.tool_debug(),
+            Button::Settings => t.tool_settings(),
+            Button::SaveState => t.tool_save(),
+            Button::LoadState => t.tool_load(),
+            Button::Printer => t.tool_printer(),
+        }
+    }
+
+    /// The name in the tooltip: the whole one where the key has no room for it.
+    pub fn tip(self) -> &'static str {
+        match self {
+            Button::SaveState => lang::current().tip_save(),
+            Button::LoadState => lang::current().tip_load(),
+            _ => self.label(),
         }
     }
 
@@ -170,14 +182,15 @@ pub fn led_icon(d: &DriveStatus) -> Icon {
 /// "Drive 1: T17 S05 DOS33.dsk" (AppleWin shows track and sector in decimal; "S??" when the
 /// guest OS does not say, see [`crate::backend::guest_sector`]).
 pub fn drive_text(n: usize, d: &DriveStatus, sector: Option<u8>) -> String {
+    let t = lang::current();
     if !d.present {
-        return format!("Drive {}: -", n + 1);
+        return t.drive_absent(n + 1);
     }
-    let image = d.image.as_deref().unwrap_or("(empty)");
+    let image = d.image.as_deref().unwrap_or(t.empty_paren());
     let sector = sector.map_or("??".to_string(), |s| format!("{s:2}"));
     format!(
-        "Drive {}: T{:2} S{sector} {}{}",
-        n + 1,
+        "{}: T{:2} S{sector} {}{}",
+        t.drive_title(n + 1),
         d.track,
         image,
         if d.write_protected { " [WP]" } else { "" }
@@ -186,12 +199,13 @@ pub fn drive_text(n: usize, d: &DriveStatus, sector: Option<u8>) -> String {
 
 /// What sets the machine apart from its normal running, if anything.
 pub fn mode_label(s: &EmuStatus) -> Option<&str> {
+    let t = lang::current();
     if s.paused {
-        Some("PAUSED")
+        Some(t.paused())
     } else if s.debugger_active {
-        Some("DEBUGGER")
+        Some(t.debugger())
     } else if s.full_speed {
-        Some("MAX SPEED")
+        Some(t.max_speed())
     } else if s.speed_label != "1.0x" && !s.speed_label.is_empty() {
         Some(&s.speed_label)
     } else {

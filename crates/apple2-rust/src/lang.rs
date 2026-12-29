@@ -6,6 +6,7 @@
 //! Not translated: card names, model names, command-line options, configuration keys and logs.
 
 use apple2_config::settings::Language;
+use std::cell::Cell;
 use std::fmt::Display;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -49,8 +50,23 @@ impl Lang {
 
 static PORTUGUESE: AtomicBool = AtomicBool::new(false);
 
+thread_local! {
+    /// (system's language, language in use) of a thread cut off from the process-wide one.
+    static ISOLATED: Cell<Option<(Lang, Lang)>> = const { Cell::new(None) };
+}
+
+/// For tests, which run side by side in one process: from now on this thread has a language of
+/// its own, in English or Portuguese, and takes `system` as the language of the system.
+#[doc(hidden)]
+pub fn isolate_thread(system: Lang) {
+    ISOLATED.with(|i| i.set(Some((system, system))));
+}
+
 /// The language in use (English until [`apply`] runs).
 pub fn current() -> Lang {
+    if let Some((_, lang)) = ISOLATED.with(Cell::get) {
+        return lang;
+    }
     if PORTUGUESE.load(Ordering::Relaxed) {
         Lang::Pt
     } else {
@@ -61,11 +77,17 @@ pub fn current() -> Lang {
 /// Puts the preference of the settings in force: call at start and whenever it changes.
 pub fn apply(pref: Language) {
     let lang = Lang::resolve(pref, system());
-    PORTUGUESE.store(lang == Lang::Pt, Ordering::Relaxed);
+    match ISOLATED.with(Cell::get) {
+        Some((system, _)) => ISOLATED.with(|i| i.set(Some((system, lang)))),
+        None => PORTUGUESE.store(lang == Lang::Pt, Ordering::Relaxed),
+    }
 }
 
 /// The system's language, asked once per run.
 pub fn system() -> Lang {
+    if let Some((system, _)) = ISOLATED.with(Cell::get) {
+        return system;
+    }
     static SYSTEM: OnceLock<Lang> = OnceLock::new();
     *SYSTEM.get_or_init(|| {
         let tag = os_tag().or_else(|| env_tag(|k| std::env::var(k).ok()));
@@ -183,12 +205,6 @@ texts! {
     apply =>
         "Apply",
         "Aplicar";
-    yes =>
-        "Yes",
-        "Sim";
-    no =>
-        "No",
-        "Não";
     none =>
         "(none)",
         "(nenhum)";
@@ -215,15 +231,12 @@ texts! {
     run_paused =>
         "Run (paused)",
         "Executar (pausado)";
-    printer_activity =>
-        "Printer activity",
-        "Atividade da impressora";
     reboot_title =>
         "Reboot",
         "Reiniciar";
     reboot_question =>
-        "Are you sure you want to reboot?\n(All data will be lost!)\n\nYou can skip this dialog by unchecking \"Confirm reboot\" in the Configuration dialog.",
-        "Reiniciar mesmo?\n(Todos os dados serão perdidos!)\n\nPara não ver este aviso, desmarque \"Confirmar reinício\" na Configuração.";
+        "Are you sure you want to reboot?\n(All data will be lost!)",
+        "Reiniciar mesmo?\n(Todos os dados serão perdidos!)";
     benchmarks_title =>
         "Benchmarks",
         "Medição de desempenho";
@@ -311,12 +324,6 @@ texts! {
     drive_title(n: usize) =>
         "Drive {n}",
         "Drive {n}";
-    disk_named(name: &str) =>
-        "Disk: {name}",
-        "Disco: {name}";
-    disk_empty =>
-        "Disk: (empty)",
-        "Disco: (vazio)";
     insert_disk =>
         "Insert disk image...",
         "Inserir imagem de disco...";
@@ -416,9 +423,6 @@ texts! {
     select_state_load =>
         "Select Save State file to load",
         "Escolha o estado salvo para carregar";
-    state_files =>
-        "Save State files (*.aws.yaml)",
-        "Estados salvos (*.aws.yaml)";
     all_files =>
         "All Files",
         "Todos os arquivos";
@@ -455,14 +459,14 @@ texts! {
         "The emulator needs to restart as the hardware configuration has changed:",
         "O emulador precisa reiniciar porque o hardware mudou:";
     restart_outro =>
-        "Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.\n\nAre you sure you want to do this?",
-        "Reiniciar apaga o estado da máquina emulada, e o que não foi salvo se perde.\n\nContinuar?";
+        "Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.",
+        "Reiniciar apaga o estado da máquina emulada, e o que não foi salvo se perde.";
     reset_all_title =>
-        "Reset Configuration",
-        "Restaurar a configuração";
+        "Reset configuration?",
+        "Restaurar a configuração?";
     reset_all_text =>
-        "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.\n\nAre you sure you want to do this?",
-        "Restaurar os padrões com a máquina ligada pode perder trabalho não salvo ou corromper imagens de disco.\n\nContinuar?";
+        "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.",
+        "Restaurar os padrões com a máquina ligada pode perder trabalho não salvo ou corromper imagens de disco.";
     reset_slots_text =>
         "Reset the cards of all slots to the defaults for this model?",
         "Voltar as Cartas de todos os slots ao padrão deste modelo?";
@@ -502,7 +506,7 @@ texts! {
         "Confirm reboot",
         "Confirmar reinício";
     master_volume =>
-        "Master Volume",
+        "Master volume",
         "Volume geral";
     video_group =>
         "Video",
@@ -511,10 +515,10 @@ texts! {
         "Mode:",
         "Modo:";
     monochrome_color =>
-        "Monochrome Color...",
+        "Monochrome color...",
         "Cor do monocromático...";
     scan_lines =>
-        "50% Scan lines",
+        "50% scan lines",
         "Linhas de varredura a 50%";
     vertical_blend =>
         "Vertical blend",
@@ -523,7 +527,7 @@ texts! {
         "50Hz video",
         "Vídeo a 50 Hz";
     fullscreen_status =>
-        "Full-Screen: Show drive/keyboard status",
+        "Full-screen: show drive/keyboard status",
         "Tela cheia: mostrar estado dos drives e do teclado";
     show_disk_status =>
         "Show Disk II status in the toolbar",
@@ -559,16 +563,13 @@ texts! {
         "Scroll Lock acts as toggle for full-speed CPU",
         "Scroll Lock liga e desliga a velocidade máxima";
     speed_authentic =>
-        "Use Authentic Machine Speed",
+        "Use authentic machine speed",
         "Usar a velocidade original";
     speed_custom =>
-        "Select Custom Speed (in MHz)",
+        "Select custom speed (in MHz)",
         "Escolher a velocidade (em MHz)";
-    speed_scale_fastest =>
-        "...   Fastest",
-        "...   Máxima";
     reset_all =>
-        "Reset all to Default",
+        "Reset all to default",
         "Restaurar tudo ao padrão";
     joystick_group =>
         "Joystick Control",
@@ -625,7 +626,7 @@ texts! {
         "Cyrillic",
         "Cirílico";
     paste_clipboard =>
-        "Paste From Clipboard",
+        "Paste from clipboard",
         "Colar da área de transferência";
     paste_shortcut =>
         "(Shift+Insert during emulation)",
@@ -643,16 +644,16 @@ texts! {
         "Enable speech (SSI263 / SC-01) output",
         "Ligar a voz (SSI263 / SC-01)";
     sound_cards_note =>
-        "Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the \"...\" button.",
-        "As Cartas de som são escolhidas na página Slots (Mockingboard C, Phasor, SAM). Os chips são definidos no botão \"...\".";
+        "Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the \"Options...\" button.",
+        "As Cartas de som são escolhidas na página Slots (Mockingboard C, Phasor, SAM). Os chips são definidos no botão \"Opções...\".";
     slot_n(slot: usize) =>
-        "Slot {slot}:",
-        "Slot {slot}:";
+        "SLOT {slot}",
+        "SLOT {slot}";
     slot_aux =>
-        "Slot Aux:",
-        "Slot AUX:";
+        "SLOT AUX",
+        "SLOT AUX";
     reset_default =>
-        "Reset to Default",
+        "Reset to default",
         "Restaurar padrão";
     slots_note =>
         "Changing cards, the model, the CPU or the video refresh rate restarts the emulator when applied.",
@@ -673,13 +674,13 @@ texts! {
         "Save state on exit",
         "Salvar o estado ao sair";
     save_state =>
-        "Save State",
+        "Save state",
         "Salvar estado";
     f11_hint =>
         "(F11 during emulation)",
         "(F11 durante a emulação)";
     load_state =>
-        "Load State",
+        "Load state",
         "Carregar estado";
     f12_hint =>
         "(F12 during emulation)",
@@ -694,13 +695,13 @@ texts! {
         "The Freeze's non-autostart F8 rom (Apple ][ or ][+ only)",
         "ROM F8 sem autostart do The Freeze (só Apple ][ e ][+)";
     game_io =>
-        "Game I/O Connector:",
+        "Game I/O connector:",
         "Porta de jogos:";
     no_slot_clock =>
         "No-Slot clock",
         "Relógio No-Slot";
     benchmark_button =>
-        "Benchmark Emulator",
+        "Benchmark emulator",
         "Medir desempenho";
     benchmark_hint =>
         "Measures video FPS and CPU speed for about 7 seconds on a machine of its own",
@@ -1114,12 +1115,6 @@ texts! {
     unknown_card_module(id: &str) =>
         "Unknown card module '{id}'.",
         "Módulo de Carta desconhecido: '{id}'.";
-    rom_original(name: &str) =>
-        "ROM {name} (empty = embedded, original):",
-        "ROM {name} (vazio = embutida, original):";
-    rom_not_original(name: &str) =>
-        "ROM {name} (empty = embedded, not the original):",
-        "ROM {name} (vazio = embutida, não é a original):";
     files_filter =>
         "Files",
         "Arquivos";
@@ -1223,13 +1218,13 @@ texts! {
     warn_several(card: &str, slots: &str) =>
         "{card} is in several slots ({slots}); AppleWin's slot dialog would refuse this",
         "{card} está em vários slots ({slots}); o AppleWin não deixaria";
-    warn_uthernets(a: usize, b: usize) =>
+    warn_uthernets(a: &str, b: &str) =>
         "Uthernet (slot {a}) and Uthernet II (slot {b}) together: AppleWin's slot dialog would refuse this",
         "Uthernet (slot {a}) e Uthernet II (slot {b}) juntas: o AppleWin não deixaria";
     warn_slot0(card: &str) =>
         "Slot 0: {card} is not valid in slot 0 of this model and was ignored",
         "Slot 0: {card} não vale no slot 0 deste modelo e foi ignorada";
-    warn_only_slot0(slot: usize, card: &str) =>
+    warn_only_slot0(slot: &str, card: &str) =>
         "Slot {slot}: {card} only works in slot 0 and was ignored",
         "Slot {slot}: {card} só funciona no slot 0 e foi ignorada";
     warn_not_accepted(slot: u8) =>
@@ -1245,9 +1240,9 @@ texts! {
         "O emulador detectou um problema na medição da CPU (o contador de programa saiu do código de teste).";
 
     // ---- help.rs
-    help_title =>
-        "Help - AppleII-Rust Manual",
-        "Ajuda - Manual do AppleII-Rust";
+    manual_title =>
+        "AppleII-Rust manual",
+        "Manual do AppleII-Rust";
     search_manual =>
         "Search the manual...",
         "Buscar no manual...";
@@ -1369,18 +1364,9 @@ texts! {
     printer_status(status: &str) =>
         "Printer {status}",
         "Impressora {status}";
-    apple_slot(machine: &str, slot: u8) =>
-        "Apple II: {machine}, slot {slot}",
-        "Apple II: {machine}, slot {slot}";
     no_printer_card =>
         "No Generic Printer card is sending to the virtual printer",
         "Sem Carta Generic Printer enviando à impressora virtual";
-    profile_named(name: &str) =>
-        "Profile: {name}",
-        "Perfil: {name}";
-    job_transport(transport: &str) =>
-        "Job transport: {transport}",
-        "Transporte do Trabalho: {transport}";
     printer_colon =>
         "Printer:",
         "Impressora:";
@@ -1432,9 +1418,6 @@ texts! {
     no_jobs =>
         "No print jobs.",
         "Nenhum Trabalho de impressão.";
-    job_line(title: &str, state: &str) =>
-        "{title} — {state}",
-        "{title} — {state}";
     archive_id(id: &str) =>
         "Archive id: {id}",
         "Id no Arquivo: {id}";
@@ -1564,9 +1547,6 @@ texts! {
     cancel_job_question =>
         "Cancel the job in progress? It is closed on the printer and marked as cancelled; what was already printed stays in the archive (nothing is deleted).",
         "Cancelar o Trabalho em andamento? Ele é fechado na impressora e marcado como cancelado; o que já foi impresso continua no Arquivo (nada é apagado).";
-    delete_job_title =>
-        "Delete job",
-        "Apagar Trabalho";
     delete_job_question(title: &str) =>
         "Delete \"{title}\" from the print archive? This cannot be undone.",
         "Apagar \"{title}\" do Arquivo de impressões? Isto não pode ser desfeito.";
@@ -1694,6 +1674,261 @@ texts! {
     date_format =>
         "%Y-%m-%d %H:%M",
         "%d/%m/%Y %H:%M";
+
+    // ---- barra, janela principal e avisos (redesenho)
+    no_disk_controller =>
+        "no disk controller available",
+        "nenhuma controladora de disco disponível";
+    no_disk_card =>
+        "no Disk II card in this slot",
+        "não há placa Disk II neste slot";
+    no_machines_dir =>
+        "no machines directory",
+        "não há pasta de máquinas";
+    tool_save =>
+        "Save state",
+        "Salvar";
+    tool_load =>
+        "Load state",
+        "Carregar";
+    tip_save =>
+        "Save state",
+        "Salvar estado";
+    tip_load =>
+        "Load state",
+        "Carregar estado";
+    drive_no_image =>
+        "empty",
+        "vazio";
+    reboot_window_title =>
+        "Reboot the Apple II?",
+        "Reiniciar o Apple II?";
+    reboot_hint =>
+        "You can skip this dialog by unchecking \"Confirm reboot\" in the Configuration dialog.",
+        "Para não ver este aviso, desmarque \"Confirmar reinício\" na Configuração.";
+    state_file_title =>
+        "State file",
+        "Arquivo de estado";
+    close_hint =>
+        "Close (Esc)",
+        "Fechar (Esc)";
+    show_all =>
+        "Show all",
+        "Mostrar todos";
+    no_frame =>
+        "no frame to save",
+        "não há quadro para gravar";
+    replace_file_title =>
+        "Replace file?",
+        "Substituir o arquivo?";
+    replace_file_question(path: &dyn Display) =>
+        "{path} already exists. Replace it?",
+        "{path} já existe. Substituir?";
+    save_cancelled_exists(path: &dyn Display) =>
+        "Save state cancelled: {path} already exists",
+        "Salvamento cancelado: {path} já existe";
+    state_filter_star =>
+        "AppleII-Rust state (*.star)",
+        "Estado do AppleII-Rust (*.star)";
+    state_filter_applewin =>
+        "AppleWin state (*.aws.yaml)",
+        "Estado do AppleWin (*.aws.yaml)";
+    state_filter_load =>
+        "Save State files (*.star, *.aws.yaml)",
+        "Estados salvos (*.star, *.aws.yaml)";
+    file_incomplete(path: &dyn Display) =>
+        "{path}: the file is incomplete",
+        "{path}: o arquivo está incompleto";
+
+    // ---- configuração (redesenho)
+    ok_button =>
+        "OK",
+        "OK";
+    options_button =>
+        "Options...",
+        "Opções...";
+    no_options_short =>
+        "This card has no options.",
+        "Esta Carta não tem opções.";
+    changed_badge =>
+        "Changed",
+        "Alterada";
+    changes_restart(n: usize) =>
+        "{n} change(s) restart the machine when applied",
+        "{n} mudança(s) reiniciam a máquina ao aplicar";
+    only_mono_custom =>
+        "Only for Monochrome (Custom).",
+        "Só no Monocromático (personalizado).";
+    only_custom_speed =>
+        "Only at a custom speed.",
+        "Só com a velocidade escolhida.";
+    only_cursor_joystick =>
+        "Only when a joystick uses the cursor keys.",
+        "Só quando um joystick usa as setas.";
+    only_keyboard_joystick =>
+        "Only when a joystick uses the keyboard.",
+        "Só quando um joystick usa o teclado.";
+    only_clones =>
+        "Only for clone models.",
+        "Só nos modelos clones.";
+    only_ii_plus =>
+        "Apple ][ and ][+ only.",
+        "Só no Apple ][ e ][+.";
+    interface_group =>
+        "Interface",
+        "Interface";
+    theme_label =>
+        "Theme:",
+        "Tema:";
+    theme_dark =>
+        "Dark",
+        "Escuro";
+    theme_light =>
+        "Light",
+        "Claro";
+    theme_system =>
+        "Follow system",
+        "Seguir o sistema";
+    clipboard_group =>
+        "Clipboard",
+        "Área de transferência";
+    output_group =>
+        "Output",
+        "Saída";
+    machine_group =>
+        "Machine",
+        "Máquina";
+    tools_group =>
+        "Tools",
+        "Ferramentas";
+    files_group =>
+        "Files",
+        "Arquivos";
+    reset_slots_title =>
+        "Reset slots?",
+        "Restaurar os slots?";
+    reset_button =>
+        "Reset",
+        "Restaurar";
+    sure_question =>
+        "Are you sure you want to do this?",
+        "Continuar?";
+    change_restarts =>
+        "Changing this card restarts the machine when the configuration is applied.",
+        "Mudar esta Carta reinicia a máquina ao aplicar a configuração.";
+    rom_problem(e: &str) =>
+        "ROM problem: {e}",
+        "Problema na ROM: {e}";
+    custom_rom_name =>
+        "Custom ROM",
+        "ROM personalizada";
+    custom_f8_rom_name =>
+        "Custom F8 ROM",
+        "ROM F8 personalizada";
+    roms_group =>
+        "ROMs",
+        "ROMs";
+    rom_wrong_size(n: u64) =>
+        "{n} bytes: wrong size",
+        "{n} bytes: tamanho errado";
+    rom_embedded_state =>
+        "Embedded",
+        "Embutida";
+    rom_custom_badge =>
+        "Custom",
+        "Personalizada";
+    rom_original_word =>
+        "original",
+        "original";
+    rom_not_original_word =>
+        "not the original",
+        "não é a original";
+    rom_size_line(size: u64, origin: &str) =>
+        "{size} bytes, {origin}",
+        "{size} bytes, {origin}";
+    rom_or =>
+        "or",
+        "ou";
+    rom_no_rom =>
+        "no ROM in this socket",
+        "soquete sem ROM";
+    rom_embedded_word =>
+        "embedded",
+        "embutida";
+    rom_takes(sizes: &str, without: &str) =>
+        "Takes {sizes} bytes. Empty = {without}.",
+        "Aceita {sizes} bytes. Vazio = {without}.";
+    mill_memory_map =>
+        "Memory map",
+        "Mapa de memória";
+    mill_original =>
+        "Original",
+        "Original";
+    mill_os9 =>
+        "OS-9 board",
+        "Placa do OS-9";
+    ad8088_memory =>
+        "Memory",
+        "Memória";
+    ad8088_2k =>
+        "2K on board",
+        "2K na Carta";
+    ad8088_8k =>
+        "8K on board",
+        "8K na Carta";
+    empty_socket =>
+        "empty socket",
+        "soquete vazio";
+    card_disk2 =>
+        "Disk II interface",
+        "Interface do Disk II";
+    card_hdc =>
+        "Hard Disk Controller",
+        "Controladora de disco rígido";
+    card_printer =>
+        "Printer Card",
+        "Carta de impressora";
+    card_mouse =>
+        "Mouse Card",
+        "Carta de mouse";
+
+    // ---- central de impressoras (redesenho)
+    profile_caption =>
+        "Profile",
+        "Perfil";
+    job_transport_caption =>
+        "Job transport",
+        "Transporte do Trabalho";
+    status_slot(machine: &str, slot: u8) =>
+        "{machine}, slot {slot}",
+        "{machine}, slot {slot}";
+    cancel_job_title =>
+        "Cancel the job?",
+        "Cancelar o Trabalho?";
+    delete_job_ask_title =>
+        "Delete job?",
+        "Apagar Trabalho?";
+    pdf_default_title =>
+        "Apple II printout",
+        "Impressão do Apple II";
+    cover_date =>
+        "Date",
+        "Data";
+    cover_machine =>
+        "Machine",
+        "Máquina";
+    cover_printer =>
+        "Printer",
+        "Impressora";
+    cover_author =>
+        "Author",
+        "Autor";
+    cover_note =>
+        "Note",
+        "Nota";
+    cover_generated_by =>
+        "Generated by",
+        "Gerado por";
 
     // ---- máquinas salvas (machines_dialog.rs)
     machines_title =>
@@ -1965,9 +2200,11 @@ mod tests {
         }
     }
 
-    /// The only test that touches the global language.
     #[test]
     fn a_new_preference_is_in_force_at_once() {
+        isolate_thread(Lang::Pt);
+        apply(Language::System);
+        assert_eq!(current().cancel(), "Cancelar");
         apply(Language::Portuguese);
         assert_eq!(current().cancel(), "Cancelar");
         apply(Language::English);

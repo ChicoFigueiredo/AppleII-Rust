@@ -8,6 +8,7 @@
 //! the running session is untouched.
 
 use crate::backend::Backend;
+use crate::lang;
 use crate::video::{Frame, FrameSource};
 use apple2_config::Settings;
 use apple2_core::Machine;
@@ -44,21 +45,20 @@ impl BenchResult {
             let t = (mhz * 10.0) as u32;
             format!("{}.{}", t / 10, t % 10)
         };
-        let mut s = format!(
-            "AppleII-Rust {}\n\nCPU: {}\n\nPure Video FPS:\t{} hires, {} text\nPure CPU MHz:\t{}{tag} (video update)\nPure CPU MHz:\t{}{tag} (full-speed)\n\nEXPECTED AVERAGE VIDEO GAME\nPERFORMANCE: {} FPS",
+        let t = lang::current();
+        let mut s = t.benchmark_report(
             env!("CARGO_PKG_VERSION"),
-            self.cpu_brand,
+            &self.cpu_brand,
             self.hires_fps,
             self.text_fps,
-            tenths(self.mhz_video),
-            tenths(self.mhz_full),
-            self.realistic_fps
+            &tenths(self.mhz_video),
+            tag,
+            &tenths(self.mhz_full),
+            self.realistic_fps,
         );
         if self.cpu_problem {
-            s.push_str(
-                "\n\nThe emulator has detected a problem while running the CPU benchmark \
-                 (the program counter left the benchmark code).",
-            );
+            s.push_str("\n\n");
+            s.push_str(t.benchmark_cpu_problem());
         }
         s
     }

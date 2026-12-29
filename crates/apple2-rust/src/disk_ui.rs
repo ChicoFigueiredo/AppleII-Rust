@@ -7,6 +7,7 @@
 use crate::actions::Action;
 use crate::backend::DriveStatus;
 use crate::icons::{self, Icon};
+use crate::lang;
 use crate::theme::widgets::{
     button, caption, checkbox, data, hint, line, menu_item, notice, radio, Answer, ButtonKind,
     Dialog, Level,
@@ -34,9 +35,9 @@ impl NewDiskKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            NewDiskKind::Blank => "Blank data disk",
-            NewDiskKind::Dos33 => "DOS 3.3 system disk",
-            NewDiskKind::ProDos => "ProDOS disk",
+            NewDiskKind::Blank => lang::current().new_disk_blank(),
+            NewDiskKind::Dos33 => lang::current().new_disk_dos33(),
+            NewDiskKind::ProDos => lang::current().new_disk_prodos(),
         }
     }
 
@@ -49,16 +50,17 @@ impl NewDiskKind {
     }
 
     /// Sizes offered (bytes, label). DOS 3.3 is a 140K floppy only.
-    pub fn sizes(self) -> &'static [(usize, &'static str)] {
-        match self {
-            NewDiskKind::Dos33 => &[(FLOPPY_SIZE, "140K floppy")],
-            _ => &[
-                (FLOPPY_SIZE, "140K floppy"),
-                (819_200, "800K (3.5\")"),
-                (5 * 1024 * 1024, "5MB hard disk"),
-                (32 * 1024 * 1024, "32MB hard disk"),
-            ],
+    pub fn sizes(self) -> Vec<(usize, &'static str)> {
+        let t = lang::current();
+        let mut sizes = vec![(FLOPPY_SIZE, t.size_floppy())];
+        if self != NewDiskKind::Dos33 {
+            sizes.extend([
+                (819_200, t.size_800k()),
+                (5 * 1024 * 1024, t.size_hd5()),
+                (32 * 1024 * 1024, t.size_hd32()),
+            ]);
         }
+        sizes
     }
 }
 
@@ -169,8 +171,10 @@ impl DiskUi {
         let Some(d) = *menu else { return };
         let mut close = false;
         let st = &drives[d];
-        let title = format!("Drive {}", d + 1);
+        let t = lang::current();
+        let title = t.drive_title(d + 1);
         let answer = Dialog::new(&title, &[])
+            .id(if d == 0 { "drive1-menu" } else { "drive2-menu" })
             .width(MENU_WIDTH)
             .menu(key.map(|r| r.right_top() + egui::vec2(space::LG, 0.0)))
             .show(ctx, |ui| {
@@ -180,9 +184,9 @@ impl DiskUi {
                 ui.add_space(space::XS);
                 close |= drive_items(ui, d, st, ev);
                 divider(ui);
-                inset(ui, |ui| caption(ui, "Insert recent"));
+                inset(ui, |ui| caption(ui, t.insert_recent()));
                 if self.recent.is_empty() {
-                    inset(ui, |ui| hint(ui, "(none)"));
+                    inset(ui, |ui| hint(ui, t.none()));
                 }
                 for p in &self.recent {
                     let name = file_name(p);
@@ -200,7 +204,7 @@ impl DiskUi {
                 divider(ui);
                 if self.create.is_some() {
                     inset(ui, |ui| self.create_ui(ui, d, settings, ev, &mut close));
-                } else if menu_item(ui, Some(Icon::Drive1), "Create new disk...", "").clicked() {
+                } else if menu_item(ui, Some(Icon::Drive1), t.create_disk_button(), "").clicked() {
                     self.create = Some(CreateState {
                         kind: NewDiskKind::Blank,
                         size: FLOPPY_SIZE,
@@ -229,7 +233,8 @@ impl DiskUi {
         let Some(c) = self.create.as_mut() else {
             return;
         };
-        caption(ui, "Create new disk");
+        let t = lang::current();
+        caption(ui, t.create_disk_title());
         for k in NewDiskKind::ALL {
             if radio(ui, &mut c.kind, k, k.label()).clicked()
                 && !k.sizes().iter().any(|(s, _)| *s == c.size)
@@ -243,19 +248,19 @@ impl DiskUi {
                 sizes
                     .iter()
                     .find(|(s, _)| *s == c.size)
-                    .map_or("140K floppy", |(_, n)| *n),
+                    .map_or(t.size_floppy(), |(_, n)| *n),
             )
             .show_ui(ui, |ui| {
-                for (s, n) in sizes {
+                for (s, n) in &sizes {
                     ui.selectable_value(&mut c.size, *s, *n);
                 }
             });
         let (kind, size) = (c.kind, c.size);
         ui.horizontal(|ui| {
-            if button(ui, ButtonKind::Primary, "Create and insert").clicked() {
+            if button(ui, ButtonKind::Primary, t.create_and_insert()).clicked() {
                 let name = format!("NewDisk.{}", kind.extension());
                 let mut dlg = rfd::FileDialog::new()
-                    .set_title("New disk image")
+                    .set_title(t.new_disk_image())
                     .set_file_name(&name);
                 if let Some(dir) = &settings.storage.disk_dir {
                     dlg = dlg.set_directory(dir);
@@ -267,11 +272,11 @@ impl DiskUi {
                             self.note.clear();
                             *close = true;
                         }
-                        Err(e) => self.note = format!("Cannot create {}: {e}", path.display()),
+                        Err(e) => self.note = t.cannot_create(&path.display(), &e),
                     }
                 }
             }
-            if ui.button("Cancel").clicked() {
+            if ui.button(t.cancel()).clicked() {
                 self.create = None;
             }
         });
@@ -310,12 +315,13 @@ fn loaded_disk(ui: &mut egui::Ui, st: &DriveStatus) {
         ui.horizontal(|ui| {
             match &st.image {
                 Some(name) => data(ui, name),
-                None => hint(ui, "(empty)"),
+                None => hint(ui, lang::current().empty_paren()),
             };
             if st.image.is_some() && st.write_protected {
                 if let Some(lock) = icons::image(ui.ctx(), Icon::Lock, size::SMALL_ICON) {
                     let tint = palette(ui.visuals()).text_muted;
-                    ui.add(lock.tint(tint)).on_hover_text("Write protected");
+                    ui.add(lock.tint(tint))
+                        .on_hover_text(lang::current().write_protected());
                 }
             }
         });
@@ -324,33 +330,34 @@ fn loaded_disk(ui: &mut egui::Ui, st: &DriveStatus) {
 
 /// Insert, eject, protect and swap. True when the menu is done with.
 fn drive_items(ui: &mut egui::Ui, d: usize, st: &DriveStatus, ev: &mut Vec<UiEvent>) -> bool {
+    let t = lang::current();
     let mut done = false;
     let key = if d == 0 { "F3" } else { "F4" };
-    if menu_item(ui, Some(Icon::Folder), "Insert disk image...", key).clicked() {
+    if menu_item(ui, Some(Icon::Folder), t.insert_disk(), key).clicked() {
         ev.push(UiEvent::Action(Action::DriveSelect(d as u8)));
         done = true;
     }
-    if menu_item(ui, Some(Icon::Lock), "Insert disk image (read only)...", "")
-        .on_hover_text("Open as Read Only: the disk is mounted write-protected")
+    if menu_item(ui, Some(Icon::Lock), t.insert_disk_ro(), "")
+        .on_hover_text(t.insert_disk_ro_hint())
         .clicked()
     {
         ev.push(UiEvent::PickDiskReadOnly(d));
         done = true;
     }
     ui.add_enabled_ui(st.image.is_some(), |ui| {
-        if menu_item(ui, Some(Icon::Eject), "Eject", "").clicked() {
+        if menu_item(ui, Some(Icon::Eject), t.eject(), "").clicked() {
             ev.push(UiEvent::EjectDisk(d));
             done = true;
         }
         ui.horizontal(|ui| {
             ui.add_space(space::MD);
             let mut wp = st.write_protected;
-            if checkbox(ui, &mut wp, "Write protected").changed() {
+            if checkbox(ui, &mut wp, t.write_protected()).changed() {
                 ev.push(UiEvent::SetWriteProtect { drive: d, on: wp });
             }
         });
     });
-    if menu_item(ui, Some(Icon::DriveSwap), "Swap drives", "F5").clicked() {
+    if menu_item(ui, Some(Icon::DriveSwap), t.swap_drives(), "F5").clicked() {
         ev.push(UiEvent::Action(Action::SwapDrives));
         done = true;
     }
@@ -375,7 +382,8 @@ fn hdd_section(ui: &mut egui::Ui, settings: &Settings, ev: &mut Vec<UiEvent>) {
     };
     divider(ui);
     inset(ui, |ui| {
-        caption(ui, &format!("Hard disks (slot {slot})"));
+        let t = lang::current();
+        caption(ui, &t.hard_disks(slot));
         // The units in use and the next free one; the others on request.
         let used = images
             .iter()
@@ -390,17 +398,19 @@ fn hdd_section(ui: &mut egui::Ui, settings: &Settings, ev: &mut Vec<UiEvent>) {
             let name = img
                 .as_ref()
                 .and_then(|p| p.file_name())
-                .map_or("(empty)".to_string(), |n| n.to_string_lossy().into_owned());
+                .map_or(t.empty_paren().to_string(), |n| {
+                    n.to_string_lossy().into_owned()
+                });
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     hdd_buttons(ui, settings, (slot, u), img.is_some(), ev);
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.add(egui::Label::new(format!("HDD {}: {name}", u + 1)).truncate());
+                        ui.add(egui::Label::new(t.hdd_named(u + 1, &name)).truncate());
                     });
                 });
             });
         }
-        if shown < images.len() && ui.link("Show all").clicked() {
+        if shown < images.len() && ui.link(t.show_all()).clicked() {
             ui.data_mut(|d| d.insert_temp(all, true));
         }
     });
@@ -414,18 +424,19 @@ fn hdd_buttons(
     plugged: bool,
     ev: &mut Vec<UiEvent>,
 ) {
+    let t = lang::current();
     let mut set = |image| {
         let s = with_hdd(settings, slot, unit, image);
         ev.push(UiEvent::ApplyLive(Box::new(s)));
     };
-    if plugged && ui.button("Unplug").clicked() {
+    if plugged && ui.button(t.unplug()).clicked() {
         set(None);
     }
-    if ui.button("Select...").clicked() {
+    if ui.button(t.select()).clicked() {
         let picked = rfd::FileDialog::new()
-            .set_title("Hard disk image")
+            .set_title(t.hard_disk_image())
             .add_filter(
-                "Hard disk images",
+                t.hard_disk_images(),
                 &["hdv", "po", "2mg", "2img", "gz", "zip", "dsk"],
             )
             .pick_file();

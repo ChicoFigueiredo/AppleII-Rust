@@ -5,6 +5,7 @@
 //! (CardManager.cpp:367-516), `CPageSlots::CardTypeHasOptions`, `CPageInput::InitJoystickChoices`
 //! and `CPropertySheetHelper::HardwareConfigChanged` (PropertySheetHelper.cpp:497-560).
 
+use crate::lang;
 use apple2_cardkit::{Slots, Unique};
 use apple2_config::card::{HdcFirmware, SlotCardSpec};
 use apple2_config::settings::{Joystick0Kind, Joystick1Kind};
@@ -44,7 +45,7 @@ impl ModelChoice {
             ModelChoice::Apple2JPlus => "Apple II J-Plus",
             ModelChoice::Apple2e => "Apple //e (original)",
             ModelChoice::Apple2eEnhanced => "Apple //e (enhanced)",
-            ModelChoice::Clone => "Clone",
+            ModelChoice::Clone => lang::current().model_clone(),
         }
     }
 
@@ -114,7 +115,8 @@ pub fn set_model(s: &mut Settings, model: Model) {
 
 /// Name shown in the slot drop-downs (AppleWin `Card::GetCardName`).
 pub fn card_name(ty: CardType) -> &'static str {
-    ty.module().map_or("Unknown module", |m| m.label)
+    ty.module()
+        .map_or(lang::current().unknown_module(), |m| m.label)
 }
 
 /// `CardManager::IsSingleInstanceCard` (CardManager.cpp:367).
@@ -322,22 +324,22 @@ pub fn has_mouse_card(s: &Settings) -> bool {
 
 pub fn joystick0_label(k: Joystick0Kind) -> &'static str {
     match k {
-        Joystick0Kind::Disabled => "Disabled",
-        Joystick0Kind::HostJoystick1 => "PC Joystick #1",
-        Joystick0Kind::KeyboardCursors => "Keyboard (cursors)",
-        Joystick0Kind::KeyboardNumpad => "Keyboard (numpad)",
-        Joystick0Kind::Mouse => "Mouse",
+        Joystick0Kind::Disabled => lang::current().joy_disabled(),
+        Joystick0Kind::HostJoystick1 => lang::current().joy_pc1(),
+        Joystick0Kind::KeyboardCursors => lang::current().joy_cursors(),
+        Joystick0Kind::KeyboardNumpad => lang::current().joy_numpad(),
+        Joystick0Kind::Mouse => lang::current().mouse(),
     }
 }
 
 pub fn joystick1_label(k: Joystick1Kind) -> &'static str {
     match k {
-        Joystick1Kind::Disabled => "Disabled",
-        Joystick1Kind::HostJoystick2 => "PC Joystick #2",
-        Joystick1Kind::KeyboardCursors => "Keyboard (cursors)",
-        Joystick1Kind::KeyboardNumpad => "Keyboard (numpad)",
-        Joystick1Kind::Mouse => "Mouse",
-        Joystick1Kind::HostJoystick1Thumbstick2 => "PC Joystick #1 Thumbstick 2",
+        Joystick1Kind::Disabled => lang::current().joy_disabled(),
+        Joystick1Kind::HostJoystick2 => lang::current().joy_pc2(),
+        Joystick1Kind::KeyboardCursors => lang::current().joy_cursors(),
+        Joystick1Kind::KeyboardNumpad => lang::current().joy_numpad(),
+        Joystick1Kind::Mouse => lang::current().mouse(),
+        Joystick1Kind::HostJoystick1Thumbstick2 => lang::current().joy_pc1_stick2(),
     }
 }
 
@@ -450,7 +452,7 @@ impl SpeedForm {
 
 pub fn speed_label(tenths: u32) -> String {
     if tenths >= SPEED_MAX {
-        "Fastest".into()
+        lang::current().fastest().into()
     } else {
         format!("{:.1} MHz", tenths as f32 / 10.0)
     }
@@ -523,8 +525,9 @@ impl SscForm {
 }
 
 /// The warning the SSC dialog shows in TCP mode (docs/pendencias.md).
-pub const SSC_TCP_WARNING: &str = "Warning: TCP mode listens on ALL network interfaces, port 1977 by default, with no authentication. \
-Anyone who can reach this machine can connect to the emulated serial port.";
+pub fn ssc_tcp_warning() -> &'static str {
+    lang::current().ssc_tcp_warning()
+}
 
 /// RamWorks III size slider: banks of 64K, 1..=256 (1 MB .. 16 MB in AppleWin's UI is 16..256).
 pub const RW3_BANK_STEPS: [u16; 9] = [1, 2, 4, 8, 16, 32, 64, 128, 256];
@@ -536,53 +539,47 @@ pub const SATURN_BANK_STEPS: [u8; 4] = [1, 2, 4, 8];
 
 /// Why a restart is needed, in AppleWin's wording (`HardwareConfigChanged`). Empty = no restart.
 pub fn restart_reasons(old: &Settings, new: &Settings) -> Vec<String> {
+    let t = lang::current();
     let mut v = Vec::new();
     if old.machine.model != new.machine.model {
-        v.push("Emulated computer has changed".to_string());
+        v.push(t.reason_model().to_string());
     }
     if old.machine.cpu != new.machine.cpu {
-        v.push("Emulated main CPU has changed".into());
+        v.push(t.reason_cpu().into());
     }
     if old.machine.refresh_rate != new.machine.refresh_rate {
-        v.push("Video refresh rate has changed".into());
+        v.push(t.reason_refresh().into());
     }
     for i in 0..8 {
         let (a, b) = (&old.slots.0[i], &new.slots.0[i]);
         if a.card_type() != b.card_type() {
-            v.push(format!(
-                "Slot {i}: {} -> {}",
-                card_name(a.card_type()),
-                card_name(b.card_type())
-            ));
+            let (old, new) = (card_name(a.card_type()), card_name(b.card_type()));
+            v.push(t.reason_slot_card(i, old, new));
         } else if crate::hotswap::without_media(a) != crate::hotswap::without_media(b) {
             // disk and hard disk images are hot-swapped (hotswap.rs), not a hardware change
-            v.push(format!(
-                "Slot {i}: {} configuration has changed",
-                card_name(b.card_type())
-            ));
+            v.push(t.reason_slot_config(i, card_name(b.card_type())));
         }
     }
     if old.aux.card.card_type() != new.aux.card.card_type() {
-        v.push(format!(
-            "Slot Aux: {} -> {}",
+        v.push(t.reason_aux_card(
             card_name(old.aux.card.card_type()),
-            card_name(new.aux.card.card_type())
+            card_name(new.aux.card.card_type()),
         ));
     } else if old.aux.card != new.aux.card {
-        v.push("RamWorks III memory size changed".into());
+        v.push(t.reason_ramworks().into());
     }
     if old.machine.freeze_f8_rom != new.machine.freeze_f8_rom {
-        v.push("F8 ROM changed (The Freeze's F8 Rom)".into());
+        v.push(t.reason_f8().into());
     }
     if old.machine.no_slot_clock != new.machine.no_slot_clock {
-        v.push("No-Slot clock has changed".into());
+        v.push(t.reason_clock().into());
     }
     if old.machine.custom_rom != new.machine.custom_rom
         || old.machine.custom_f8_rom != new.machine.custom_f8_rom
         || old.machine.video_rom != new.machine.video_rom
         || old.roms != new.roms
     {
-        v.push("Custom ROM has changed".into());
+        v.push(t.reason_custom_rom().into());
     }
     v
 }
@@ -601,10 +598,11 @@ pub fn import_applewin_file(path: &std::path::Path, keep: &Settings) -> Result<S
         "ini" | "conf" | "cfg" => {
             apple2_config::import::import_ini(&String::from_utf8_lossy(&bytes))
         }
-        _ => return Err(format!("{}: expected a .reg or .ini file", path.display())),
+        _ => return Err(lang::current().expected_reg_ini(&path.display())),
     };
     s.video.window_pos = keep.video.window_pos;
     s.ui = keep.ui.clone();
+    s.misc.language = keep.misc.language;
     normalize(&mut s);
     Ok(s)
 }
@@ -624,64 +622,49 @@ fn bad(v: &mut Vec<Problem>, m: impl Into<String>) {
 
 /// Errors that must block OK/Apply.
 pub fn validate(s: &Settings) -> Vec<Problem> {
+    let t = lang::current();
     let mut v = Vec::new();
     let model = s.machine.model;
     if model == Model::Apple2c {
-        bad(
-            &mut v,
-            "The Apple //c has no ROM here and cannot be emulated",
-        );
+        bad(&mut v, t.no_iic());
     }
     let types = current_types(s);
     for slot in 0..8 {
         let ty = types[slot];
         if slot == 0 && !model.is_apple2() {
             if !matches!(ty, CardType::LanguageCardIIe | CardType::Empty) {
-                bad(
-                    &mut v,
-                    format!("Slot 0: {} is not allowed on this model", card_name(ty)),
-                );
+                bad(&mut v, t.slot0_not_allowed(card_name(ty)));
             }
             continue;
         }
         if slot_choices(slot, model, &types).is_some_and(|c| !c.contains(&ty)) {
-            bad(
-                &mut v,
-                format!("Slot {slot}: {} is not allowed here", card_name(ty)),
-            );
+            bad(&mut v, t.slot_not_allowed(slot, card_name(ty)));
         }
         if slot > 0 && is_single_instance(ty) && (1..8).any(|j| j != slot && types[j] == ty) {
-            bad(
-                &mut v,
-                format!("{} can be plugged in only one slot", card_name(ty)),
-            );
+            bad(&mut v, t.only_one_slot(card_name(ty)));
         }
         match &s.slots.0[slot] {
             SlotCardSpec::Ssc {
                 tcp_port: Some(0), ..
-            } => bad(&mut v, format!("Slot {slot}: SSC TCP port must be 1-65535")),
+            } => bad(&mut v, t.ssc_port_range(slot)),
             SlotCardSpec::RamWorksIII { banks } if !(1..=256).contains(banks) => {
-                bad(&mut v, "RamWorks III size must be 1-256 banks")
+                bad(&mut v, t.ramworks_range())
             }
-            SlotCardSpec::Saturn128K { banks } if !(1..=8).contains(banks) => bad(
-                &mut v,
-                format!("Slot {slot}: Saturn size must be 1-8 banks"),
-            ),
+            SlotCardSpec::Saturn128K { banks } if !(1..=8).contains(banks) => {
+                bad(&mut v, t.saturn_range(slot))
+            }
             SlotCardSpec::GenericPrinter(p) if p.idle_limit == 0 || p.virtual_idle_limit == 0 => {
-                bad(
-                    &mut v,
-                    format!("Slot {slot}: printer idle time must be at least 1 second"),
-                )
+                bad(&mut v, t.printer_idle_min(slot))
             }
             _ => {}
         }
     }
     if (types.contains(&CardType::Uthernet)) && types.contains(&CardType::Uthernet2) {
-        bad(&mut v, "Uthernet and Uthernet II cannot both be plugged in");
+        bad(&mut v, t.both_uthernet());
     }
     if let SlotCardSpec::RamWorksIII { banks } = &s.aux.card {
         if !(1..=256).contains(banks) {
-            bad(&mut v, "RamWorks III size must be 1-256 banks");
+            bad(&mut v, t.ramworks_range());
         }
     }
     if !s
@@ -691,45 +674,37 @@ pub fn validate(s: &Settings) -> Vec<Problem> {
         .module()
         .is_some_and(|m| m.slots.aux())
     {
-        bad(&mut v, "Aux slot: card not allowed");
+        bad(&mut v, t.aux_not_allowed());
     }
     if s.machine.freeze_f8_rom && !matches!(model, Model::Apple2 | Model::Apple2Plus) {
-        bad(
-            &mut v,
-            "The Freeze's F8 ROM is only for the Apple ][ and ][+",
-        );
+        bad(&mut v, t.freeze_only_ii());
     }
     if s.joystick.joystick0 == Joystick0Kind::Mouse && has_mouse_card(s) {
-        bad(
-            &mut v,
-            "Joystick 1 cannot use the mouse while a Mouse Interface card is plugged in",
-        );
+        bad(&mut v, t.joy1_mouse_conflict());
     }
     if s.joystick.joystick1 == Joystick1Kind::Mouse && has_mouse_card(s) {
-        bad(
-            &mut v,
-            "Joystick 2 cannot use the mouse while a Mouse Interface card is plugged in",
-        );
+        bad(&mut v, t.joy2_mouse_conflict());
     }
     if is_kbd0(s.joystick.joystick0) && is_kbd1(s.joystick.joystick1) {
-        bad(&mut v, "Both joysticks cannot use the keyboard");
+        bad(&mut v, t.both_keyboard());
     }
     if s.machine.speed > SPEED_MAX {
-        bad(&mut v, "Speed out of range");
+        bad(&mut v, t.speed_range());
     }
     if s.video.window_scale == 0 || s.video.window_scale > 8 {
-        bad(&mut v, "Window scale must be 1-8");
+        bad(&mut v, t.scale_range());
     }
     // A user ROM that is missing or has the wrong size: at start-up the embedded ROM would be
     // used (AppleWin's behaviour), but the form refuses it on entry.
     for e in s.rom_problems() {
-        bad(&mut v, e);
+        bad(&mut v, t.rom_problem(&e));
     }
     v
 }
 
 /// Non-blocking remarks (missing files).
 pub fn warnings(s: &Settings) -> Vec<String> {
+    let t = lang::current();
     let mut v = Vec::new();
     let missing = |p: &std::path::Path| !p.as_os_str().is_empty() && !p.exists();
     for (slot, c) in s.slots.0.iter().enumerate() {
@@ -737,14 +712,14 @@ pub fn warnings(s: &Settings) -> Vec<String> {
             SlotCardSpec::Disk2 { drives, .. } => {
                 for (d, spec) in drives.iter().enumerate() {
                     if spec.image.as_deref().is_some_and(missing) {
-                        v.push(format!("Slot {slot} drive {}: image file not found", d + 1));
+                        v.push(t.drive_image_missing(slot, d + 1));
                     }
                 }
             }
             SlotCardSpec::GenericHdd { images, .. } => {
                 for (d, img) in images.iter().enumerate() {
                     if img.as_deref().is_some_and(missing) {
-                        v.push(format!("Slot {slot} HDD {}: image file not found", d + 1));
+                        v.push(t.hdd_image_missing(slot, d + 1));
                     }
                 }
             }
@@ -752,11 +727,11 @@ pub fn warnings(s: &Settings) -> Vec<String> {
         }
     }
     for (name, p) in [
-        ("Custom ROM", &s.machine.custom_rom),
-        ("Custom F8 ROM", &s.machine.custom_f8_rom),
+        (t.custom_rom_name(), &s.machine.custom_rom),
+        (t.custom_f8_rom_name(), &s.machine.custom_f8_rom),
     ] {
         if p.as_deref().is_some_and(missing) {
-            v.push(format!("{name}: file not found"));
+            v.push(t.file_not_found(name));
         }
     }
     v
@@ -764,10 +739,10 @@ pub fn warnings(s: &Settings) -> Vec<String> {
 
 pub fn hdc_firmware_label(f: HdcFirmware) -> &'static str {
     match f {
-        HdcFirmware::Default => "Default",
+        HdcFirmware::Default => lang::current().hdc_default(),
         HdcFirmware::SmartPort => "SmartPort",
-        HdcFirmware::BlockMode2Devices => "Block mode (2 devices)",
-        HdcFirmware::BlockMode4Devices => "Block mode (4 devices)",
+        HdcFirmware::BlockMode2Devices => lang::current().hdc_block2(),
+        HdcFirmware::BlockMode4Devices => lang::current().hdc_block4(),
     }
 }
 
@@ -1122,7 +1097,8 @@ mod tests {
         assert_eq!(f.to_spec(), tcp);
         assert!(SscForm::from_spec(&SlotCardSpec::Empty).is_none());
         assert!(
-            SSC_TCP_WARNING.contains("ALL network interfaces") && SSC_TCP_WARNING.contains("1977")
+            ssc_tcp_warning().contains("ALL network interfaces")
+                && ssc_tcp_warning().contains("1977")
         );
     }
 

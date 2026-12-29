@@ -2,6 +2,7 @@
 //! no threads. [`crate::printer_hub`] fills the view model from the spool; [`crate::printer_window`]
 //! draws it and turns clicks into [`CenterEvent`]s.
 
+use crate::lang;
 use apple2_printer::document::PageDocument;
 use apple2_printer::paper::{InkColor, PaperKind, PrinterModel, RenderOptions, Ribbon};
 use std::sync::Arc;
@@ -27,12 +28,12 @@ pub enum Status {
 impl Status {
     pub fn label(self) -> &'static str {
         match self {
-            Status::Offline => "desligada",
-            Status::Online => "online",
-            Status::Receiving => "recebendo",
-            Status::Waiting => "aguardando",
-            Status::Finished => "concluído",
-            Status::Error => "erro",
+            Status::Offline => lang::current().status_offline(),
+            Status::Online => lang::current().status_online(),
+            Status::Receiving => lang::current().status_receiving(),
+            Status::Waiting => lang::current().status_waiting(),
+            Status::Finished => lang::current().status_finished(),
+            Status::Error => lang::current().status_error(),
         }
     }
 }
@@ -52,10 +53,10 @@ pub enum JobState {
 impl JobState {
     pub fn label(self) -> &'static str {
         match self {
-            JobState::Receiving => "recebendo",
-            JobState::Finished => "concluído",
-            JobState::Cancelled => "cancelado",
-            JobState::Failed => "com erro",
+            JobState::Receiving => lang::current().job_receiving(),
+            JobState::Finished => lang::current().job_finished(),
+            JobState::Cancelled => lang::current().job_cancelled(),
+            JobState::Failed => lang::current().job_failed(),
         }
     }
 }

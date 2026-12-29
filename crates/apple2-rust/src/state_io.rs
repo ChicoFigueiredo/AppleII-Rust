@@ -3,6 +3,7 @@
 //! (PropertySheetHelper.cpp:187).
 
 use crate::factory::{self, Env, SystemClock};
+use crate::lang;
 use apple2_audio::AudioBus;
 use apple2_cards::DongleKind;
 use apple2_config::{CardType, Settings, SlotCardSpec};
@@ -182,21 +183,19 @@ pub fn pick_file(save: bool, settings: &Settings) -> Result<Option<PathBuf>, Str
         &std::env::current_dir().unwrap_or_default(),
         chrono::Local::now().naive_local(),
     );
+    let t = lang::current();
     let mut d = rfd::FileDialog::new().set_title(if save {
-        "Select Save State file"
+        t.select_state_save()
     } else {
-        "Select Save State file to load"
+        t.select_state_load()
     });
     d = if save {
-        d.add_filter("AppleII-Rust state (*.star)", &["star"])
-            .add_filter("AppleWin state (*.aws.yaml)", &["yaml", "aws"])
+        d.add_filter(t.state_filter_star(), &["star"])
+            .add_filter(t.state_filter_applewin(), &["yaml", "aws"])
     } else {
-        d.add_filter(
-            "Save State files (*.star, *.aws.yaml)",
-            &["star", "yaml", "aws"],
-        )
+        d.add_filter(t.state_filter_load(), &["star", "yaml", "aws"])
     };
-    d = d.add_filter("All Files", &["*"]).set_file_name(name);
+    d = d.add_filter(t.all_files(), &["*"]).set_file_name(name);
     if let Some(dir) = dir {
         d = d.set_directory(dir);
     }
@@ -209,10 +208,7 @@ pub fn pick_file(save: bool, settings: &Settings) -> Result<Option<PathBuf>, Str
     let path = ensure_state_ext(&picked);
     // The system dialog only confirmed the name as typed.
     if path != picked && path.exists() && !confirm_replace(&path) {
-        return Err(format!(
-            "Save state cancelled: {} already exists",
-            path.display()
-        ));
+        return Err(t.save_cancelled_exists(&path.display()));
     }
     Ok(Some(path))
 }
@@ -220,8 +216,8 @@ pub fn pick_file(save: bool, settings: &Settings) -> Result<Option<PathBuf>, Str
 fn confirm_replace(path: &Path) -> bool {
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
-        .set_title("Replace file?")
-        .set_description(format!("{} already exists. Replace it?", path.display()))
+        .set_title(lang::current().replace_file_title())
+        .set_description(lang::current().replace_file_question(&path.display()))
         .set_buttons(rfd::MessageButtons::YesNo)
         .show()
         == rfd::MessageDialogResult::Yes
@@ -268,7 +264,7 @@ impl LoadHost for StateHost<'_> {
         if let Some(d) = dir {
             candidates.push(d.join(&base));
         }
-        let mut last = format!("{}: not found", req.filename);
+        let mut last = lang::current().state_media_not_found(req.filename);
         for c in candidates.iter().filter(|c| c.is_file()) {
             match DiskImage::open_path(c, class, false) {
                 Ok(img) => return Ok(img),
@@ -304,9 +300,8 @@ impl LoadHost for StateHost<'_> {
         };
         let card = factory::build_card(&spec, slot, &env, &mut self.warnings);
         if card.is_none() {
-            self.warnings.push(format!(
-                "slot {slot}: '{name}' not available with the current settings"
-            ));
+            self.warnings
+                .push(lang::current().state_card_unavailable(slot, name));
         }
         card
     }
@@ -345,7 +340,7 @@ pub fn load_machine(
 pub fn check_loadable(path: &Path) -> Result<(), String> {
     let name = path.to_string_lossy().to_ascii_lowercase();
     if name.ends_with(".aws") {
-        return Err("Save-state v1 no longer supported. Please load using AppleWin 1.27, and re-save as a v2 state file.".into());
+        return Err(lang::current().state_v1_unsupported().into());
     }
     Ok(())
 }
@@ -354,7 +349,7 @@ pub fn check_loadable(path: &Path) -> Result<(), String> {
 /// without it is refused (`.aws.yaml` files of earlier versions do not have it).
 pub fn check_complete(path: &Path, text: &str) -> Result<(), String> {
     if is_snapshot(path) && !text.trim_end().ends_with(END.trim_end()) {
-        return Err(format!("{}: the file is incomplete", path.display()));
+        return Err(lang::current().file_incomplete(&path.display()));
     }
     Ok(())
 }

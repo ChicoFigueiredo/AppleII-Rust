@@ -245,7 +245,8 @@ fn screenshot_and_exit(
     if let Some(p) = &cmd.load_state {
         emu.apply(Command::LoadState(p.clone()));
         let msg = emu.status().message;
-        if msg.starts_with("Load state failed") {
+        // the message is in the interface's language
+        if msg.starts_with(&lang::current().load_state_failed(&"")) {
             return Err(msg);
         }
     }

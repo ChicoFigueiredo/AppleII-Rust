@@ -10,6 +10,7 @@
 //! rebuilds the view model when the snapshot revision moved. Reading archived jobs, exporting
 //! PDF and copying raw bytes happen on short-lived worker threads.
 
+use crate::lang;
 use crate::printer_model::{
     CenterEvent, JobEntry, JobState, Message, PageRange, PdfRequest, PrintSetup, PrinterViewModel,
     Shown, Status, VersionEntry,
@@ -27,7 +28,7 @@ use apple2_printer::engine::PrinterEngine;
 use apple2_printer::font::CharTable;
 use apple2_printer::lx310::{Lx310, Lx310Config};
 use apple2_printer::paper::{InkColor, Paper, PaperKind, PrinterModel, RenderOptions, Ribbon};
-use apple2_printer::pdf::{self, PageSelection, PdfDate, PdfMeta};
+use apple2_printer::pdf::{self, PageSelection, PdfDate, PdfMeta, PdfWords};
 use apple2_printer::spool::{JobSummary, Snapshot, Spool, SpoolCommand, SpoolHandle, SpoolService};
 use std::collections::{HashMap, VecDeque};
 use std::io::Read;
@@ -299,7 +300,7 @@ pub fn render_job(
     options: RenderOptions,
 ) -> Result<PageDocument, String> {
     if !safe_id(id) {
-        return Err(format!("identificador de trabalho inválido: {id}"));
+        return Err(lang::current().invalid_job_id(id));
     }
     let path = root.join(id).join(archive::RAW_FILE);
     let file = std::fs::File::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -554,6 +555,12 @@ impl PrinterHub {
         busy.then_some(now + POLL_PERIOD)
     }
 
+    /// The language changed: the view model is written again at the next poll. Messages already
+    /// listed stay as they were.
+    pub fn retranslate(&mut self) {
+        self.dirty = true;
+    }
+
     // ---- polling ------------------------------------------------------------------------
 
     /// Reads what the other threads produced and updates the view model. Cheap when nothing moved.
@@ -574,12 +581,7 @@ impl PrinterHub {
         let dropped = self.closer.dropped_bytes();
         if dropped != self.seen_dropped {
             self.seen_dropped = dropped;
-            self.message(
-                format!(
-                    "A fila de impressão encheu: {dropped} byte(s) do Apple II não foram guardados (o Trabalho em andamento fica incompleto)"
-                ),
-                true,
-            );
+            self.message(lang::current().queue_full(dropped), true);
         }
         let snap = self.spool.snapshot();
         // One pending request per job (two slots can be waiting at once). Only the job the preview
@@ -643,9 +645,7 @@ impl PrinterHub {
                     Ok(doc) => {
                         self.rendered.insert((job, version), doc);
                     }
-                    Err(e) => {
-                        self.message(format!("Não foi possível ler o trabalho {job}: {e}"), true)
-                    }
+                    Err(e) => self.message(lang::current().cannot_read_job(&job, &e), true),
                 }
             }
             Done::Exported {
@@ -655,10 +655,7 @@ impl PrinterHub {
                 result,
             } => match result {
                 Ok(pages) => {
-                    self.message(
-                        format!("PDF salvo em {} ({pages} página(s))", path.display()),
-                        false,
-                    );
+                    self.message(lang::current().pdf_saved(&path.display(), pages), false);
                     // Registered in the manifest right away (not only at shutdown).
                     self.spool.send(SpoolCommand::RecordExport {
                         job_id: job,
@@ -666,14 +663,11 @@ impl PrinterHub {
                         path,
                     });
                 }
-                Err(e) => self.message(format!("Falha ao salvar o PDF: {e}"), true),
+                Err(e) => self.message(lang::current().pdf_failed(&e), true),
             },
             Done::Raw { job, path, result } => match result {
                 Ok(n) => {
-                    self.message(
-                        format!("Bytes brutos salvos em {} ({n} bytes)", path.display()),
-                        false,
-                    );
+                    self.message(lang::current().raw_saved(&path.display(), n), false);
                     // Version 0 stands for the raw bytes (PDFs are versions 1 and up).
                     self.spool.send(SpoolCommand::RecordExport {
                         job_id: job,
@@ -681,7 +675,7 @@ impl PrinterHub {
                         path,
                     });
                 }
-                Err(e) => self.message(format!("Falha ao salvar os bytes brutos: {e}"), true),
+                Err(e) => self.message(lang::current().raw_failed(&e), true),
             },
         }
         self.dirty = true;
@@ -692,7 +686,7 @@ impl PrinterHub {
         if let Some(a) = &snap.active {
             self.live = Some((a.job_id.clone(), a.document.clone()));
             if let Some(e) = &a.storage_error {
-                let text = format!("Armazenamento: {e}");
+                let text = lang::current().storage_error(e);
                 if !self.messages.iter().any(|m| m.text == text) {
                     self.message(text, true);
                 }
@@ -707,13 +701,7 @@ impl PrinterHub {
                     job: key.0,
                     version: Some(key.1),
                 });
-                self.message(
-                    format!(
-                        "Reimpressão pronta: versão {} do trabalho {}",
-                        r.version, r.job_id
-                    ),
-                    false,
-                );
+                self.message(lang::current().reprint_done(r.version, &r.job_id), false);
             }
         }
         // New spool notices, oldest first.
@@ -799,7 +787,7 @@ impl PrinterHub {
                 .as_ref()
                 .and_then(|a| a.storage_error.clone())
                 .or_else(|| newest(&snap.jobs).and_then(|j| j.damaged.clone()))
-                .unwrap_or_else(|| "trabalho interrompido".into()),
+                .unwrap_or_else(|| lang::current().interrupted_job().into()),
             _ => String::new(),
         };
         // The printer is what the job being printed froze; idle, what the next one will get.
@@ -839,7 +827,7 @@ impl PrinterHub {
         let title = if j.title.is_empty() {
             j.damaged
                 .as_ref()
-                .map_or_else(|| j.id.clone(), |_| format!("{} (danificado)", j.id))
+                .map_or_else(|| j.id.clone(), |_| lang::current().damaged_title(&j.id))
         } else {
             j.title.clone()
         };
@@ -951,7 +939,7 @@ impl PrinterHub {
         Shown {
             job: Some(sel.id.clone()),
             version,
-            label: format!("{} (versão {version})", sel.title),
+            label: lang::current().version_label(&sel.title, version),
             document,
             options,
             loading,
@@ -1018,11 +1006,7 @@ impl PrinterHub {
                 // Arquivo. The bytes stay; nothing is deleted (use "Apagar trabalho" for that).
                 if let Some(id) = self.close_on_card() {
                     self.spool.send(SpoolCommand::Cancel { job_id: id });
-                    self.message(
-                        "Trabalho cancelado: fechado na impressora e marcado como cancelado; \
-                         os bytes continuam no Arquivo de impressões.",
-                        false,
-                    );
+                    self.message(lang::current().job_cancelled_notice(), false);
                 }
             }
             CenterEvent::Reprint { job, options } => {
@@ -1074,10 +1058,7 @@ impl PrinterHub {
     pub fn export_pdf(&mut self, req: PdfRequest, path: PathBuf) {
         let manifest = self.job_summary(&req.job).cloned();
         if let Some(why) = manifest.as_ref().and_then(|m| m.damaged.as_ref()) {
-            self.message(
-                format!("Falha ao salvar o PDF: o trabalho está danificado ({why})"),
-                true,
-            );
+            self.message(lang::current().pdf_damaged(why), true);
             return;
         }
         let current_title = self
@@ -1128,7 +1109,7 @@ impl PrinterHub {
             .unwrap_or(default_opts);
         let meta = PdfMeta {
             title: if req.title.is_empty() {
-                PdfMeta::default().title
+                lang::current().pdf_default_title().into()
             } else {
                 req.title.clone()
             },
@@ -1142,6 +1123,7 @@ impl PrinterHub {
             note: req.note.clone(),
             app_version: env!("CARGO_PKG_VERSION").into(),
             cover: req.cover,
+            words: cover_words(),
             ribbon_seed: ribbon_seed(manifest.as_ref()),
         };
         let cached = self.rendered.get(&(req.job.clone(), version)).cloned();
@@ -1182,19 +1164,11 @@ impl PrinterHub {
     /// Copies the job's raw printer bytes to `path` (worker thread).
     pub fn save_raw(&mut self, job: &str, path: PathBuf) {
         if !safe_id(job) {
-            self.message(
-                format!(
-                    "Falha ao salvar os bytes brutos: identificador de trabalho inválido: {job}"
-                ),
-                true,
-            );
+            self.message(lang::current().raw_invalid_id(job), true);
             return;
         }
         if let Some(why) = self.job_summary(job).and_then(|m| m.damaged.clone()) {
-            self.message(
-                format!("Falha ao salvar os bytes brutos: o trabalho está danificado ({why})"),
-                true,
-            );
+            self.message(lang::current().raw_damaged(&why), true);
             return;
         }
         let total = self
@@ -1220,10 +1194,10 @@ impl PrinterHub {
                     // The copy is built in memory: refuse a raw file no real job reaches.
                     let size = f.metadata().map_or(0, |m| m.len().min(total));
                     if size > MAX_RAW_COPY {
-                        return Err(format!(
-                            "{}: {size} bytes passam do limite de {} MiB para cópia",
-                            src.display(),
-                            MAX_RAW_COPY / (1024 * 1024)
+                        return Err(lang::current().raw_too_big(
+                            &src.display(),
+                            size,
+                            MAX_RAW_COPY / (1024 * 1024),
                         ));
                     }
                     let mut buf = Vec::new();
@@ -1277,21 +1251,35 @@ fn newest(jobs: &[JobSummary]) -> Option<&JobSummary> {
     })
 }
 
-pub fn transport_label(t: apple2_printer::capture::Transport) -> &'static str {
-    use apple2_printer::capture::Transport;
-    match t {
-        Transport::Auto => "Automático",
-        Transport::EightBit => "8 bits",
-        Transport::SevenBitAppleWin => "7 bits (AppleWin)",
+/// The words of the cover sheet and of the PDF properties (not of what the Apple II printed).
+fn cover_words() -> PdfWords {
+    let t = lang::current();
+    PdfWords {
+        date: t.cover_date(),
+        machine: t.cover_machine(),
+        printer: t.cover_printer(),
+        author: t.cover_author(),
+        note: t.cover_note(),
+        generated_by: t.cover_generated_by(),
+        subject: t.pdf_default_title(),
     }
 }
 
-/// "dd/mm/aaaa hh:mm" in the local time zone.
+pub fn transport_label(t: apple2_printer::capture::Transport) -> &'static str {
+    use apple2_printer::capture::Transport;
+    match t {
+        Transport::Auto => lang::current().transport_auto(),
+        Transport::EightBit => lang::current().eight_bits(),
+        Transport::SevenBitAppleWin => lang::current().seven_bits(),
+    }
+}
+
+/// Date and time in the local time zone, written as the language does.
 pub fn local_time(rfc3339: &str) -> String {
     chrono::DateTime::parse_from_rfc3339(rfc3339)
         .map(|d| {
             d.with_timezone(&chrono::Local)
-                .format("%d/%m/%Y %H:%M")
+                .format(lang::current().date_format())
                 .to_string()
         })
         .unwrap_or_else(|_| rfc3339.to_string())
