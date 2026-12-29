@@ -206,6 +206,10 @@ _Avoid_: histórico, spool, lixeira
 O processador de uma Carta (o Z80 da SoftCard) que assume o barramento no lugar do 6502 enquanto está ativo.
 _Avoid_: coprocessador
 
+**CPU autônoma**:
+O processador de uma Carta (o Z80 da Appli-Card) que trabalha ao mesmo tempo que o 6502, com memória própria, e só troca dados com o Apple II pela Carta.
+_Avoid_: coprocessador, CPU paralela
+
 **DNS virtual**:
 A resolução de nomes feita pelo emulador para a Uthernet II, sem passar pela pilha de rede emulada.
 _Avoid_: DNS interno
