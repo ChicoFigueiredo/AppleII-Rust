@@ -138,6 +138,7 @@ dependencies = [
  "apple2-core",
  "apple2-cpu",
  "apple2-roms",
+ "apple2-storage",
  "apple2-video",
  "serde",
  "serde_json",
@@ -191,6 +192,17 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "apple2-cpu6809"
+version = "0.1.0"
+
+[[package]]
+name = "apple2-cpu8088"
+version = "0.1.0"
+dependencies = [
+ "flate2",
 ]
 
 [[package]]
