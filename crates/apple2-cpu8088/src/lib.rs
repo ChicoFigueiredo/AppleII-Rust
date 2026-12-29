@@ -109,6 +109,8 @@ pub struct Cpu8088 {
     /// The string instruction finished its count in this step (IP to rewind to if interrupted).
     rep_done: Option<u16>,
     last_interrupt: Option<u8>,
+    /// INTR was acknowledged during the latest step.
+    inta: bool,
 }
 
 impl Default for Cpu8088 {
@@ -144,6 +146,7 @@ impl Default for Cpu8088 {
             opr: 0,
             rep_done: None,
             last_interrupt: None,
+            inta: false,
         }
     }
 }
@@ -202,8 +205,13 @@ impl Cpu8088 {
         self.busy = busy;
     }
 
-    /// Vector of the last interrupt or exception entered during the latest [`Cpu8088::step`]
-    /// (the INTR source uses it to know it was acknowledged).
+    /// True if the latest [`Cpu8088::step`] acknowledged INTR (INTA cycle), so the source may
+    /// release the line. A software `INT` with the same vector does not count.
+    pub fn intr_acknowledged(&self) -> bool {
+        self.inta
+    }
+
+    /// Vector of the last interrupt or exception entered during the latest [`Cpu8088::step`].
     pub fn last_interrupt(&self) -> Option<u8> {
         self.last_interrupt
     }
@@ -233,6 +241,7 @@ impl Cpu8088 {
     /// interrupts due at its end. Returns the clocks spent.
     pub fn step(&mut self, bus: &mut impl Bus) -> u32 {
         self.last_interrupt = None;
+        self.inta = false;
         let mut clocks = 0;
         if self.halted {
             clocks = 2;
@@ -253,7 +262,8 @@ impl Cpu8088 {
         if self.shadow {
             return 0;
         }
-        let external = if std::mem::take(&mut self.nmi_pending) {
+        let nmi = std::mem::take(&mut self.nmi_pending);
+        let external = if nmi {
             Some((2, 70))
         } else if !self.intr_shadow && self.sampled() & IF != 0 {
             self.intr.map(|v| (v, 81))
@@ -281,6 +291,7 @@ impl Cpu8088 {
             trap = self.sampled() & TF != 0;
         }
         if let Some((vector, t)) = external {
+            self.inta = !nmi;
             self.interrupt(bus, vector);
             clocks += t;
         }
@@ -366,6 +377,7 @@ impl Cpu8088 {
         });
         self.late_flags = None;
         self.last_interrupt = None;
+        self.inta = false;
         Some(())
     }
 }
