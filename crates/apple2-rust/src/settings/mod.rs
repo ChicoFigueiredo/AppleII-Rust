@@ -12,6 +12,7 @@ mod pages;
 
 use crate::actions::Action;
 use crate::icons::Icon;
+use crate::lang;
 use crate::theme::widgets::{data_block, list_item, Answer, ButtonKind, Dialog, Tone};
 use crate::theme::{palette, size, space};
 use crate::ui::UiEvent;
@@ -37,7 +38,20 @@ impl Page {
         Page::Advanced,
     ];
 
+    /// The title shown, in the language in use.
     pub fn title(self) -> &'static str {
+        let t = lang::current();
+        match self {
+            Page::Configuration => t.page_configuration(),
+            Page::Input => t.page_input(),
+            Page::Sound => t.page_sound(),
+            Page::Slots => t.page_slots(),
+            Page::Advanced => t.page_advanced(),
+        }
+    }
+
+    /// The English name: identifies the page (command line, egui ids), never translated.
+    pub fn name(self) -> &'static str {
         match self {
             Page::Configuration => "Configuration",
             Page::Input => "Input",
@@ -231,7 +245,7 @@ impl SettingsDialog {
         let (page, slot) = spec.split_once(':').unwrap_or((spec, ""));
         if let Some(p) = Page::ALL
             .iter()
-            .find(|p| p.title().eq_ignore_ascii_case(page))
+            .find(|p| p.name().eq_ignore_ascii_case(page))
         {
             self.page = *p;
         }
@@ -314,13 +328,15 @@ impl SettingsDialog {
         if !self.open {
             return;
         }
+        let t = lang::current();
         let buttons = [
-            (ButtonKind::Secondary, "Apply"),
-            (ButtonKind::Secondary, "Cancel"),
-            (ButtonKind::Primary, "OK"),
+            (ButtonKind::Secondary, t.apply()),
+            (ButtonKind::Secondary, t.cancel()),
+            (ButtonKind::Primary, t.ok_button()),
         ];
         let errors = self.errors.clone();
-        let answer = Dialog::new("Configuration", &buttons)
+        let answer = Dialog::new(t.settings_title(), &buttons)
+            .id("settings")
             .fixed(size::SETTINGS)
             .left(1)
             .errors(&errors)
@@ -343,7 +359,7 @@ impl SettingsDialog {
                     .frame(egui::Frame::new())
                     .show_inside(ui, |ui| {
                         egui::ScrollArea::vertical()
-                            .id_salt(self.page.title())
+                            .id_salt(self.page.name())
                             .auto_shrink(false)
                             .show(ui, |ui| {
                                 egui::Frame::new().inner_margin(space::LG).show(ui, |ui| {
@@ -398,26 +414,30 @@ impl SettingsDialog {
 
     fn draw_confirm(&mut self, ctx: &Context, ev: &mut Vec<UiEvent>) {
         let Some(c) = &self.confirm else { return };
-        let (title, action, text) = match c {
+        let t = lang::current();
+        let (id, title, action, text) = match c {
             Confirm::Restart { .. } => (
-                "Restart needed",
-                "Restart",
-                "The emulator needs to restart as the hardware configuration has changed:",
+                "confirm-restart",
+                t.switch_title(),
+                t.restart(),
+                t.restart_intro(),
             ),
             Confirm::ResetAll => (
-                "Reset configuration?",
-                "Reset",
-                "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.",
+                "confirm-reset-all",
+                t.reset_all_title(),
+                t.reset_button(),
+                t.reset_all_text(),
             ),
             Confirm::ResetSlots => (
-                "Reset slots?",
-                "Reset",
-                "Reset the cards of all slots to the defaults for this model?",
+                "confirm-reset-slots",
+                t.reset_slots_title(),
+                t.reset_button(),
+                t.reset_slots_text(),
             ),
         };
         let buttons = [
-            (ButtonKind::Secondary, "Save state first..."),
-            (ButtonKind::Secondary, "Cancel"),
+            (ButtonKind::Secondary, t.save_state_first()),
+            (ButtonKind::Secondary, t.cancel()),
             (ButtonKind::Primary, action),
         ];
         // Only a restart loses the running machine.
@@ -425,17 +445,18 @@ impl SettingsDialog {
         let first = usize::from(!restart);
         let icon = Some((Icon::DlgWarning, Tone::Warning));
         let answer = Dialog::question(title, icon, &buttons[first..])
+            .id(id)
             .left(1 - first)
             .show(ctx, |ui| {
-            ui.label(text);
-            if let Confirm::Restart { reasons, .. } = c {
-                data_block(ui, &reasons.join("\n"));
-                ui.label("Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.");
-            }
-            if !matches!(c, Confirm::ResetSlots) {
-                ui.label("Are you sure you want to do this?");
-            }
-        });
+                ui.label(text);
+                if let Confirm::Restart { reasons, .. } = c {
+                    data_block(ui, &reasons.join("\n"));
+                    ui.label(t.restart_outro());
+                }
+                if !matches!(c, Confirm::ResetSlots) {
+                    ui.label(t.sure_question());
+                }
+            });
         let answer = match answer {
             Answer::Button(i) => Answer::Button(i + first),
             other => other,

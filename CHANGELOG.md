@@ -5,12 +5,14 @@
 ### Adicionado
 - **Máquinas salvas** (#126): a primeira tecla da barra, **Machines** / **Máquinas**, abre a lista de configurações com nome (Modelo, memória, Cartas com opções e ROMs, discos). Dá para criar, renomear, duplicar, apagar, colocar e tirar Cartas, escolher os discos e trocar de máquina. A configuração que já existia vira "My Apple II" / "Meu Apple II", e vêm seis prontas. Cada uma é um arquivo TOML na pasta `machines/`, ao lado do `settings.toml`.
 - **Desenho da placa-mãe na tela Máquinas** (#130): a placa do Modelo (a do ][ / ][ Plus ou a do //e, com o slot auxiliar) aparece vista de cima, com cada Carta encaixada no seu slot. Clicar no slot ou na Carta mostra o nome, o desenho maior e o que ela faz, e dali se coloca, troca ou tira a Carta e se escolhem os discos. Cada Carta do catálogo tem desenho próprio. A lista de slots continua na aba **List** / **Lista**, e é o que aparece quando falta espaço.
+- **Português e inglês** (#125): menus, Configuração, avisos, erros, dicas, discos e Central de Impressoras nos dois idiomas. Em **Configuration** > **Interface** (ou **Configuração**) há a opção **Language** / **Idioma**: seguir o sistema (padrão), Português ou English. Vale na hora, sem reiniciar o Apple II, e é gravada com **OK** ou **Apply** (chave `language` de `[misc]`). Na barra em português, as teclas de estado são **Salvar** e **Carregar**. A folha de rosto do PDF sai no idioma escolhido; o que o Apple II imprimiu não muda. O manual da Ajuda (F1) ainda só existe em português, e em inglês a Ajuda avisa. Nomes de Cartas e de modelos, opções da linha de comando, chaves de configuração e logs não são traduzidos.
 - **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
 
 ### Mudado
 - O que vem da linha de comando sobre o hardware (Cartas, discos, Modelo, 50/60 Hz) deixa de ser gravado no `settings.toml`: vale só para aquela execução.
 
 ### Corrigido
+- Em compilação de depuração, o contador de ciclos estourava perto do limite de 64 bits (`extreme_counters_survive`); agora dá a volta, como na compilação de release (#124).
 - `-sN <carta>` apagava as opções salvas quando o slot já tinha aquela Carta (impressora, memória da AD8088, discos do Disk II) (#127).
 
 ## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)

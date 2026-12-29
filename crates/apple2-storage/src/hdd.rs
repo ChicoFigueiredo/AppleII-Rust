@@ -446,7 +446,7 @@ impl HardDiskCard {
         }
         if done {
             self.unit_mut(idx).error = DEVICE_OK;
-            self.not_busy_cycle = now + CYCLES_FOR_DMA_RW_BLOCK;
+            self.not_busy_cycle = now.wrapping_add(CYCLES_FOR_DMA_RW_BLOCK);
         } else {
             self.unit_mut(idx).error = DEVICE_IO_ERROR;
         }
@@ -500,7 +500,7 @@ impl HardDiskCard {
         }
         if ok {
             self.units[idx].error = DEVICE_OK;
-            self.not_busy_cycle = now + CYCLES_FOR_DMA_RW_BLOCK;
+            self.not_busy_cycle = now.wrapping_add(CYCLES_FOR_DMA_RW_BLOCK);
         } else {
             self.units[idx].error = DEVICE_IO_ERROR;
         }
@@ -532,7 +532,9 @@ impl HardDiskCard {
             if !ok {
                 break;
             }
-            self.not_busy_cycle += CYCLES_FOR_FORMATTING_1_BLOCK;
+            self.not_busy_cycle = self
+                .not_busy_cycle
+                .wrapping_add(CYCLES_FOR_FORMATTING_1_BLOCK);
         }
         self.units[idx].error = if ok { DEVICE_OK } else { DEVICE_IO_ERROR };
     }

@@ -7,6 +7,7 @@ use crate::backend::{Backend, BackendFactory, DiskSink, DriveStatus, MouseSink};
 use crate::debug_view::render_grid;
 use crate::joy::{HostPads, JoyOutput};
 use crate::keymap::{DebugKey, KeyEvent};
+use crate::lang;
 use crate::pacing::{audio_frames_due, Speed, TimerPacer};
 use crate::video::{Frame, FrameSource};
 use apple2_audio::{volume_gain, AudioBus, Mixer};
@@ -554,12 +555,12 @@ impl Emulator {
                 self.settings = settings;
                 self.push_host_pads();
                 if warnings.is_empty() {
-                    self.say("Settings applied");
+                    self.say(lang::current().settings_applied());
                 } else {
                     self.say(warnings.join("; "));
                 }
             }
-            Err(e) => self.say(format!("Cannot apply settings: {e}")),
+            Err(e) => self.say(lang::current().cannot_apply(&e)),
         }
     }
 
@@ -583,28 +584,30 @@ impl Emulator {
             Ok(saved.warnings)
         });
         match r {
-            Ok(w) => self.report_state("State saved", path, &w),
-            Err(e) => self.report_state_error(format!("Save state failed: {e}")),
+            Ok(w) => self.report_state(true, path, &w),
+            Err(e) => self.report_state_error(lang::current().save_state_failed(&e)),
         }
     }
 
     pub fn load_state(&mut self, path: &Path) {
         match self.try_load_state(path) {
-            Ok(w) => self.report_state("State loaded", path, &w),
-            Err(e) => self.report_state_error(format!("Load state failed: {e}")),
+            Ok(w) => self.report_state(false, path, &w),
+            Err(e) => self.report_state_error(lang::current().load_state_failed(&e)),
         }
     }
 
     /// Status line with the full path, on-screen notice with the file name.
-    fn report_state(&mut self, what: &str, path: &Path, warnings: &[String]) {
-        let tail = if warnings.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", warnings.join("; "))
+    fn report_state(&mut self, saved: bool, path: &Path, warnings: &[String]) {
+        let t = lang::current();
+        let text = |shown: &std::path::Display| match (saved, warnings.is_empty()) {
+            (true, true) => t.state_saved(shown),
+            (true, false) => t.state_saved_warnings(shown, &warnings.join("; ")),
+            (false, true) => t.state_loaded(shown),
+            (false, false) => t.state_loaded_warnings(shown, &warnings.join("; ")),
         };
-        let name = path.file_name().unwrap_or(path.as_os_str());
-        self.notify(format!("{what}: {}{tail}", name.to_string_lossy()), false);
-        self.say(format!("{what}: {}{tail}", path.display()));
+        let name = Path::new(path.file_name().unwrap_or(path.as_os_str()));
+        self.notify(text(&name.display()), false);
+        self.say(text(&path.display()));
     }
 
     fn report_state_error(&mut self, msg: String) {
@@ -723,7 +726,7 @@ impl Emulator {
                 self.copied_text =
                     apple2_video::screen_text::screen_text(&self.machine).join("\n") + "\n";
                 self.copied_seq += 1;
-                self.say("Text screen copied to the clipboard");
+                self.say(lang::current().screen_copied());
             }
             Command::Notice(n) => {
                 let joined = if self.message.is_empty() {
@@ -787,7 +790,7 @@ impl Emulator {
                 .disks
                 .insert(&mut self.machine, drive, &path, read_only)
             {
-                Ok(()) => self.say(format!("Drive {}: {}", drive + 1, path.display())),
+                Ok(()) => self.say(lang::current().drive_inserted(drive + 1, &path.display())),
                 Err(e) => self.say(e),
             },
             Command::DropDisk {
@@ -796,7 +799,7 @@ impl Emulator {
                 reboot,
             } => match self.disks.insert(&mut self.machine, drive, &path, false) {
                 Ok(()) => {
-                    self.say(format!("Drive {}: {}", drive + 1, path.display()));
+                    self.say(lang::current().drive_inserted(drive + 1, &path.display()));
                     if reboot {
                         self.power_cycle();
                     }
@@ -808,14 +811,16 @@ impl Emulator {
                     .machine
                     .card_mut::<apple2_storage::hdd::HardDiskCard>(slot)
                 {
-                    None => self.say(format!("Slot {slot} has no hard disk controller")),
+                    None => self.say(lang::current().no_hdd_controller(slot)),
                     Some(c) => match image {
                         None => {
                             c.unplug(unit);
-                            self.say(format!("HDD {}: unplugged", unit + 1));
+                            self.say(lang::current().hdd_unplugged(unit + 1));
                         }
                         Some(p) => match c.insert_path(unit, &p) {
-                            Ok(()) => self.say(format!("HDD {}: {}", unit + 1, p.display())),
+                            Ok(()) => {
+                                self.say(lang::current().hdd_inserted(unit + 1, &p.display()))
+                            }
                             Err(e) => self.say(format!("{}: {e:?}", p.display())),
                         },
                     },
@@ -826,7 +831,7 @@ impl Emulator {
             Command::VideoMode(d) => {
                 self.video.cycle_video_mode(d);
                 let d = self.video.description();
-                self.say(format!("Video: {d}"));
+                self.say(lang::current().video_changed(&d));
             }
             Command::ToggleScanlines => self.video.toggle_scanlines(),
             Command::RockerSwitch => self.video.toggle_rocker_switch(),
@@ -863,7 +868,7 @@ impl Emulator {
         self.machine.power_cycle();
         self.mixer.reset();
         self.video.reset();
-        self.say("Machine rebooted");
+        self.say(lang::current().machine_rebooted());
     }
 
     fn soft_reset(&mut self) {

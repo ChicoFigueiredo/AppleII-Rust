@@ -2,6 +2,7 @@
 //! Arquivo de impressões tab and the confirmation / PDF dialogs. Pure egui over a
 //! [`PrinterViewModel`]; every click becomes a [`CenterEvent`] for the integration layer.
 
+use crate::lang;
 use crate::printer_model::{
     CenterEvent, JobEntry, JobState, PageRange, PdfRequest, PrintSetup, PrinterViewModel, Status,
 };
@@ -63,38 +64,35 @@ pub struct CenterUi {
 }
 
 pub fn paper_label(k: PaperKind) -> &'static str {
+    let t = lang::current();
     match k {
-        PaperKind::GreenBar => "Formulário zebrado verde",
-        PaperKind::BlueBar => "Formulário zebrado azul",
-        PaperKind::PlainContinuous => "Contínuo liso",
-        PaperKind::A4 => "A4",
-        PaperKind::Letter => "Carta",
+        PaperKind::GreenBar => t.paper_greenbar(),
+        PaperKind::BlueBar => t.paper_bluebar(),
+        PaperKind::PlainContinuous => t.paper_plain(),
+        PaperKind::A4 => t.paper_a4(),
+        PaperKind::Letter => t.paper_letter(),
     }
 }
 
 pub fn model_label(m: PrinterModel) -> &'static str {
     match m {
         PrinterModel::Lx310 => "Epson LX-310",
-        PrinterModel::Jx80 => "Epson JX-80 (colorida)",
+        PrinterModel::Jx80 => lang::current().model_jx80_cfg(),
     }
 }
 
-/// Why the ribbon colour cannot be chosen on a colour profile.
-const INK_IGNORED: &str =
-    "Na Epson JX-80 as cores vêm do programa (ESC r); a cor da fita não se aplica.";
-
 pub fn ribbon_label(r: Ribbon) -> &'static str {
     match r {
-        Ribbon::New => "Nova",
-        Ribbon::Worn => "Usada",
+        Ribbon::New => lang::current().ribbon_new(),
+        Ribbon::Worn => lang::current().ribbon_worn(),
     }
 }
 
 pub fn ink_label(i: InkColor) -> &'static str {
     match i {
-        InkColor::Black => "Preto",
-        InkColor::Blue => "Azul",
-        InkColor::Purple => "Roxo",
+        InkColor::Black => lang::current().ink_black(),
+        InkColor::Blue => lang::current().ink_blue(),
+        InkColor::Purple => lang::current().ink_purple(),
     }
 }
 
@@ -114,25 +112,33 @@ pub fn table_label(t: CharTable) -> &'static str {
         CharTable::Pc860 => "PC860",
         CharTable::Brascii => "BRASCII",
         CharTable::Abicomp => "ABICOMP",
-        CharTable::Italic => "Itálico",
+        CharTable::Italic => lang::current().table_italic(),
     }
 }
 
-pub const COUNTRIES: [&str; 13] = [
-    "EUA",
-    "França",
-    "Alemanha",
-    "Reino Unido",
-    "Dinamarca I",
-    "Suécia",
-    "Itália",
-    "Espanha I",
-    "Japão",
-    "Noruega",
-    "Dinamarca II",
-    "Espanha II",
-    "América Latina",
-];
+/// The international sets of `ESC R`, in the order of their numbers.
+pub fn countries() -> [&'static str; 13] {
+    let t = lang::current();
+    [
+        t.country_usa(),
+        t.country_france(),
+        t.country_germany(),
+        t.country_uk(),
+        t.country_denmark1(),
+        t.country_sweden(),
+        t.country_italy(),
+        t.country_spain1(),
+        t.country_japan(),
+        t.country_norway(),
+        t.country_denmark2(),
+        t.country_spain2(),
+        t.country_latin_america(),
+    ]
+}
+
+fn country_label(n: u8) -> &'static str {
+    countries()[usize::from(n.min(12))]
+}
 
 pub const ALL_PAPERS: [PaperKind; 5] = [
     PaperKind::GreenBar,
@@ -157,7 +163,7 @@ fn ink_combo(ui: &mut Ui, id: &str, o: &mut RenderOptions) {
             });
     })
     .response
-    .on_disabled_hover_text(INK_IGNORED);
+    .on_disabled_hover_text(lang::current().ink_ignored());
 }
 
 fn status_lamp(s: Status) -> Icon {
@@ -188,9 +194,10 @@ fn lamp(ui: &mut Ui, icon: Icon, side: f32) {
 /// Status line: state, Apple II, slot and profile.
 pub fn status_bar(ui: &mut Ui, vm: &PrinterViewModel) {
     let muted = palette(ui.visuals()).text_muted;
+    let t = lang::current();
     ui.horizontal_wrapped(|ui| {
         lamp(ui, status_lamp(vm.status), 12.0);
-        heading(ui, &format!("Impressora {}", vm.status.label()));
+        heading(ui, &t.printer_status(vm.status.label()));
         if !vm.detail.is_empty() {
             ui.colored_label(muted, format!("— {}", vm.detail));
         }
@@ -198,18 +205,18 @@ pub fn status_bar(ui: &mut Ui, vm: &PrinterViewModel) {
         match vm.slot {
             Some(slot) => {
                 caption(ui, "Apple II");
-                ui.label(format!("{}, slot {slot}", vm.machine));
+                ui.label(t.status_slot(&vm.machine, slot));
             }
             None => {
-                ui.label("Sem placa Generic Printer enviando à impressora virtual");
+                ui.label(t.no_printer_card());
             }
         }
         ui.separator();
-        caption(ui, "Perfil");
+        caption(ui, t.profile_caption());
         ui.label(vm.profile_or_default());
         if let Some(j) = vm.selected().filter(|j| !j.transport.is_empty()) {
             ui.separator();
-            caption(ui, "Transporte do trabalho");
+            caption(ui, t.job_transport_caption());
             ui.label(&j.transport);
         }
     });
@@ -248,6 +255,7 @@ impl Cells {
 
 /// Printer, paper, ribbon, colour and table for the next job. Returns the new setup when it changed.
 pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
+    let t = lang::current();
     let mut s = vm.setup;
     let enabled = vm.slot.is_some();
     ui.add_enabled_ui(enabled, |ui| {
@@ -255,7 +263,7 @@ pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
         let mut cells = Cells::new(ui, 300.0, 3);
         egui::Grid::new("printer-setup").show(ui, |ui| {
             let muted = palette(ui.visuals()).text_muted;
-            ui.colored_label(muted, "Impressora:");
+            ui.colored_label(muted, t.printer_colon());
             egui::ComboBox::from_id_salt("printer-model")
                 .selected_text(model_label(s.options.model))
                 .show_ui(ui, |ui| {
@@ -264,7 +272,7 @@ pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
                     }
                 });
             cells.next(ui);
-            ui.colored_label(muted, "Papel:");
+            ui.colored_label(muted, t.paper_colon());
             egui::ComboBox::from_id_salt("printer-paper")
                 .selected_text(paper_label(s.options.paper.kind))
                 .show_ui(ui, |ui| {
@@ -278,7 +286,7 @@ pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
                     }
                 });
             cells.next(ui);
-            ui.colored_label(muted, "Fita:");
+            ui.colored_label(muted, t.ribbon_colon());
             egui::ComboBox::from_id_salt("printer-ribbon")
                 .selected_text(ribbon_label(s.options.ribbon))
                 .show_ui(ui, |ui| {
@@ -287,10 +295,10 @@ pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
                     }
                 });
             cells.next(ui);
-            ui.colored_label(muted, "Cor:");
+            ui.colored_label(muted, t.colour_colon());
             ink_combo(ui, "printer-ink", &mut s.options);
             cells.next(ui);
-            ui.colored_label(muted, "Tabela:");
+            ui.colored_label(muted, t.table_colon());
             egui::ComboBox::from_id_salt("printer-table")
                 .selected_text(table_label(s.options.table))
                 .show_ui(ui, |ui| {
@@ -299,23 +307,19 @@ pub fn setup_bar(ui: &mut Ui, vm: &PrinterViewModel) -> Option<PrintSetup> {
                     }
                 });
             cells.next(ui);
-            ui.colored_label(muted, "País:");
+            ui.colored_label(muted, t.country_colon());
             egui::ComboBox::from_id_salt("printer-country")
-                .selected_text(COUNTRIES[usize::from(s.options.country.min(12))])
+                .selected_text(country_label(s.options.country))
                 .show_ui(ui, |ui| {
-                    for (i, name) in COUNTRIES.iter().enumerate() {
+                    for (i, name) in countries().iter().enumerate() {
                         ui.selectable_value(&mut s.options.country, i as u8, *name);
                     }
                 });
         });
     })
     .response
-    .on_disabled_hover_text("Insira uma placa Generic Printer (impressora virtual) num slot.");
-    hint(
-        ui,
-        "Impressora, papel, fita, cor e tabela valem para o próximo trabalho; o trabalho em \
-         andamento continua com os que tinha ao começar.",
-    );
+    .on_disabled_hover_text(t.insert_printer_card());
+    hint(ui, t.setup_note());
     (s != vm.setup).then_some(s)
 }
 
@@ -355,18 +359,19 @@ pub fn action_bar(
     let shown = vm.shown.job.is_some();
     let pages = vm.document().pages.len();
     let active = vm.active_job.and_then(|i| vm.jobs.get(i));
+    let t = lang::current();
     ui.horizontal_wrapped(|ui| {
         let why_pdf = if !shown {
-            "Não há trabalho para salvar."
+            t.no_job_to_save()
         } else if vm.shown.loading {
-            "Aguarde: o trabalho está sendo lido do Arquivo."
+            t.wait_reading()
         } else {
-            "O trabalho ainda não tem páginas."
+            t.job_has_no_pages()
         };
         if action(
             ui,
             Icon::PrintSavePdf,
-            "Salvar PDF…",
+            t.save_pdf(),
             shown && pages > 0 && !vm.shown.loading,
             why_pdf,
         ) {
@@ -387,32 +392,20 @@ pub fn action_bar(
         if action(
             ui,
             Icon::PrintSaveRaw,
-            "Salvar RAW…",
+            t.save_raw(),
             shown,
-            "Não há trabalho para salvar.",
+            t.no_job_to_save(),
         ) {
             if let Some(job) = vm.shown.job.clone() {
                 events.push(CenterEvent::SaveRaw { job });
             }
         }
         ui.separator();
-        let why = "Não há trabalho em andamento.";
-        if action(
-            ui,
-            Icon::PrintFinish,
-            "Concluir trabalho",
-            active.is_some(),
-            why,
-        ) {
+        let why = t.no_active_job();
+        if action(ui, Icon::PrintFinish, t.finish_job(), active.is_some(), why) {
             events.push(CenterEvent::FinishJob);
         }
-        if danger(
-            ui,
-            Icon::PrintCancel,
-            "Cancelar trabalho",
-            active.is_some(),
-            why,
-        ) {
+        if danger(ui, Icon::PrintCancel, t.cancel_job(), active.is_some(), why) {
             ui_state.confirm = Some(Confirm::Cancel);
         }
     });
@@ -422,16 +415,16 @@ pub fn action_bar(
 pub fn job_list(ui: &mut Ui, vm: &PrinterViewModel, events: &mut Vec<CenterEvent>) {
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(space::MD as i8, space::SM as i8))
-        .show(ui, |ui| caption(ui, "Trabalhos"));
+        .show(ui, |ui| caption(ui, lang::current().jobs_heading()));
     if vm.jobs.is_empty() {
-        empty_state(ui, "Nenhum trabalho de impressão.", "");
+        empty_state(ui, lang::current().no_jobs(), "");
     }
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         for (i, j) in vm.jobs.iter().enumerate() {
             let sel = vm.selected_job == Some(i);
             if list_item(ui, sel, Some(job_lamp(j)), &j.title, j.state.label())
-                .on_hover_text(format!("Id no Arquivo: {}", j.id))
+                .on_hover_text(lang::current().archive_id(&j.id))
                 .clicked()
                 && !sel
             {
@@ -442,19 +435,19 @@ pub fn job_list(ui: &mut Ui, vm: &PrinterViewModel, events: &mut Vec<CenterEvent
 }
 
 fn options_text(o: &RenderOptions) -> String {
+    let t = lang::current();
     let ink = if o.model.is_colour() {
-        "colorida".to_string()
+        t.ink_colour().to_string()
     } else {
         ink_label(o.ink).to_lowercase()
     };
-    format!(
-        "{}, {}, fita {}, {}, {}/{}",
+    t.job_options(
         o.model.name(),
         paper_label(o.paper.kind),
-        ribbon_label(o.ribbon).to_lowercase(),
-        ink,
+        &ribbon_label(o.ribbon).to_lowercase(),
+        &ink,
         table_label(o.table),
-        COUNTRIES[usize::from(o.country.min(12))]
+        country_label(o.country),
     )
 }
 
@@ -467,15 +460,10 @@ pub fn archive_tab(
     events: &mut Vec<CenterEvent>,
 ) -> bool {
     let mut show_preview = false;
+    let t = lang::current();
     ui.horizontal(|ui| {
-        heading(ui, "Arquivo de impressões");
-        hint(
-            ui,
-            format!(
-                "{} trabalho(s); nada é apagado sem o seu pedido",
-                vm.jobs.len()
-            ),
-        );
+        heading(ui, t.archive_heading());
+        hint(ui, t.archive_count(vm.jobs.len()));
     });
     ui.separator();
     egui::TopBottomPanel::bottom("archive-detail")
@@ -501,17 +489,20 @@ pub fn archive_tab(
                 .show(ui, |ui| {
                     ui.spacing_mut().interact_size.y = 18.0;
                     let head = archive_row(ui, |ui| {
-                        for h in [
-                            "Título",
-                            "Data",
-                            "Máquina",
-                            "Transporte",
-                            "Páginas",
-                            "Estado",
-                            "Versões",
-                        ] {
+                        for (n, h) in [
+                            t.col_title(),
+                            t.col_date(),
+                            t.col_machine(),
+                            t.col_transport(),
+                            t.col_pages(),
+                            t.col_state(),
+                            t.col_versions(),
+                        ]
+                        .into_iter()
+                        .enumerate()
+                        {
                             ui.horizontal(|ui| {
-                                ui.add_space(if h == "Título" { space::SM } else { 0.0 });
+                                ui.add_space(if n == 0 { space::SM } else { 0.0 });
                                 caption(ui, h);
                             });
                         }
@@ -524,7 +515,7 @@ pub fn archive_tab(
                         let (rect, back) = archive_row(ui, |ui| archive_cells(ui, j));
                         let row = ui
                             .interact(rect, ui.id().with(&j.id), egui::Sense::click())
-                            .on_hover_text(format!("Id no Arquivo: {}", j.id));
+                            .on_hover_text(t.archive_id(&j.id));
                         row.widget_info(|| {
                             let kind = egui::WidgetType::SelectableLabel;
                             egui::WidgetInfo::selected(kind, true, sel, &j.title)
@@ -571,7 +562,7 @@ fn archive_cells(ui: &mut Ui, j: &JobEntry) {
     });
     ui.monospace(&j.started);
     ui.label(if j.slot > 0 || !j.machine.is_empty() {
-        format!("{} (slot {})", j.machine, j.slot)
+        lang::current().machine_slot(&j.machine, j.slot)
     } else {
         "—".into()
     });
@@ -580,7 +571,7 @@ fn archive_cells(ui: &mut Ui, j: &JobEntry) {
     ui.horizontal(|ui| {
         lamp(ui, job_lamp(j), size::LAMP);
         ui.label(match &j.damaged {
-            Some(_) => "danificado",
+            Some(_) => lang::current().damaged(),
             None => j.state.label(),
         });
     });
@@ -594,12 +585,13 @@ fn archive_detail(
     events: &mut Vec<CenterEvent>,
 ) -> bool {
     let mut show_preview = false;
+    let t = lang::current();
     let Some(job) = vm.selected() else {
-        empty_state(ui, "Selecione um trabalho na lista.", "");
+        empty_state(ui, t.select_job(), "");
         return false;
     };
     if let Some(why) = &job.damaged {
-        notice(ui, Level::Error, &format!("Trabalho danificado: {why}"));
+        notice(ui, Level::Error, &t.damaged_job(why));
         delete_button(ui, job, ui_state);
         return false;
     }
@@ -614,33 +606,26 @@ fn archive_detail(
     }
     let edit = ui_state.edit.as_mut().expect("edit buffer just created");
     ui.horizontal(|ui| {
-        ui.label("Título:");
+        ui.label(t.title_label());
         ui.add(field(egui::TextEdit::singleline(&mut edit.title)).desired_width(320.0))
-            .on_hover_text(
-                "Primeira linha impressa e data; edite à vontade. O id do trabalho fica ao lado.",
-            );
+            .on_hover_text(t.title_hint());
         let changed = edit.title.trim() != job.title && !edit.title.trim().is_empty();
-        if button(ui, "Salvar título", changed, "O título não foi alterado.") {
+        if button(ui, t.save_title(), changed, t.title_unchanged()) {
             events.push(CenterEvent::SetTitle {
                 job: job.id.clone(),
                 title: edit.title.trim().to_string(),
             });
         }
-        hint(ui, format!("Id no Arquivo: {}", job.id));
+        hint(ui, t.archive_id(&job.id));
     });
     ui.horizontal(|ui| {
-        ui.label("Nota:");
+        ui.label(t.note_label());
         ui.add(
             field(egui::TextEdit::multiline(&mut edit.note))
                 .desired_rows(2)
                 .desired_width(320.0),
         );
-        if button(
-            ui,
-            "Salvar nota",
-            edit.note != job.note,
-            "A nota não foi alterada.",
-        ) {
+        if button(ui, t.save_note(), edit.note != job.note, t.note_unchanged()) {
             events.push(CenterEvent::SetNote {
                 job: job.id.clone(),
                 note: edit.note.clone(),
@@ -648,22 +633,19 @@ fn archive_detail(
         }
     });
     ui.separator();
-    caption(ui, "Versões");
+    caption(ui, t.versions_heading());
     if job.versions.is_empty() {
-        hint(ui, "Sem versões registradas ainda.");
+        hint(ui, t.no_versions());
     }
     for v in &job.versions {
         ui.horizontal_wrapped(|ui| {
             let cur = vm.shown.job.as_deref() == Some(job.id.as_str()) && vm.shown.version == v.id;
-            ui.label(format!(
-                "v{} — {} — {} página(s) — {}{}",
-                v.id,
-                options_text(&v.options),
-                v.pages,
-                v.created,
-                if cur { " (na prévia)" } else { "" }
-            ));
-            if ui.button("Ver").clicked() {
+            let mut line = t.version_line(v.id, &options_text(&v.options), v.pages, &v.created);
+            if cur {
+                line = format!("{line} {}", t.in_preview());
+            }
+            ui.label(line);
+            if ui.button(t.view()).clicked() {
                 events.push(CenterEvent::SelectVersion {
                     job: job.id.clone(),
                     version: v.id,
@@ -673,12 +655,12 @@ fn archive_detail(
             if action(
                 ui,
                 Icon::PrintSavePdf,
-                "Exportar PDF…",
+                t.export_pdf(),
                 !job.active && v.pages > 0,
                 if job.active {
-                    "O trabalho em andamento ainda não tem versão fechada."
+                    t.job_not_closed()
                 } else {
-                    "Esta versão não tem páginas."
+                    t.version_has_no_pages()
                 },
             ) {
                 ui_state.pdf = Some(PdfForm {
@@ -697,16 +679,13 @@ fn archive_detail(
     }
     for (v, path) in &job.exports {
         if *v == 0 {
-            hint(ui, format!("Bytes brutos salvos: {path}"));
+            hint(ui, t.raw_saved_entry(path));
         } else {
-            hint(ui, format!("PDF salvo (versão {v}): {path}"));
+            hint(ui, t.pdf_saved_entry(*v, path));
         }
     }
     ui.separator();
-    heading(
-        ui,
-        "Reimprimir com outra impressora, papel, fita, cor, tabela ou país (gera uma nova versão)",
-    );
+    heading(ui, t.reprint_heading());
     let base = vm.shown.options.paper.kind;
     let opts = ui_state.reprint.get_or_insert_with(|| {
         let mut o = vm.shown.options;
@@ -737,7 +716,7 @@ fn archive_detail(
             });
         cells.next(ui);
         egui::ComboBox::from_id_salt("reprint-ribbon")
-            .selected_text(format!("Fita {}", ribbon_label(opts.ribbon).to_lowercase()))
+            .selected_text(t.ribbon_named(&ribbon_label(opts.ribbon).to_lowercase()))
             .show_ui(ui, |ui| {
                 for r in ALL_RIBBONS {
                     ui.selectable_value(&mut opts.ribbon, r, ribbon_label(r));
@@ -747,7 +726,7 @@ fn archive_detail(
         ink_combo(ui, "reprint-ink", opts);
         cells.next(ui);
         egui::ComboBox::from_id_salt("reprint-table")
-            .selected_text(format!("Tabela {}", table_label(opts.table)))
+            .selected_text(t.table_named(table_label(opts.table)))
             .show_ui(ui, |ui| {
                 for t in ALL_TABLES {
                     ui.selectable_value(&mut opts.table, t, table_label(t));
@@ -755,34 +734,22 @@ fn archive_detail(
             });
         cells.next(ui);
         egui::ComboBox::from_id_salt("reprint-country")
-            .selected_text(format!(
-                "País {}",
-                COUNTRIES[usize::from(opts.country.min(12))]
-            ))
+            .selected_text(t.country_named(country_label(opts.country)))
             .show_ui(ui, |ui| {
-                for (i, name) in COUNTRIES.iter().enumerate() {
+                for (i, name) in countries().iter().enumerate() {
                     ui.selectable_value(&mut opts.country, i as u8, *name);
                 }
             });
     });
     let ok = !job.active && job.state == JobState::Finished;
-    if action(
-        ui,
-        Icon::PrintReprint,
-        "Reimprimir",
-        ok,
-        "O trabalho em andamento só pode ser reimpresso depois de concluído.",
-    ) {
+    if action(ui, Icon::PrintReprint, t.reprint(), ok, t.reprint_blocked()) {
         events.push(CenterEvent::Reprint {
             job: job.id.clone(),
             options: *opts,
         });
         show_preview = true;
     }
-    hint(ui,
-        "Tabela e país são as chaves da impressora para esta versão (o programa ainda pode trocá-los \
-         por comandos); reimprimir não altera os bytes gravados.",
-    );
+    hint(ui, t.reprint_note());
     ui.separator();
     delete_button(ui, job, ui_state);
     show_preview
@@ -792,9 +759,9 @@ fn delete_button(ui: &mut Ui, job: &JobEntry, ui_state: &mut CenterUi) {
     if danger(
         ui,
         Icon::PrintDelete,
-        "Apagar trabalho…",
+        lang::current().delete_job(),
         !job.active,
-        "O trabalho em andamento não pode ser apagado; use Cancelar trabalho.",
+        lang::current().delete_blocked(),
     ) {
         ui_state.confirm = Some(Confirm::Delete {
             job: job.id.clone(),
@@ -805,26 +772,28 @@ fn delete_button(ui: &mut Ui, job: &JobEntry, ui_state: &mut CenterUi) {
 
 /// Modal-like windows: confirmations and the PDF form. Events carry the confirmed actions.
 pub fn dialogs(ctx: &egui::Context, ui_state: &mut CenterUi, events: &mut Vec<CenterEvent>) {
+    let t = lang::current();
     if let Some(c) = ui_state.confirm.clone() {
-        let (title, text, yes) = match &c {
+        let (id, title, text, yes) = match &c {
             Confirm::Cancel => (
-                "Cancelar o trabalho?",
-                "Cancelar o trabalho em andamento? Ele é fechado na impressora e marcado como cancelado; \
-                 o que já foi impresso continua no Arquivo (nada é apagado)."
-                    .to_string(),
-                "Cancelar trabalho",
+                "cancel-job",
+                t.cancel_job_title(),
+                t.cancel_job_question().to_string(),
+                t.cancel_job(),
             ),
             Confirm::Delete { title, .. } => (
-                "Apagar trabalho?",
-                format!("Apagar \"{title}\" do Arquivo de impressões? Isto não pode ser desfeito."),
-                "Apagar",
+                "delete-job",
+                t.delete_job_ask_title(),
+                t.delete_job_question(title),
+                t.delete(),
             ),
         };
         let buttons = [
-            (ButtonKind::Secondary, "Voltar"),
+            (ButtonKind::Secondary, t.back()),
             (ButtonKind::DestructivePrimary, yes),
         ];
         let answer = Dialog::question(title, Some((Icon::DlgWarning, Tone::Danger)), &buttons)
+            .id(id)
             .show(ctx, |ui| {
                 ui.label(text);
             });
@@ -840,41 +809,42 @@ pub fn dialogs(ctx: &egui::Context, ui_state: &mut CenterUi, events: &mut Vec<Ce
     }
     if let Some(mut f) = ui_state.pdf.clone() {
         let buttons = [
-            (ButtonKind::Secondary, "Cancelar"),
-            (ButtonKind::Primary, "Escolher arquivo…"),
+            (ButtonKind::Secondary, t.cancel()),
+            (ButtonKind::Primary, t.choose_file()),
         ];
-        let answer = Dialog::new("Salvar PDF", &buttons)
+        let answer = Dialog::new(t.save_pdf_window(), &buttons)
+            .id("save-pdf")
             .modal()
             .width(size::DIALOG_MD)
             .show(ctx, |ui| {
-                form_row(ui, "Título:", |ui| {
+                form_row(ui, t.title_label(), |ui| {
                     ui.add(field(egui::TextEdit::singleline(&mut f.title)).desired_width(280.0));
                 });
-                form_row(ui, "Nota:", |ui| {
+                form_row(ui, t.note_label(), |ui| {
                     ui.add(
                         field(egui::TextEdit::multiline(&mut f.note))
                             .desired_rows(2)
                             .desired_width(280.0),
                     );
                 });
-                form_row(ui, "Páginas:", |ui| {
-                    radio(ui, &mut f.all, true, &format!("todas ({})", f.pages));
-                    radio(ui, &mut f.all, false, "intervalo");
+                form_row(ui, t.pages_colon(), |ui| {
+                    radio(ui, &mut f.all, true, &t.all_pages(f.pages));
+                    radio(ui, &mut f.all, false, t.page_range());
                 });
                 if !f.all {
                     let max = f.pages.max(1);
                     form_row(ui, "", |ui| {
-                        ui.label("de");
+                        ui.label(t.range_from());
                         ui.add(egui::DragValue::new(&mut f.first).range(1..=max));
-                        ui.label("até");
+                        ui.label(t.range_to());
                         ui.add(egui::DragValue::new(&mut f.last).range(1..=max));
                     });
                     if f.last < f.first {
                         f.last = f.first;
                     }
                 }
-                checkbox(ui, &mut f.cover, "Incluir folha de rosto (capa)");
-                hint(ui, "Título e nota também ficam no Arquivo de impressões.");
+                checkbox(ui, &mut f.cover, t.include_cover());
+                hint(ui, t.title_note_kept());
             });
         if answer == Answer::Button(1) {
             events.push(CenterEvent::ExportPdf(PdfRequest {
@@ -951,6 +921,7 @@ mod tests {
 
     #[test]
     fn the_setup_bar_and_status_bar_name_the_chosen_printer() {
+        lang::isolate_thread(lang::Lang::Pt);
         for model in ALL_MODELS {
             let mut vm = demo_view_model(1);
             vm.setup.options.model = model;
@@ -967,6 +938,7 @@ mod tests {
 
     #[test]
     fn a_version_is_described_with_its_printer() {
+        lang::isolate_thread(lang::Lang::Pt);
         let mut o = RenderOptions {
             ink: InkColor::Blue,
             ..RenderOptions::default()

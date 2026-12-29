@@ -1,15 +1,17 @@
 //! Draws every screen of the interface without a window. `UI_SCREENS_OUT=<dir>` also saves them as
-//! PNG, to compare before and after a visual change.
+//! PNG, to compare before and after a visual change. Every screen is drawn in both languages.
 
 mod screens;
 
 use apple2_config::card::{PrinterPaper, PrinterProfile, PrinterSpec};
+use apple2_config::settings::Language;
 use apple2_config::{CardType, Settings, SlotCardSpec};
 use apple2_rust_shell::actions::Action;
 use apple2_rust_shell::app::window_size;
 use apple2_rust_shell::backend::{DriveActivity, DriveStatus};
 use apple2_rust_shell::emu::EmuStatus;
 use apple2_rust_shell::help::HelpViewer;
+use apple2_rust_shell::lang::{self, Lang};
 use apple2_rust_shell::printer_model::{
     CenterEvent, JobState, Message, PrinterViewModel, VersionEntry,
 };
@@ -112,8 +114,29 @@ impl Main {
     }
 }
 
-fn themes() -> [(Theme, &'static str); 2] {
-    [(Theme::Dark, "dark"), (Theme::Light, "light")]
+/// Every theme in every language. The language is this thread's alone, so the tests that run at
+/// the same time do not change it for one another.
+fn themes() -> impl Iterator<Item = (Theme, &'static str)> {
+    [(Lang::En, "en"), (Lang::Pt, "pt")]
+        .into_iter()
+        .flat_map(|(language, name)| {
+            [(Theme::Dark, "dark"), (Theme::Light, "light")]
+                .into_iter()
+                .map(move |(theme, t)| {
+                    lang::isolate_thread(language);
+                    (theme, &*format!("{name}-{t}").leak())
+                })
+        })
+}
+
+/// The default settings, with the preference that gives the language of this thread.
+fn defaults() -> Settings {
+    let mut s = Settings::default();
+    s.misc.language = match lang::current() {
+        Lang::En => Language::English,
+        Lang::Pt => Language::Portuguese,
+    };
+    s
 }
 
 #[test]
@@ -130,7 +153,7 @@ fn main_window() {
             ([640.0, 360.0], 2.0, "200"),
         ] {
             let mut host = Host::new(window, ppp, theme);
-            let mut m = Main::new(&Settings::default());
+            let mut m = Main::new(&defaults());
             m.ui.printer_available = true;
             m.shot(&mut host, &format!("main-{s}-{t}"));
             let key = if window[1] < 700.0 {
@@ -147,15 +170,15 @@ fn main_window() {
             assert!(host.has_text(disk) && host.has_text("D2"));
         }
         let mut host = Host::new(SIZE, 1.0, theme);
-        let mut m = Main::new(&Settings::default());
+        let mut m = Main::new(&defaults());
         m.status.paused = true;
         m.status.speed_label = "2.5x".into();
         m.status.drives[1] = DriveStatus::default();
-        m.ui.message = "State saved: SaveState.aws.yaml".into();
+        m.ui.message = lang::current().state_saved(&"SaveState.aws.yaml");
         m.ui.mouse.usable = true;
         m.ui.mouse.over_screen = true;
         m.shot(&mut host, &format!("main-paused-{t}"));
-        assert!(host.has_text("PAUSED"));
+        assert!(host.has_text(lang::current().paused()));
 
         let mut host = Host::new(SIZE, 1.0, theme);
         m.fullscreen = true;
@@ -163,10 +186,10 @@ fn main_window() {
         m.status.full_speed = true;
         m.ui.message.clear();
         m.shot(&mut host, &format!("fullscreen-{t}"));
-        assert!(host.has_text("MAX SPEED"));
+        assert!(host.has_text(lang::current().max_speed()));
 
         let mut host = Host::new(SIZE, 1.0, theme);
-        let mut m = Main::new(&Settings::default());
+        let mut m = Main::new(&defaults());
         m.status.debugger_active = true;
         let mut grid = apple2_debugger::Grid::new((0, 0, 0), (200, 200, 200));
         for (i, c) in "300:LDA #$41  ; debugger".chars().enumerate() {
@@ -174,7 +197,7 @@ fn main_window() {
         }
         apple2_rust_shell::debug_view::render_grid(&grid, true, &mut m.frame);
         m.shot(&mut host, &format!("debugger-{t}"));
-        assert!(host.has_text("DEBUGGER"));
+        assert!(host.has_text(lang::current().debugger()));
     }
 }
 
@@ -182,7 +205,7 @@ fn main_window() {
 #[test]
 fn the_apple_screen_is_untouched() {
     let mut host = Host::new([1229.0, 802.0], 1.0, Theme::Dark);
-    let mut m = Main::new(&Settings::default());
+    let mut m = Main::new(&defaults());
     m.ui.integer_scale = true;
     m.settle(&mut host);
     let r = m.ui.screen_rect.unwrap();
@@ -237,14 +260,15 @@ fn settings_pages() {
         for page in ["Configuration", "Input", "Sound", "Slots", "Advanced"] {
             for (window, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
                 let mut host = Host::new(window, ppp, theme);
-                let set = Settings::default();
+                let set = defaults();
                 let mut m = Main::new(&set);
                 m.ui.settings.open_at(&set, page);
                 m.shot(
                     &mut host,
                     &format!("settings-{}{s}-{t}", page.to_lowercase()),
                 );
-                for b in ["OK", "Cancel", "Apply"] {
+                let l = lang::current();
+                for b in [l.ok_button(), l.cancel(), l.apply()] {
                     let (_, r) = host.texts().into_iter().find(|(x, _)| x == b).unwrap();
                     assert!(
                         r.max.y < window[1] && r.max.x < window[0],
@@ -256,11 +280,34 @@ fn settings_pages() {
     }
 }
 
+/// The end of the Configuration page, where the Theme and Language choices are.
+#[test]
+fn settings_interface_section() {
+    for (theme, t) in themes() {
+        for (window, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
+            let mut host = Host::new(window, ppp, theme);
+            let set = defaults();
+            let mut m = Main::new(&set);
+            m.ui.settings.open_at(&set, "Configuration");
+            m.settle(&mut host);
+            let wheel = egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -5000.0),
+                modifiers: egui::Modifiers::NONE,
+            };
+            let over = egui::Event::PointerMoved(egui::pos2(window[0] / 2.0, window[1] / 2.0));
+            host.frame(vec![over, wheel], |c| m.draw(c));
+            m.shot(&mut host, &format!("settings-interface{s}-{t}"));
+            assert!(host.has_text(lang::current().language_label()), "{s} {t}");
+        }
+    }
+}
+
 #[test]
 fn card_dialogs() {
     for (theme, t) in themes() {
         for (name, card) in all_cards() {
-            let mut set = Settings::default();
+            let mut set = defaults();
             set.slots.0[2] = card;
             let mut host = Host::new(SIZE, 1.0, theme);
             let mut m = Main::new(&set);
@@ -269,12 +316,12 @@ fn card_dialogs() {
             let ok = host
                 .texts()
                 .into_iter()
-                .rfind(|(x, _)| x == "OK")
+                .rfind(|(x, _)| x == lang::current().ok_button())
                 .unwrap()
                 .1;
             assert!(ok.max.y < SIZE[1], "{name}: OK at {ok:?}");
         }
-        let mut set = Settings::default();
+        let mut set = defaults();
         set.aux.card = SlotCardSpec::new(CardType::RamWorksIII);
         let mut host = Host::new(SIZE, 1.0, theme);
         let mut m = Main::new(&set);
@@ -287,15 +334,16 @@ fn card_dialogs() {
 fn questions_and_notices() {
     for (theme, t) in themes() {
         let mut host = Host::new(SIZE, 1.0, theme);
-        let set = Settings::default();
+        let set = defaults();
         let mut m = Main::new(&set);
         m.ui.request_reboot(true);
         m.shot(&mut host, &format!("confirm-reboot-{t}"));
-        host.click("Cancel", |c| m.draw(c));
+        let l = lang::current();
+        host.click(l.cancel(), |c| m.draw(c));
         assert!(!m.ui.confirm_reboot && m.events.is_empty());
         m.ui.request_reboot(true);
         m.settle(&mut host);
-        host.click("Reboot", |c| m.draw(c));
+        host.click(l.reboot_title(), |c| m.draw(c));
         assert!(matches!(m.events.as_slice(), [UiEvent::RebootConfirmed]));
 
         m.ui.benchmark_running = true;
@@ -304,50 +352,50 @@ fn questions_and_notices() {
         m.ui.benchmark_report =
             Some("Pure Video FPS:\t61 hires, 60 text\nPure CPU MHz:\t312.5 (video off)".into());
         m.shot(&mut host, &format!("benchmark-report-{t}"));
-        host.click("OK", |c| m.draw(c));
+        host.click(l.ok_button(), |c| m.draw(c));
         assert!(m.ui.benchmark_report.is_none());
 
         m.ui.settings.open_at(&set, "slots");
         m.settle(&mut host);
-        host.click("Reset to default", |c| m.draw(c));
+        host.click(l.reset_default(), |c| m.draw(c));
         m.shot(&mut host, &format!("confirm-reset-slots-{t}"));
 
         m.ui.settings.open_at(&set, "advanced");
         m.ui.settings.draft.machine.no_slot_clock = false;
         m.settle(&mut host);
-        host.click("OK", |c| m.draw(c));
+        host.click(l.ok_button(), |c| m.draw(c));
         m.shot(&mut host, &format!("confirm-restart-{t}"));
         m.events.clear();
-        host.click("Save state first...", |c| m.draw(c));
+        host.click(l.save_state_first(), |c| m.draw(c));
         let saving = [UiEvent::Action(Action::SaveState)];
         assert_eq!(format!("{:?}", m.events), format!("{saving:?}"));
         m.events.clear();
         m.ui.settings.save_finished(false); // cancelled
         m.settle(&mut host);
-        assert!(host.has_text("Restart needed") && m.events.is_empty());
-        host.click("Save state first...", |c| m.draw(c));
+        assert!(host.has_text(l.switch_title()) && m.events.is_empty());
+        host.click(l.save_state_first(), |c| m.draw(c));
         m.events.clear();
-        m.ui.show_notice("Save state failed: disk full".into(), true);
+        m.ui.show_notice(l.save_state_failed(&"disk full"), true);
         m.shot(&mut host, &format!("save-first-error-{t}"));
-        host.click("OK", |c| m.draw(c));
+        host.click(l.ok_button(), |c| m.draw(c));
         m.settle(&mut host);
-        assert!(host.has_text("Restart needed") && m.events.is_empty());
-        host.click("Save state first...", |c| m.draw(c));
+        assert!(host.has_text(l.switch_title()) && m.events.is_empty());
+        host.click(l.save_state_first(), |c| m.draw(c));
         m.events.clear();
-        m.ui.show_notice("State saved: Save-State-AppleRust.star".into(), false);
+        m.ui.show_notice(l.state_saved(&"Save-State-AppleRust.star"), false);
         m.settle(&mut host);
         assert!(matches!(m.events.as_slice(), [UiEvent::Apply(_)]));
-        assert!(!host.has_text("Restart needed"));
+        assert!(!host.has_text(l.switch_title()));
 
         let mut host = Host::new(SIZE, 1.0, theme);
         let mut m = Main::new(&set);
-        m.ui.show_notice("State saved: Save-State-AppleRust.star".into(), false);
+        m.ui.show_notice(l.state_saved(&"Save-State-AppleRust.star"), false);
         m.shot(&mut host, &format!("state-saved-{t}"));
-        m.ui.show_notice("Load state failed: bad header".into(), true);
+        m.ui.show_notice(l.load_state_failed(&"bad header"), true);
         m.shot(&mut host, &format!("state-error-{t}"));
-        host.click("OK", |c| m.draw(c));
+        host.click(l.ok_button(), |c| m.draw(c));
         m.settle(&mut host);
-        assert!(!host.has_text("Load state failed: bad header"));
+        assert!(!host.has_text(&l.load_state_failed(&"bad header")));
 
         let mut host = Host::new(SIZE, 1.0, theme);
         let mut m = Main::new(&set);
@@ -355,7 +403,7 @@ fn questions_and_notices() {
         m.ui.settings.open_at(&set, "slots");
         m.ui.settings.draft.slots.0[3] = SlotCardSpec::new(CardType::Ssc);
         m.settle(&mut host);
-        host.click("OK", |c| m.draw(c));
+        host.click(l.ok_button(), |c| m.draw(c));
         m.shot(&mut host, &format!("settings-error-{t}"));
         assert!(m.ui.settings.open);
     }
@@ -364,7 +412,7 @@ fn questions_and_notices() {
 #[test]
 fn tab_reaches_the_interface_only_inside_a_dialog() {
     let mut host = Host::new(SIZE, 1.0, Theme::Dark);
-    let set = Settings::default();
+    let set = defaults();
     let mut m = Main::new(&set);
     let focused = |h: &Host| h.ctx.memory(|m| m.focused());
     m.settle(&mut host);
@@ -396,7 +444,7 @@ fn tab_reaches_the_interface_only_inside_a_dialog() {
 /// The picture of docs/manual/imagens/impressora/opcoes-placa.png, cut to the dialog.
 #[test]
 fn manual_printer_card() {
-    let mut set = Settings::default();
+    let mut set = defaults();
     set.slots.0[1] = SlotCardSpec::GenericPrinter(PrinterSpec {
         model: PrinterProfile::Jx80,
         paper: PrinterPaper::Letter,
@@ -406,19 +454,19 @@ fn manual_printer_card() {
     let mut m = Main::new(&set);
     m.ui.settings.open_at(&set, "slots:1");
     m.shot(&mut host, "manual-printer-card");
-    assert!(host.has_text("OK"));
+    assert!(host.has_text(lang::current().ok_button()));
 }
 
 #[test]
 fn disk_menu() {
     for (theme, t) in themes() {
-        let mut set = Settings::default();
+        let mut set = defaults();
         set.slots.0[7] = SlotCardSpec::new(CardType::GenericHdd);
         let mut host = Host::new(SIZE, 1.0, theme);
         let mut m = Main::new(&set);
         m.ui.drive_menu = Some(0);
         m.shot(&mut host, &format!("disk-menu-{t}"));
-        host.click("Create new disk...", |c| m.draw(c));
+        host.click(lang::current().create_disk_button(), |c| m.draw(c));
         m.shot(&mut host, &format!("disk-create-{t}"));
         m.status.drives[1].image = None;
         m.ui.drive_menu = Some(1);
@@ -431,7 +479,7 @@ fn help_window() {
     for (theme, t) in themes() {
         for (window, ppp, s) in [(SIZE, 1.0, ""), ([640.0, 360.0], 2.0, "-200")] {
             let mut host = Host::new(window, ppp, theme);
-            let mut m = Main::new(&Settings::default());
+            let mut m = Main::new(&defaults());
             m.help.toggle();
             m.shot(&mut host, &format!("help{s}-{t}"));
             host.key(Key::Escape, |c| m.draw(c));
@@ -476,11 +524,11 @@ impl Printer {
         assert_eq!(job.state, JobState::Finished);
         vm.messages = vec![
             Message {
-                text: "PDF salvo em /home/user/Trabalho 1.pdf".into(),
+                text: lang::current().pdf_saved(&"/home/user/Trabalho 1.pdf", 3),
                 error: false,
             },
             Message {
-                text: "Não foi possível gravar o trabalho 3: disco cheio".into(),
+                text: lang::current().storage_error("disk full"),
                 error: true,
             },
         ];
@@ -513,13 +561,14 @@ fn printer_center() {
         let mut host = Host::new(size, 1.0, theme);
         let mut p = Printer::demo();
         p.shot(&mut host, &format!("printer-preview-{t}"));
-        host.click("Salvar PDF…", |c| p.draw(c));
+        let l = lang::current();
+        host.click(l.save_pdf(), |c| p.draw(c));
         p.shot(&mut host, &format!("printer-pdf-{t}"));
-        host.click("Cancelar", |c| p.draw(c));
+        host.click(l.cancel(), |c| p.draw(c));
         assert!(p.ui.pdf.is_none());
-        host.click("Cancelar trabalho", |c| p.draw(c));
+        host.click(l.cancel_job(), |c| p.draw(c));
         p.shot(&mut host, &format!("printer-confirm-{t}"));
-        host.click("Voltar", |c| p.draw(c));
+        host.click(l.back(), |c| p.draw(c));
         assert!(p.ui.confirm.is_none() && p.events.is_empty());
 
         p.ui.tab = Tab::Archive;

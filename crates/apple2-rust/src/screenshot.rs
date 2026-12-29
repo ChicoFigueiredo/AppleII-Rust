@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 pub fn save_png(path: &Path, frame: &Frame) -> Result<(), String> {
     if frame.width == 0 || frame.height == 0 {
-        return Err("no frame to save".into());
+        return Err(crate::lang::current().no_frame().into());
     }
     image::save_buffer(
         path,

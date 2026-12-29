@@ -6,6 +6,7 @@ use crate::backend::DriveStatus;
 use crate::disk_ui::DiskUi;
 use crate::emu::EmuStatus;
 use crate::icons::{self, Icon};
+use crate::lang;
 use crate::machines_dialog::MachinesDialog;
 use crate::settings::SettingsDialog;
 use crate::theme::widgets::{
@@ -14,6 +15,7 @@ use crate::theme::widgets::{
 use crate::theme::{fixed, font, palette, size, space};
 use crate::toolbar::{self, Button};
 use crate::video::Frame;
+use apple2_config::settings::Language;
 use apple2_config::Settings;
 use egui::{Color32, Context, Rect, TextureHandle, TextureOptions};
 use std::time::{Duration, Instant};
@@ -72,6 +74,8 @@ pub struct UiState {
     pub disk: DiskUi,
     /// The settings in force (for the disk menu's hard disk section).
     applied: Settings,
+    /// The preference last put in force by [`UiState::follow_language`].
+    language: Language,
     pub show_toolbar: bool,
     pub integer_scale: bool,
     /// Where the Apple screen was drawn last frame (for mouse-as-joystick mapping).
@@ -120,6 +124,7 @@ impl UiState {
             machines: MachinesDialog::default(),
             disk: DiskUi::default(),
             applied: settings.clone(),
+            language: settings.misc.language,
             show_toolbar: true,
             integer_scale: false,
             screen_rect: None,
@@ -154,6 +159,7 @@ impl UiState {
     }
 
     pub fn draw(&mut self, ctx: &Context, status: &EmuStatus, fullscreen: bool) -> Vec<UiEvent> {
+        self.follow_language();
         let mut ev = Vec::new();
         if fullscreen || !self.show_toolbar {
             self.drive_rects = [None; 2];
@@ -210,6 +216,20 @@ impl UiState {
             }
         }
         ev
+    }
+
+    /// Puts in force the language of the settings, or the one being tried in the open
+    /// Configuration. Only a change of preference does it: who set the language otherwise
+    /// (start-up, tests) keeps it.
+    fn follow_language(&mut self) {
+        let pref = match self.settings.open {
+            true => self.settings.draft.misc.language,
+            false => self.applied.misc.language,
+        };
+        if pref != self.language {
+            self.language = pref;
+            lang::apply(pref);
+        }
     }
 
     /// The column of keys. In a short window they shrink to the icon, and then scroll.
@@ -302,7 +322,8 @@ impl UiState {
             };
             segment(ui, |ui| {
                 if let Some(i) = icons::image(ui.ctx(), icon, size::SMALL_ICON) {
-                    ui.add(i.tint(color)).on_hover_text("Caps Lock");
+                    ui.add(i.tint(color))
+                        .on_hover_text(lang::current().caps_lock());
                 }
                 caption(ui, "Caps");
             });
@@ -325,7 +346,7 @@ impl UiState {
             .on_hover_text(text);
         }
         if status.underruns > 0 {
-            let text = format!("audio underruns: {}", status.underruns);
+            let text = lang::current().audio_underruns(status.underruns);
             segment(ui, |ui| ui.colored_label(p.warn, text));
         }
         if !self.message.is_empty() {
@@ -352,8 +373,8 @@ impl UiState {
             _ => None,
         };
         let label = match b {
-            Button::Run if status.paused => "Run (paused)",
-            _ => b.label(),
+            Button::Run if status.paused => lang::current().run_paused(),
+            _ => b.tip(),
         };
         let printing = self.printer_activity.is_active(Instant::now());
         let lamp = match (b, drive) {
@@ -414,12 +435,13 @@ impl UiState {
         };
         if *error {
             let icon = Some((Icon::DlgError, Tone::Danger));
-            let answer = Dialog::question("State file", icon, &[(ButtonKind::Primary, "OK")]).show(
-                ctx,
-                |ui| {
+            let t = lang::current();
+            let ok = [(ButtonKind::Primary, t.ok_button())];
+            let answer = Dialog::question(t.state_file_title(), icon, &ok)
+                .id("state-file")
+                .show(ctx, |ui| {
                     ui.label(text);
-                },
-            );
+                });
             if answer != Answer::Open {
                 self.notice = None;
             }
@@ -457,14 +479,16 @@ impl UiState {
         if !self.confirm_reboot {
             return;
         }
+        let t = lang::current();
         let buttons = [
-            (ButtonKind::Secondary, "Cancel"),
-            (ButtonKind::DestructivePrimary, "Reboot"),
+            (ButtonKind::Secondary, t.cancel()),
+            (ButtonKind::DestructivePrimary, t.reboot_title()),
         ];
         let icon = Some((Icon::DlgQuestion, Tone::Danger));
-        match Dialog::question("Reboot the Apple II?", icon, &buttons).show(ctx, |ui| {
-            ui.label("Are you sure you want to reboot?\n(All data will be lost!)");
-            hint(ui, "You can skip this dialog by unchecking \"Confirm reboot\" in the Configuration dialog.");
+        let question = Dialog::question(t.reboot_window_title(), icon, &buttons).id("reboot");
+        match question.show(ctx, |ui| {
+            ui.label(t.reboot_question());
+            hint(ui, t.reboot_hint());
         }) {
             Answer::Open => {}
             Answer::Button(1) => {
@@ -476,17 +500,23 @@ impl UiState {
     }
 
     fn benchmark_window(&mut self, ctx: &Context) {
+        let t = lang::current();
         if self.benchmark_running {
-            Dialog::new("Benchmarks", &[]).modal().show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label("Running the benchmark (about 7 seconds)...");
+            Dialog::new(t.benchmarks_title(), &[])
+                .id("benchmark-running")
+                .modal()
+                .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(t.benchmark_running());
+                    });
                 });
-            });
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
         if let Some(text) = &self.benchmark_report {
-            let answer = Dialog::new("Benchmarks", &[(ButtonKind::Primary, "OK")])
+            let ok = [(ButtonKind::Primary, t.ok_button())];
+            let answer = Dialog::new(t.benchmarks_title(), &ok)
+                .id("benchmark-report")
                 .modal()
                 .show(ctx, |ui| {
                     ui.monospace(text);
@@ -550,7 +580,7 @@ fn drive_status(ui: &mut egui::Ui, n: usize, d: &DriveStatus, sector: Option<u8>
         ui.add(i);
     }
     let Some(image) = &d.image else {
-        ui.label(small_data("empty").color(muted));
+        ui.label(small_data(lang::current().drive_no_image()).color(muted));
         return;
     };
     let sector = sector.map_or("??".to_string(), |s| format!("{s:02}"));

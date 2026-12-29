@@ -6,6 +6,7 @@
 //! and the RAM cards that live in the core's [`MachineConfig`] (Language Card, Saturn, 80-column
 //! and RamWorks aux cards) yield no slot card.
 
+use crate::lang;
 use apple2_audio::ay8910::AyType;
 use apple2_audio::ssi263::SsiType;
 use apple2_audio::{AudioBus, MockingboardCard, SamCard, Sockets, Variant};
@@ -217,9 +218,7 @@ pub fn ssc_backend(
             return Box::new(port);
         }
         #[cfg(not(feature = "serialport"))]
-        warnings.push(format!(
-            "SSC: serial port '{serial_port}' needs the `serialport` feature; using loopback"
-        ));
+        warnings.push(lang::current().warn_serial_feature(serial_port));
     }
     let _ = (support_dcd, &warnings);
     Box::new(LoopbackSerial::new().0)
@@ -232,9 +231,7 @@ pub fn network_backend(interface: &str, warnings: &mut Vec<String>) -> Box<dyn N
         #[cfg(feature = "pcap")]
         return Box::new(apple2_hostio::pcap_backend::PcapNetwork::open(interface));
         #[cfg(not(feature = "pcap"))]
-        warnings.push(format!(
-            "Uthernet: interface '{interface}' needs the `pcap` feature; no network attached"
-        ));
+        warnings.push(lang::current().warn_pcap_feature(interface));
     }
     let _ = &warnings;
     Box::new(NullNetwork)
@@ -286,11 +283,8 @@ pub fn build_card(
                 }
                 if let Some(path) = &drive.image {
                     if let Err(e) = c.insert_path(d, path, drive.write_protect) {
-                        warnings.push(format!(
-                            "slot {slot} drive {}: {}: {e:?}",
-                            d + 1,
-                            path.display()
-                        ));
+                        let e = format!("{e:?}");
+                        warnings.push(lang::current().warn_drive(slot, d + 1, &path.display(), &e));
                     }
                 }
             }
@@ -330,11 +324,8 @@ pub fn build_card(
             for (u, path) in images.iter().enumerate() {
                 if let Some(path) = path {
                     if let Err(e) = c.insert_path(u, path) {
-                        warnings.push(format!(
-                            "slot {slot} hard disk {}: {}: {e:?}",
-                            u + 1,
-                            path.display()
-                        ));
+                        let e = format!("{e:?}");
+                        warnings.push(lang::current().warn_hdd(slot, u + 1, &path.display(), &e));
                     }
                 }
             }
@@ -375,16 +366,14 @@ pub fn build_card(
         SlotCardSpec::BreakpointCard => Some(Box::new(apple2_cards::BreakpointCard::new())),
         SlotCardSpec::Module { id, options } => {
             let Some(module) = apple2_cardkit::find(id) else {
-                warnings.push(format!(
-                    "slot {slot}: unknown card module '{id}', slot left empty"
-                ));
+                warnings.push(lang::current().warn_unknown_module(slot, id));
                 return None;
             };
             let roms = apple2_config::modules::module_roms(module, slot, options);
             warnings.extend(roms.warnings);
             module
                 .create(slot, s.machine.model, options, &roms.replaced, warnings)
-                .map_err(|e| warnings.push(format!("slot {slot}: {e}")))
+                .map_err(|e| warnings.push(lang::current().warn_slot(slot, &e)))
                 .ok()
         }
     }
@@ -409,7 +398,7 @@ pub fn snes_max_card(
                     c.set_alt_map(n, map);
                     c.set_alt_controller(n, true);
                 }
-                Err(e) => warnings.push(format!("Error with yaml file: {}\n{e}", path.display())),
+                Err(e) => warnings.push(lang::current().warn_yaml(&path.display(), &e)),
             }
         }
     }
@@ -502,11 +491,7 @@ pub fn check_slots(s: &Settings) -> (Vec<String>, [bool; 8]) {
                 ignored[n] = true;
             }
             if !rest.is_empty() {
-                warnings.push(format!(
-                    "{} can be plugged in only one slot: kept in slot {first}, slots {} left empty (as AppleWin)",
-                    name_of(ty),
-                    list(rest)
-                ));
+                warnings.push(lang::current().warn_kept_one(&name_of(ty), *first, &list(rest)));
             }
         }
     }
@@ -514,20 +499,12 @@ pub fn check_slots(s: &Settings) -> (Vec<String>, [bool; 8]) {
     for ty in unique(Unique::Dialog) {
         let at = slots_of(ty);
         if at.len() > 1 {
-            warnings.push(format!(
-                "{} is in several slots ({}); AppleWin's slot dialog would refuse this",
-                name_of(ty),
-                list(&at)
-            ));
+            warnings.push(lang::current().warn_several(&name_of(ty), &list(&at)));
         }
     }
     let (u1, u2) = (slots_of(CardType::Uthernet), slots_of(CardType::Uthernet2));
     if !u1.is_empty() && !u2.is_empty() {
-        warnings.push(format!(
-            "Uthernet (slot {}) and Uthernet II (slot {}) together: AppleWin's slot dialog would refuse this",
-            list(&u1),
-            list(&u2)
-        ));
+        warnings.push(lang::current().warn_uthernets(&list(&u1), &list(&u2)));
     }
     let slot0 = types[0];
     let ok0 = if s.machine.model.is_apple2() {
@@ -539,17 +516,12 @@ pub fn check_slots(s: &Settings) -> (Vec<String>, [bool; 8]) {
         matches!(slot0, CardType::Empty | CardType::LanguageCardIIe)
     };
     if !ok0 {
-        warnings.push(format!(
-            "Slot 0: {slot0:?} is not valid in slot 0 of this model and was ignored"
-        ));
+        warnings.push(lang::current().warn_slot0(&format!("{slot0:?}")));
     }
     for ty in [CardType::LanguageCard, CardType::LanguageCardIIe] {
         let at = slots_of(ty);
         if !at.is_empty() {
-            warnings.push(format!(
-                "Slot {}: {ty:?} only works in slot 0 and was ignored",
-                list(&at)
-            ));
+            warnings.push(lang::current().warn_only_slot0(&list(&at), &format!("{ty:?}")));
         }
     }
     (warnings, ignored)
@@ -578,7 +550,7 @@ pub fn build_machine_report(
         }
         if let Some(card) = build_card(spec, slot as u8, &env, &mut warnings) {
             if !m.insert_card(slot as u8, card) {
-                warnings.push(format!("slot {slot}: card not accepted"));
+                warnings.push(lang::current().warn_not_accepted(slot as u8));
             }
         }
     }

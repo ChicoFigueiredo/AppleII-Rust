@@ -439,6 +439,7 @@ impl MachinesDialog {
         ];
         let errors = self.errors.clone();
         let answer = Dialog::new(lang.machines_title(), &buttons)
+            .id("machines")
             .fixed(SIZE)
             .errors(&errors)
             .show(ctx, |ui| {
@@ -833,7 +834,8 @@ impl MachinesDialog {
                     (ButtonKind::Primary, lang.ok()),
                 ];
                 let mut entered = false;
-                let answer = Dialog::question(title, None, &buttons).show(ctx, |ui| {
+                let dialog = Dialog::question(title, None, &buttons).id("machine-name");
+                let answer = dialog.show(ctx, |ui| {
                     ui.label(lang.machine_name_label());
                     let r = ui.add(
                         crate::theme::widgets::field(egui::TextEdit::singleline(&mut text))
@@ -876,10 +878,11 @@ impl MachinesDialog {
                     (ButtonKind::DestructivePrimary, lang.machine_delete()),
                 ];
                 let icon = Some((Icon::DlgQuestion, Tone::Danger));
-                let answer =
-                    Dialog::question(lang.delete_machine_title(), icon, &buttons).show(ctx, |ui| {
-                        ui.label(lang.delete_machine_question(&name));
-                    });
+                let dialog = Dialog::question(lang.delete_machine_title(), icon, &buttons)
+                    .id("machine-delete");
+                let answer = dialog.show(ctx, |ui| {
+                    ui.label(lang.delete_machine_question(&name));
+                });
                 match answer {
                     Answer::Open => self.question = Some(Question::Delete),
                     Answer::Button(1) => self.delete(),
@@ -894,6 +897,7 @@ impl MachinesDialog {
                 ];
                 let icon = Some((Icon::DlgWarning, Tone::Warning));
                 let answer = Dialog::question(lang.switch_title(), icon, &buttons)
+                    .id("machine-switch")
                     .left(1)
                     .show(ctx, |ui| match &switch {
                         Some(_) => {

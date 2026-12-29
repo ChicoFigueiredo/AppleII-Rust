@@ -29,12 +29,12 @@ use winit::window::{Window, WindowId};
 
 use crate::gfx::{Gfx, GpuShared};
 use crate::icons::{self, Icon};
+use crate::lang::{self, Lang};
 use crate::printer_panels::{self as panels, CenterUi, Tab};
 use crate::theme::widgets::{empty_state, hint, icon_button, tab};
 use crate::theme::{self, palette, size, space};
 use apple2_config::settings::ThemeChoice;
 
-pub const TITLE: &str = "Central de Impressoras — apple2-rust";
 pub const MIN_ZOOM: f32 = 0.25;
 pub const MAX_ZOOM: f32 = 4.0;
 /// 100% zoom shows one inch as this many points.
@@ -533,9 +533,10 @@ pub fn draw_center(
             panels::action_bar(ui, vm, ui_state, events);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
+                let text = lang::current();
                 for (t, name) in [
-                    (Tab::Preview, "Visualização"),
-                    (Tab::Archive, "Arquivo de impressões"),
+                    (Tab::Preview, text.tab_preview()),
+                    (Tab::Archive, text.tab_archive()),
                 ] {
                     if tab(ui, ui_state.tab == t, name).clicked() {
                         ui_state.tab = t;
@@ -576,6 +577,7 @@ fn draw_preview(
     vm: &PrinterViewModel,
     count: usize,
 ) {
+    let t = lang::current();
     ui.horizontal_wrapped(|ui| {
         let nav = |ui: &mut egui::Ui, icon: Icon, enabled: bool, tip: &str| {
             ui.add_enabled_ui(enabled, |ui| icon_button(ui, icon, ""))
@@ -584,25 +586,25 @@ fn draw_preview(
                 .clicked()
         };
         let (back, forward) = (preview.page > 0, preview.page + 1 < count);
-        if nav(ui, Icon::NavFirst, back, "Primeira página (Home)") {
+        if nav(ui, Icon::NavFirst, back, t.first_page()) {
             preview.first();
         }
-        if nav(ui, Icon::NavPrev, back, "Página anterior (Page Up)") {
+        if nav(ui, Icon::NavPrev, back, t.prev_page()) {
             preview.prev();
         }
         ui.label(if count == 0 {
             "—".to_string()
         } else {
-            format!("Página {} de {}", preview.page + 1, count)
+            t.page_of(preview.page + 1, count)
         });
-        if nav(ui, Icon::NavNext, forward, "Próxima página (Page Down)") {
+        if nav(ui, Icon::NavNext, forward, t.next_page()) {
             preview.next(count);
         }
-        if nav(ui, Icon::NavLast, forward, "Última página (End)") {
+        if nav(ui, Icon::NavLast, forward, t.last_page()) {
             preview.last(count);
         }
         ui.separator();
-        if nav(ui, Icon::ZoomOut, true, "Reduzir (Ctrl+-)") {
+        if nav(ui, Icon::ZoomOut, true, t.zoom_out()) {
             preview.zoom_out();
         }
         let mut pct = (preview.zoom * 100.0).round();
@@ -616,19 +618,19 @@ fn draw_preview(
         {
             preview.set_zoom(pct / 100.0);
         }
-        if nav(ui, Icon::ZoomIn, true, "Ampliar (Ctrl++)") {
+        if nav(ui, Icon::ZoomIn, true, t.zoom_in()) {
             preview.zoom_in();
         }
         let fit = icons::image(ctx, Icon::FitWidth, size::SMALL_ICON)
             .map(|i| i.tint(ui.visuals().text_color()));
-        let fit = egui::Button::opt_image_and_text(fit, Some("Ajustar à largura".into()))
+        let fit = egui::Button::opt_image_and_text(fit, Some(t.fit_width().into()))
             .selected(preview.fit_width);
         if ui.add(fit).clicked() {
             preview.fit_width = !preview.fit_width;
         }
         if vm.shown.loading {
             ui.separator();
-            hint(ui, "lendo do Arquivo…");
+            hint(ui, t.reading_archive());
         }
     });
     // Page navigation / zoom keys act on this window only (and not while typing in a field).
@@ -665,7 +667,7 @@ fn draw_preview(
     }
     let diags = &vm.document().diagnostics;
     if !diags.is_empty() {
-        egui::CollapsingHeader::new(format!("Diagnósticos ({})", diags.len()))
+        egui::CollapsingHeader::new(t.diagnostics(diags.len()))
             .id_salt("printer-diagnostics")
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
@@ -679,7 +681,7 @@ fn draw_preview(
     }
     ui.separator();
     let Some(page) = vm.document().pages.get(preview.page) else {
-        empty_state(ui, "Nenhuma página para mostrar.", "");
+        empty_state(ui, t.no_pages(), "");
         return;
     };
     let page_w_in = page.width as f32 / PER_INCH as f32;
@@ -733,6 +735,8 @@ struct Native {
     egui_ctx: Context,
     window: Arc<Window>,
     cache: PreviewCache,
+    /// The language of the window's title.
+    titled: Lang,
 }
 
 #[derive(Default)]
@@ -833,7 +837,7 @@ impl PrinterWindow {
             return Ok(false);
         }
         let mut attrs = Window::default_attributes()
-            .with_title(TITLE)
+            .with_title(lang::current().center_title())
             .with_window_icon(icon)
             .with_active(!auto);
         attrs = match self.placement {
@@ -865,6 +869,7 @@ impl PrinterWindow {
             egui_ctx,
             window,
             cache: PreviewCache::default(),
+            titled: lang::current(),
         });
         self.opened_auto = auto;
         self.limiter.request();
@@ -904,6 +909,10 @@ impl PrinterWindow {
             return;
         };
         theme::choose(&n.egui_ctx, self.theme);
+        if n.titled != lang::current() {
+            n.titled = lang::current();
+            n.window.set_title(n.titled.center_title());
+        }
         let input = n.egui_state.take_egui_input(&n.window);
         let vid = input.viewport_id;
         let preview = &mut self.preview;

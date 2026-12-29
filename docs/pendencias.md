@@ -1,6 +1,6 @@
 # Pendências
 
-Estado em 28/12/2026, na `main`, com a impressora virtual, e na candidata `0.2.0-rc.1` refeita a partir dela. As diferenças em relação ao AppleWin que o usuário percebe estão em [manual/12-diferencas-em-relacao-ao-applewin.md](manual/12-diferencas-em-relacao-ao-applewin.md). A lista completa de FAIL, BLOCKED e UNVERIFIED, com a causa de cada um, está em [conformance/gaps-and-known-limitations.md](conformance/gaps-and-known-limitations.md); o panorama, em [conformance/relatorio-final.md](conformance/relatorio-final.md). Aqui ficam só as pendências técnicas.
+Estado em 29/12/2026, na `main`, depois da 0.3.0-alpha.1 (marco de desenvolvimento, sem pacotes publicados) e do que está em "Não lançado" no [CHANGELOG](../CHANGELOG.md). Os números de conformidade abaixo são os da medição descrita no [relatório final](conformance/relatorio-final.md). As diferenças em relação ao AppleWin que o usuário percebe estão em [manual/12-diferencas-em-relacao-ao-applewin.md](manual/12-diferencas-em-relacao-ao-applewin.md). A lista completa de FAIL, BLOCKED e UNVERIFIED, com a causa de cada um, está em [conformance/gaps-and-known-limitations.md](conformance/gaps-and-known-limitations.md); o panorama, em [conformance/relatorio-final.md](conformance/relatorio-final.md). Aqui ficam só as pendências técnicas.
 
 ## Defeitos conhecidos (FAIL)
 
@@ -13,6 +13,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 ## Não executado (BLOCKED)
 
+- Janela com a interface nova (0.3.0-alpha.1 em diante, inclusive a tela Máquinas): não testada no Windows nem no macOS.
 - macOS: tudo. Windows: DPI por monitor, áudio, gamepad, SmartScreen e GPU real (a suíte, o console e o pacote passaram numa VM Windows 11 em 28/12/2026). Roteiros em [conformance/manual-tests/plataformas.md](conformance/manual-tests/plataformas.md).
 - Hardware físico: gamepad, captura de mouse, som audível, serial real, pcap/Npcap, impressora, teclado regional. Roteiros em [conformance/manual-tests/](conformance/manual-tests/).
 - `release.yml`: os passos novos (SBOM, licenças, SHA256SUMS) nunca rodaram em CI. A CI só roda por ordem do dono.
@@ -21,7 +22,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 ## Impressora virtual
 
 - Feito: LX-310 e JX-80, Print Shop e dBase II aceitos, cartão inteiro em um Trabalho (#110), hora local no título, disco cheio no Windows (#112).
-- Falta: perfis FX-80 e MX-80 (#102), ImageWriter II pela serial (#103), colagem no CP/M (#109), aceite com AppleWorks (sem disco, #104) e o T-025, com a tela cheia e a Central em dois monitores ([roteiro](conformance/manual-tests/impressora.md)).
+- Falta: perfis FX-80 e MX-80 (#102), ImageWriter II pela serial (#103), aceite com AppleWorks (sem disco, #104) e o T-025, com a tela cheia e a Central em dois monitores ([roteiro](conformance/manual-tests/impressora.md)).
 - As histórias #83 a #101 estão implementadas e continuam abertas até o aceite final do dono.
 
 ## Verificação que falta
@@ -32,8 +33,15 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 - Z80 comparado só com vetores de terceiros; o CP/M no sistema não foi comparado com o AppleWin.
 - Uma revisão independente do conjunto (G3) ainda não existe; a nota do [relatório final](conformance/relatorio-final.md) é autoavaliação.
 
+## 0.3.0: o que falta
+
+- #116: Módulos de Carta. Falta o CA-05, medir o desempenho com a máquina ociosa (o cenário `cpu` oscilou de -10% a 0% com a máquina carregada). O épico #113 continua aberto.
+- Idiomas (#125): falta traduzir o manual da Ajuda para o inglês, os avisos do spool da impressora e os detalhes de erro que vêm dos outros crates.
+
 ## Cartas e emulação
 
+- The Mill: o 6502 roda em velocidade plena enquanto o 6809 roda; o Pascal Speedup Kit não foi testado ([cartas/the-mill.md](cartas/the-mill.md)).
+- AD8088: a DMA não rouba ciclos do Apple II; vários programas do disco do MS-DOS não foram testados ([cartas/ad8088.md](cartas/ad8088.md)).
 - ThunderClock Plus: emulado na biblioteca, sem tipo de carta para escolher na configuração (o AppleWin também não o oferece).
 - Uthernet II: PPPoE, SPI e interrupções não existem (modos sem suporte falham fechados), como no AppleWin.
 - Z80: a SoftCard não liga as linhas de interrupção, como no AppleWin.

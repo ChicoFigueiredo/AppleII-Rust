@@ -6,6 +6,7 @@
 //! the inline spans `**bold**`, `` `code` `` and `[text](url)` (the link target is dropped).
 //! [`parse`], [`toc`] and [`search`] are pure and unit-tested; [`HelpViewer`] is the egui part.
 
+use crate::lang::{self, Lang};
 use crate::theme::widgets::{caption, field, hint, keycap, list_item, title_bar};
 use crate::theme::{font, palette, radius, size, space};
 use egui::text::{LayoutJob, TextFormat};
@@ -429,7 +430,8 @@ impl HelpViewer {
         }
         let mut open = true;
         let room = ctx.available_rect().shrink(space::LG).size();
-        egui::Window::new("Ajuda")
+        let t = lang::current();
+        egui::Window::new(t.tool_help())
             .id(egui::Id::new("help"))
             .title_bar(false)
             .frame(egui::Frame::window(&ctx.style()).inner_margin(0.0))
@@ -442,7 +444,7 @@ impl HelpViewer {
                 // the panels do not count as contents, and the window follows its contents
                 ui.set_min_size(ui.available_size());
                 let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
-                open = !title_bar(ui, None, "Ajuda", "Manual do AppleII-Rust".into());
+                open = !title_bar(ui, None, t.tool_help(), t.manual_title().into());
                 ui.spacing_mut().item_spacing.y = gap;
                 egui::SidePanel::left("help_index")
                     .resizable(false)
@@ -465,7 +467,7 @@ impl HelpViewer {
         egui::Frame::new().inner_margin(space::MD).show(ui, |ui| {
             ui.add(
                 field(egui::TextEdit::singleline(&mut self.query))
-                    .hint_text("Buscar no manual...")
+                    .hint_text(lang::current().search_manual())
                     .desired_width(f32::INFINITY),
             );
         });
@@ -494,7 +496,7 @@ impl HelpViewer {
                 let hits = search(&self.docs, &self.query, 60);
                 ui.horizontal(|ui| {
                     ui.add_space(space::MD);
-                    hint(ui, format!("{} resultado(s)", hits.len()));
+                    hint(ui, lang::current().search_results(hits.len()));
                 });
                 ui.add_space(space::XS);
                 for h in hits {
@@ -516,6 +518,11 @@ impl HelpViewer {
         let Some(doc) = self.docs.get(self.page) else {
             return;
         };
+        // Shown in Portuguese only: say so to who reads the interface in English.
+        if lang::current() == Lang::En {
+            hint(ui, lang::current().manual_untranslated());
+            ui.add_space(space::SM);
+        }
         let target = self.scroll_to.take();
         ScrollArea::vertical()
             .id_salt(("help_body", self.page))

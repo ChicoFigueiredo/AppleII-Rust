@@ -3,6 +3,7 @@
 use super::model::{self, ModelChoice};
 use super::{Confirm, Page, SettingsDialog, Sub, AUX};
 use crate::icons::{self, Icon};
+use crate::lang;
 use crate::theme::widgets::{
     badge, caption, checkbox, field, form_row, hint, icon_button, keycap, notice, radio, section,
     slider, Level,
@@ -10,42 +11,56 @@ use crate::theme::widgets::{
 use crate::theme::{font, palette, size, space};
 use crate::ui::UiEvent;
 use apple2_config::settings::{
-    CloneKeyboard, DongleType, Joystick0Kind, Joystick1Kind, ThemeChoice, VideoType,
+    CloneKeyboard, DongleType, Joystick0Kind, Joystick1Kind, Language, ThemeChoice, VideoType,
 };
 use apple2_config::CardType;
 use egui::Ui;
 use std::path::PathBuf;
 
 /// "Video" drop-down (AppleWin `g_aVideoChoices`).
-pub const VIDEO_TYPES: [(VideoType, &str); 9] = [
-    (VideoType::MonoCustom, "Monochrome (Custom)"),
-    (VideoType::ColorIdealized, "Color (Composite Idealized)"),
-    (VideoType::ColorVideocardRgb, "Color (RGB Card/Monitor)"),
-    (VideoType::ColorMonitorNtsc, "Color (Composite Monitor)"),
-    (VideoType::ColorTv, "Color TV"),
-    (VideoType::MonoTv, "B&W TV"),
-    (VideoType::MonoAmber, "Monochrome (Amber)"),
-    (VideoType::MonoGreen, "Monochrome (Green)"),
-    (VideoType::MonoWhite, "Monochrome (White)"),
-];
+pub fn video_types() -> [(VideoType, &'static str); 9] {
+    let t = lang::current();
+    [
+        (VideoType::MonoCustom, t.video_mono_custom()),
+        (VideoType::ColorIdealized, t.video_color_idealized()),
+        (VideoType::ColorVideocardRgb, t.video_color_rgb()),
+        (VideoType::ColorMonitorNtsc, t.video_color_monitor()),
+        (VideoType::ColorTv, t.video_color_tv()),
+        (VideoType::MonoTv, t.video_mono_tv()),
+        (VideoType::MonoAmber, t.video_mono_amber()),
+        (VideoType::MonoGreen, t.video_mono_green()),
+        (VideoType::MonoWhite, t.video_mono_white()),
+    ]
+}
 
 /// "Theme" drop-down of the interface.
-pub const THEMES: [(ThemeChoice, &str); 3] = [
-    (ThemeChoice::Dark, "Dark"),
-    (ThemeChoice::Light, "Light"),
-    (ThemeChoice::System, "Follow system"),
-];
+fn themes() -> [(ThemeChoice, &'static str); 3] {
+    let t = lang::current();
+    [
+        (ThemeChoice::Dark, t.theme_dark()),
+        (ThemeChoice::Light, t.theme_light()),
+        (ThemeChoice::System, t.theme_system()),
+    ]
+}
 
-/// "Game I/O Connector" drop-down (PageAdvanced.cpp:48).
-pub const DONGLES: [(DongleType, &str); 7] = [
-    (DongleType::Empty, "Empty"),
-    (DongleType::SdsSpeedStar, "SDS DataKey - SpeedStar"),
-    (DongleType::Codewriter, "Cortechs Corp - CodeWriter"),
-    (DongleType::Robocom500, "Robocom Ltd - Robo 500"),
-    (DongleType::Robocom1000, "Robocom Ltd - Robo 1000"),
-    (DongleType::Robocom1500, "Robocom Ltd - Robo 1500, CAD-2P"),
-    (DongleType::HaydenCompiler, "Hayden - Applesoft Compiler"),
-];
+/// "Language" drop-down of the interface.
+fn languages() -> [(Language, &'static str); 3] {
+    let t = lang::current();
+    [Language::System, Language::Portuguese, Language::English].map(|l| (l, t.language_name(l)))
+}
+
+/// "Game I/O Connector" drop-down (PageAdvanced.cpp:48): product names.
+fn dongles() -> [(DongleType, &'static str); 7] {
+    [
+        (DongleType::Empty, lang::current().dongle_empty()),
+        (DongleType::SdsSpeedStar, "SDS DataKey - SpeedStar"),
+        (DongleType::Codewriter, "Cortechs Corp - CodeWriter"),
+        (DongleType::Robocom500, "Robocom Ltd - Robo 500"),
+        (DongleType::Robocom1000, "Robocom Ltd - Robo 1000"),
+        (DongleType::Robocom1500, "Robocom Ltd - Robo 1500, CAD-2P"),
+        (DongleType::HaydenCompiler, "Hayden - Applesoft Compiler"),
+    ]
+}
 
 pub fn label_of<T: PartialEq + Copy>(items: &[(T, &'static str)], v: T) -> &'static str {
     items.iter().find(|(t, _)| *t == v).map_or("?", |(_, n)| *n)
@@ -75,7 +90,7 @@ fn speed_scale(ui: &mut Ui, width: f32) {
         (10, "1.0"),
         (20, "2.0"),
         (30, "3.0"),
-        (model::SPEED_MAX, "Fastest"),
+        (model::SPEED_MAX, lang::current().fastest()),
     ] {
         let x = rail.min + rail.span() * (tenths - model::SPEED_MIN) as f32 / span;
         ui.painter().text(
@@ -150,20 +165,20 @@ pub fn path_row(
         .add(
             field(egui::TextEdit::singleline(&mut text))
                 .desired_width((ui.available_width() - BROWSE_AND_CLEAR).max(120.0))
-                .hint_text("(none)"),
+                .hint_text(lang::current().none()),
         )
         .changed()
     {
         *path = (!text.is_empty()).then(|| PathBuf::from(&text));
         changed = true;
     }
-    if icon_button(ui, Icon::Folder, "Browse...").clicked() {
+    if icon_button(ui, Icon::Folder, lang::current().browse()).clicked() {
         if let Some(p) = browse_file(title, filter) {
             *path = Some(p);
             changed = true;
         }
     }
-    if path.is_some() && ui.button("Clear").clicked() {
+    if path.is_some() && ui.button(lang::current().clear()).clicked() {
         *path = None;
         changed = true;
     }
@@ -208,13 +223,13 @@ impl SlotRow<'_> {
                 .inner;
             let options = ui
                 .add_enabled_ui(enabled && model::has_options(self.current), |ui| {
-                    icon_button(ui, Icon::Setup, "Options...")
+                    icon_button(ui, Icon::Setup, lang::current().options_button())
                 })
                 .inner
-                .on_disabled_hover_text("This card has no options.")
+                .on_disabled_hover_text(lang::current().no_options_short())
                 .clicked();
             if self.changed {
-                badge(ui, "Changed");
+                badge(ui, lang::current().changed_badge());
             }
             (picked.then_some(card), options)
         })
@@ -251,7 +266,10 @@ impl SettingsDialog {
     // ---- Configuration -------------------------------------------------------------------
 
     fn page_configuration(&mut self, ui: &mut Ui, integer_scale: &mut bool, ev: &mut Vec<UiEvent>) {
-        form_row(ui, "Model:", |ui| {
+        let t = lang::current();
+        // on a narrow window the checkbox goes under the model, or it would widen the page
+        let narrow = ui.available_width() < 480.0;
+        form_row(ui, t.model_label(), |ui| {
             let mut choice = ModelChoice::of(self.draft.machine.model);
             let items: Vec<(ModelChoice, &'static str)> =
                 ModelChoice::ALL.iter().map(|c| (*c, c.label())).collect();
@@ -259,19 +277,26 @@ impl SettingsDialog {
                 let m = model::model_for_choice(choice, self.draft.machine.model);
                 model::set_model(&mut self.draft, m);
             }
-            checkbox(ui, &mut self.draft.misc.confirm_reboot, "Confirm reboot");
+            if !narrow {
+                checkbox(ui, &mut self.draft.misc.confirm_reboot, t.confirm_reboot());
+            }
         });
-        form_row(ui, "Master volume", |ui| {
+        if narrow {
+            form_row(ui, "", |ui| {
+                checkbox(ui, &mut self.draft.misc.confirm_reboot, t.confirm_reboot());
+            });
+        }
+        form_row(ui, t.master_volume(), |ui| {
             self.volume_slider(ui, ev);
         });
 
-        section(ui, "Video", |ui| {
-            form_row(ui, "Mode:", |ui| {
-                combo(ui, "videotype", &VIDEO_TYPES, &mut self.draft.video.mode);
+        section(ui, t.video_group(), |ui| {
+            form_row(ui, t.video_mode(), |ui| {
+                combo(ui, "videotype", &video_types(), &mut self.draft.video.mode);
             });
             let mono = self.draft.video.mode == VideoType::MonoCustom;
-            only_if(ui, mono, "Only for Monochrome (Custom).", |ui| {
-                form_row(ui, "Monochrome color...", |ui| {
+            only_if(ui, mono, t.only_mono_custom(), |ui| {
+                form_row(ui, t.monochrome_color(), |ui| {
                     let mut c = model::rgb_to_array(self.draft.video.monochrome_rgb);
                     if ui.color_edit_button_srgb(&mut c).changed() {
                         self.draft.video.monochrome_rgb = model::array_to_rgb(c);
@@ -285,19 +310,16 @@ impl SettingsDialog {
             check_columns(
                 ui,
                 [
-                    (&mut video.half_scanlines, "50% scan lines"),
-                    (&mut video.vertical_blend, "Vertical blend"),
-                    (&mut hz50, "50Hz video"),
-                    (
-                        &mut video.show_disk_leds,
-                        "Show Disk II status in the toolbar",
-                    ),
+                    (&mut video.half_scanlines, t.scan_lines()),
+                    (&mut video.vertical_blend, t.vertical_blend()),
+                    (&mut hz50, t.video_50hz()),
+                    (&mut video.show_disk_leds, t.show_disk_status()),
                 ],
             );
             checkbox(
                 ui,
                 &mut video.fullscreen_show_subunit_status,
-                "Full-screen: show drive/keyboard status",
+                t.fullscreen_status(),
             );
             if hz50 != was {
                 self.draft.machine.refresh_rate = if hz50 {
@@ -308,8 +330,8 @@ impl SettingsDialog {
             }
         });
 
-        section(ui, "Window and full screen", |ui| {
-            form_row(ui, "Window scale", |ui| {
+        section(ui, t.window_group(), |ui| {
+            form_row(ui, t.window_scale(), |ui| {
                 // the number takes the rest of the row
                 ui.spacing_mut().slider_width = ui.available_width() - 56.0;
                 slider(
@@ -321,46 +343,30 @@ impl SettingsDialog {
             check_columns(
                 ui,
                 [
-                    (integer_scale, "Integer scaling"),
-                    (&mut video.fullscreen, "Start in full-screen mode"),
-                    (
-                        &mut video.fullscreen_best_resolution,
-                        "Full-screen: best resolution",
-                    ),
-                    (&mut video.multi_monitor, "Full-screen across all monitors"),
-                    (
-                        &mut video.alt_enter_toggles_fullscreen,
-                        "Alt+Enter toggles full-screen",
-                    ),
+                    (integer_scale, t.integer_scaling()),
+                    (&mut video.fullscreen, t.start_fullscreen()),
+                    (&mut video.fullscreen_best_resolution, t.fullscreen_best()),
+                    (&mut video.multi_monitor, t.multi_monitor()),
+                    (&mut video.alt_enter_toggles_fullscreen, t.alt_enter()),
                 ],
             );
         });
 
-        section(ui, "Emulation Speed Control", |ui| {
+        section(ui, t.speed_group(), |ui| {
             checkbox(
                 ui,
                 &mut self.draft.storage.enhance_disk_speed,
-                "Enhanced floppy disk access speed (all drives)",
+                t.enhanced_disk(),
             );
             checkbox(
                 ui,
                 &mut self.draft.keyboard.scroll_lock_toggle,
-                "Scroll Lock acts as toggle for full-speed CPU",
+                t.scroll_lock_toggle(),
             );
-            radio(
-                ui,
-                &mut self.speed.authentic,
-                true,
-                "Use authentic machine speed",
-            );
-            radio(
-                ui,
-                &mut self.speed.authentic,
-                false,
-                "Select custom speed (in MHz)",
-            );
+            radio(ui, &mut self.speed.authentic, true, t.speed_authentic());
+            radio(ui, &mut self.speed.authentic, false, t.speed_custom());
             let width = ui.available_width() - 96.0;
-            only_if(ui, !self.speed.authentic, "Only at a custom speed.", |ui| {
+            only_if(ui, !self.speed.authentic, t.only_custom_speed(), |ui| {
                 ui.spacing_mut().slider_width = width;
                 slider(
                     ui,
@@ -379,13 +385,16 @@ impl SettingsDialog {
             speed_scale(ui, width);
         });
 
-        section(ui, "Interface", |ui| {
-            form_row(ui, "Theme:", |ui| {
-                combo(ui, "theme", &THEMES, &mut self.draft.ui.theme);
+        section(ui, t.interface_group(), |ui| {
+            form_row(ui, t.theme_label(), |ui| {
+                combo(ui, "theme", &themes(), &mut self.draft.ui.theme);
+            });
+            form_row(ui, t.language_label(), |ui| {
+                combo(ui, "language", &languages(), &mut self.draft.misc.language);
             });
         });
 
-        if ui.button("Reset all to default").clicked() {
+        if ui.button(t.reset_all()).clicked() {
             self.confirm = Some(Confirm::ResetAll);
         }
     }
@@ -393,8 +402,9 @@ impl SettingsDialog {
     // ---- Input ---------------------------------------------------------------------------
 
     fn page_input(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
+        let t = lang::current();
         let mouse_card = model::has_mouse_card(&self.draft);
-        section(ui, "Joystick Control", |ui| {
+        section(ui, t.joystick_group(), |ui| {
             let j0: Vec<(Joystick0Kind, &'static str)> =
                 model::joystick0_choices(self.draft.joystick.joystick1, mouse_card)
                     .into_iter()
@@ -405,15 +415,15 @@ impl SettingsDialog {
                     .into_iter()
                     .map(|k| (k, model::joystick1_label(k)))
                     .collect();
-            form_row(ui, "Joystick 1:", |ui| {
+            form_row(ui, t.joystick1(), |ui| {
                 combo(ui, "joy0", &j0, &mut self.draft.joystick.joystick0);
             });
-            form_row(ui, "Joystick 2:", |ui| {
+            form_row(ui, t.joystick2(), |ui| {
                 combo(ui, "joy1", &j1, &mut self.draft.joystick.joystick1);
             });
-            form_row(ui, "X-trim:", |ui| {
+            form_row(ui, t.x_trim(), |ui| {
                 ui.add(egui::DragValue::new(&mut self.draft.joystick.pdl_x_trim).range(-128..=127));
-                ui.label("Y-trim:");
+                ui.label(t.y_trim());
                 ui.add(egui::DragValue::new(&mut self.draft.joystick.pdl_y_trim).range(-128..=127));
             });
             let cursors = model::cursor_control_enabled(&self.draft);
@@ -426,50 +436,42 @@ impl SettingsDialog {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.vertical(|ui| {
                     ui.set_width(width - ui.spacing().item_spacing.x);
-                    let why = "Only when a joystick uses the cursor keys.";
+                    let why = t.only_cursor_joystick();
                     only_if(ui, cursors, why, |ui| {
-                        checkbox(
-                            ui,
-                            &mut joystick.cursor_control,
-                            "Allow cursor keys to be read from keyboard",
-                        )
+                        checkbox(ui, &mut joystick.cursor_control, t.cursor_keys())
                     });
-                    checkbox(ui, &mut autofire, "Auto-fire (all 3 buttons)");
-                    checkbox(ui, &mut joystick.shift_key_mod, "SHIFT key mod");
+                    checkbox(ui, &mut autofire, t.autofire());
+                    checkbox(ui, &mut joystick.shift_key_mod, t.shift_key_mod());
                 });
                 ui.vertical(|ui| {
-                    checkbox(ui, &mut joystick.swap_buttons, "Swap 0/1");
-                    let why = "Only when a joystick uses the keyboard.";
+                    checkbox(ui, &mut joystick.swap_buttons, t.swap_buttons());
+                    let why = t.only_keyboard_joystick();
                     only_if(ui, centering, why, |ui| {
-                        checkbox(ui, &mut joystick.centering, "Keyboard auto-centering")
+                        checkbox(ui, &mut joystick.centering, t.auto_centering())
                     });
-                    checkbox(
-                        ui,
-                        &mut joystick.hook_alt_keys,
-                        "Alt keys are joystick buttons 0 and 1",
-                    );
+                    checkbox(ui, &mut joystick.hook_alt_keys, t.alt_keys());
                 });
             });
             if autofire != model::autofire_all(self.draft.joystick.autofire) {
                 model::set_autofire_all(&mut self.draft, autofire);
             }
         });
-        section(ui, "Keyboard", |ui| {
+        section(ui, t.keyboard_group(), |ui| {
             let keyboard = &mut self.draft.keyboard;
             check_columns(
                 ui,
                 [
-                    (&mut keyboard.caps_lock, "Caps Lock on at start"),
-                    (&mut keyboard.altgr_sends_char, "AltGr sends characters"),
+                    (&mut keyboard.caps_lock, t.caps_at_start()),
+                    (&mut keyboard.altgr_sends_char, t.altgr_chars()),
                 ],
             );
             let clone = self.draft.machine.model.is_clone();
-            only_if(ui, clone, "Only for clone models.", |ui| {
-                form_row(ui, "Pravets / TK3000 keyboard:", |ui| {
+            only_if(ui, clone, t.only_clones(), |ui| {
+                form_row(ui, t.clone_keyboard(), |ui| {
                     let items = [
-                        (CloneKeyboard::Auto, "Automatic"),
-                        (CloneKeyboard::Latin, "Latin"),
-                        (CloneKeyboard::Cyrillic, "Cyrillic"),
+                        (CloneKeyboard::Auto, t.automatic()),
+                        (CloneKeyboard::Latin, t.latin()),
+                        (CloneKeyboard::Cyrillic, t.cyrillic()),
                     ];
                     combo(
                         ui,
@@ -480,12 +482,12 @@ impl SettingsDialog {
                 });
             });
         });
-        section(ui, "Clipboard", |ui| {
+        section(ui, t.clipboard_group(), |ui| {
             ui.horizontal(|ui| {
-                if ui.button("Paste from clipboard").clicked() {
+                if ui.button(t.paste_clipboard()).clicked() {
                     ev.push(UiEvent::Paste);
                 }
-                hint(ui, "(Shift+Insert during emulation)");
+                hint(ui, t.paste_shortcut());
             });
         });
     }
@@ -493,36 +495,34 @@ impl SettingsDialog {
     // ---- Sound ---------------------------------------------------------------------------
 
     fn page_sound(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
-        section(ui, "Output", |ui| {
-            form_row(ui, "Speaker / master volume", |ui| {
+        let t = lang::current();
+        section(ui, t.output_group(), |ui| {
+            form_row(ui, t.speaker_volume(), |ui| {
                 self.volume_slider(ui, ev);
             });
-            checkbox(ui, &mut self.draft.sound.disable_sound, "Disable all sound");
+            checkbox(ui, &mut self.draft.sound.disable_sound, t.disable_sound());
             checkbox(
                 ui,
                 &mut self.draft.sound.disable_mockingboard,
-                "Disable Mockingboard, Phasor, MegaAudio and SD Music output",
+                t.disable_mockingboard(),
             );
-            checkbox(
-                ui,
-                &mut self.draft.sound.enable_speech,
-                "Enable speech (SSI263 / SC-01) output",
-            );
+            checkbox(ui, &mut self.draft.sound.enable_speech, t.enable_speech());
         });
-        notice(ui, Level::Info, "Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the \"Options...\" button.");
+        notice(ui, Level::Info, t.sound_cards_note());
     }
 
     // ---- Slots ---------------------------------------------------------------------------
 
     fn page_slots(&mut self, ui: &mut Ui) {
+        let t = lang::current();
         let m = self.draft.machine.model;
         let changes = model::restart_reasons(&self.original, &self.draft).len();
         ui.horizontal(|ui| {
-            caption(ui, "Slots");
+            caption(ui, t.page_slots());
             if changes > 0 {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let warn = palette(ui.visuals()).warn;
-                    let text = format!("{changes} change(s) restart the machine when applied");
+                    let text = t.changes_restart(changes);
                     ui.label(egui::RichText::new(text).small().color(warn));
                     if let Some(i) = icons::image(ui.ctx(), Icon::DlgWarning, size::SMALL_ICON) {
                         ui.add(i.tint(warn));
@@ -535,7 +535,7 @@ impl SettingsDialog {
             for slot in 0..8 {
                 let types = model::current_types(&self.draft);
                 let (picked, options) = SlotRow {
-                    label: &format!("SLOT {slot}"),
+                    label: &t.slot_n(slot),
                     id: &format!("slot{slot}"),
                     choices: model::slot_choices(slot, m, &types),
                     current: types[slot],
@@ -556,7 +556,7 @@ impl SettingsDialog {
                 CardType::Empty
             };
             let (picked, options) = SlotRow {
-                label: "SLOT AUX",
+                label: t.slot_aux(),
                 id: "slotaux",
                 choices,
                 current,
@@ -570,10 +570,10 @@ impl SettingsDialog {
                 self.open_sub(AUX);
             }
         });
-        if ui.button("Reset to default").clicked() {
+        if ui.button(t.reset_default()).clicked() {
             self.confirm = Some(Confirm::ResetSlots);
         }
-        hint(ui, "Changing cards, the model, the CPU or the video refresh rate restarts the emulator when applied.");
+        hint(ui, t.slots_note());
     }
 
     pub(super) fn open_sub(&mut self, slot: usize) {
@@ -593,48 +593,53 @@ impl SettingsDialog {
     // ---- Advanced ------------------------------------------------------------------------
 
     fn page_advanced(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
-        section(ui, "Save State", |ui| {
-            ui.label("Filename:");
+        let t = lang::current();
+        section(ui, t.save_state_group(), |ui| {
+            ui.label(t.filename());
             ui.horizontal(|ui| {
                 path_row(
                     ui,
-                    "Save state file",
+                    t.save_state_file(),
                     &mut self.draft.storage.savestate_filename,
-                    Some(("Save states", &["star", "aws.yaml", "yaml", "json"])),
+                    Some((
+                        t.save_states_filter(),
+                        &["star", "aws.yaml", "yaml", "json"],
+                    )),
                 );
             });
             checkbox(
                 ui,
                 &mut self.draft.storage.save_state_on_exit,
-                "Save state on exit",
+                t.save_on_exit(),
             );
             ui.horizontal(|ui| {
-                if icon_button(ui, Icon::SaveState, "Save state").clicked() {
+                if icon_button(ui, Icon::SaveState, t.save_state()).clicked() {
                     self.state_action(crate::actions::Action::SaveState, ev);
                 }
-                keycap(ui, "F11").on_hover_text("F11 during emulation");
+                keycap(ui, "F11").on_hover_text(t.f11_hint());
                 ui.add_space(space::LG);
-                if icon_button(ui, Icon::LoadState, "Load state").clicked() {
+                if icon_button(ui, Icon::LoadState, t.load_state()).clicked() {
                     self.state_action(crate::actions::Action::LoadState, ev);
                 }
-                keycap(ui, "F12").on_hover_text("F12 during emulation");
+                keycap(ui, "F12").on_hover_text(t.f12_hint());
             });
         });
-        section(ui, "Machine", |ui| self.machine_options(ui));
-        section(ui, "Tools", |ui| {
-            form_row(ui, "CiderPress path:", |ui| {
+        section(ui, t.machine_group(), |ui| self.machine_options(ui));
+        section(ui, t.tools_group(), |ui| {
+            form_row(ui, t.ciderpress_path(), |ui| {
                 let path = &mut self.draft.storage.ciderpress_path;
                 path_row(ui, "CiderPress", path, None);
             });
             self.tool_buttons(ui, ev);
         });
-        section(ui, "Files", |ui| self.file_options(ui));
+        section(ui, t.files_group(), |ui| self.file_options(ui));
     }
 
     fn machine_options(&mut self, ui: &mut Ui) {
+        let t = lang::current();
         let model_now = self.draft.machine.model;
-        only_if(ui, model_now.is_clone(), "Only for clone models.", |ui| {
-            form_row(ui, "Clone:", |ui| {
+        only_if(ui, model_now.is_clone(), t.only_clones(), |ui| {
+            form_row(ui, t.clone_label(), |ui| {
                 let mut cur = model_now;
                 let items: Vec<(apple2_core::Model, &'static str)> = model::CLONES.to_vec();
                 if combo(ui, "clone", &items, &mut cur) {
@@ -646,35 +651,28 @@ impl SettingsDialog {
             model_now,
             apple2_core::Model::Apple2 | apple2_core::Model::Apple2Plus
         );
-        only_if(ui, ii, "Apple ][ and ][+ only.", |ui| {
-            checkbox(
-                ui,
-                &mut self.draft.machine.freeze_f8_rom,
-                "The Freeze's non-autostart F8 rom (Apple ][ or ][+ only)",
-            )
+        only_if(ui, ii, t.only_ii_plus(), |ui| {
+            checkbox(ui, &mut self.draft.machine.freeze_f8_rom, t.freeze_f8())
         });
-        form_row(ui, "Game I/O connector:", |ui| {
-            combo(ui, "gameio", &DONGLES, &mut self.draft.joystick.dongle);
+        form_row(ui, t.game_io(), |ui| {
+            combo(ui, "gameio", &dongles(), &mut self.draft.joystick.dongle);
         });
-        checkbox(ui, &mut self.draft.machine.no_slot_clock, "No-Slot clock");
+        checkbox(ui, &mut self.draft.machine.no_slot_clock, t.no_slot_clock());
     }
 
     fn tool_buttons(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
+        let t = lang::current();
         ui.horizontal(|ui| {
             if ui
-                .button("Benchmark emulator")
-                .on_hover_text(
-                    "Measures video FPS and CPU speed for about 7 seconds on a machine of its own",
-                )
+                .button(t.benchmark_button())
+                .on_hover_text(t.benchmark_hint())
                 .clicked()
             {
                 ev.push(UiEvent::Benchmark);
             }
             if ui
-                .button("Import AppleWin settings...")
-                .on_hover_text(
-                    "Reads an AppleWin .reg export or .ini file into this form; press OK to apply",
-                )
+                .button(t.import_applewin())
+                .on_hover_text(t.import_applewin_hint())
                 .clicked()
             {
                 self.import_settings();
@@ -686,57 +684,65 @@ impl SettingsDialog {
     }
 
     fn file_options(&mut self, ui: &mut Ui) {
-        ui.collapsing("Custom ROMs", |ui| {
-            let rom = Some(("ROM images", &["rom", "bin"][..]));
-            form_row(ui, "System ROM (16K or 12K):", |ui| {
-                path_row(ui, "System ROM", &mut self.draft.machine.custom_rom, rom);
-            });
-            // `[roms]` entry of the selected model: used when no `-rom` file is set above.
-            let m = self.draft.machine.model;
-            if let Some(entry) = self.draft.roms.system_for_mut(m) {
-                let size = m.system_rom().map_or(0, |r| r.len() / 1024);
-                form_row(ui, &format!("System ROM for this model ({size}K):"), |ui| {
-                    path_row(ui, "System ROM for this model", entry, rom);
+        let t = lang::current();
+        egui::CollapsingHeader::new(t.custom_roms())
+            .id_salt("custom-roms")
+            .show(ui, |ui| {
+                let rom = Some((t.rom_images(), &["rom", "bin"][..]));
+                form_row(ui, t.system_rom_sizes(), |ui| {
+                    path_row(ui, t.system_rom(), &mut self.draft.machine.custom_rom, rom);
                 });
-            }
-            form_row(ui, "F8 ROM (2K):", |ui| {
-                path_row(ui, "F8 ROM", &mut self.draft.machine.custom_f8_rom, rom);
+                // `[roms]` entry of the selected model: used when no `-rom` file is set above.
+                let m = self.draft.machine.model;
+                if let Some(entry) = self.draft.roms.system_for_mut(m) {
+                    let size = m.system_rom().map_or(0, |r| r.len() / 1024);
+                    form_row(ui, &t.system_rom_model_size(size), |ui| {
+                        path_row(ui, t.system_rom_model(), entry, rom);
+                    });
+                }
+                form_row(ui, t.f8_rom_label(), |ui| {
+                    path_row(ui, t.f8_rom(), &mut self.draft.machine.custom_f8_rom, rom);
+                });
+                form_row(ui, t.video_rom_label(), |ui| {
+                    path_row(ui, t.video_rom(), &mut self.draft.machine.video_rom, rom);
+                });
+                form_row(ui, t.boot_sector_label(), |ui| {
+                    path_row(
+                        ui,
+                        t.boot_sector(),
+                        &mut self.draft.machine.boot_sector,
+                        None,
+                    );
+                });
+                form_row(ui, t.memory_pattern(), |ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut self.draft.machine.memory_clear_type)
+                            .range(0..=7),
+                    );
+                });
+                hint(ui, t.rom_restart_note());
             });
-            form_row(ui, "Video ROM:", |ui| {
-                path_row(ui, "Video ROM", &mut self.draft.machine.video_rom, rom);
-            });
-            form_row(ui, "Boot sector:", |ui| {
-                path_row(ui, "Boot sector", &mut self.draft.machine.boot_sector, None);
-            });
-            form_row(ui, "Memory power-on pattern:", |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut self.draft.machine.memory_clear_type).range(0..=7),
+        egui::CollapsingHeader::new(t.new_disk_images())
+            .id_salt("new-disk-images")
+            .show(ui, |ui| {
+                ui.label(t.prodos_files_note());
+                checkbox(
+                    ui,
+                    &mut self.draft.storage.new_disk_copy_bitsy_boot,
+                    "BITSY.BOOT",
                 );
+                checkbox(
+                    ui,
+                    &mut self.draft.storage.new_disk_copy_bitsy_bye,
+                    "QUIT.SYSTEM (Bitsy Bye)",
+                );
+                checkbox(
+                    ui,
+                    &mut self.draft.storage.new_disk_copy_basic,
+                    "BASIC.SYSTEM",
+                );
+                checkbox(ui, &mut self.draft.storage.new_disk_copy_prodos, "PRODOS");
             });
-            hint(
-                ui,
-                "ROM and pattern changes restart the emulator when applied.",
-            );
-        });
-        ui.collapsing("New disk images", |ui| {
-            ui.label("Files copied onto new ProDOS disks:");
-            checkbox(
-                ui,
-                &mut self.draft.storage.new_disk_copy_bitsy_boot,
-                "BITSY.BOOT",
-            );
-            checkbox(
-                ui,
-                &mut self.draft.storage.new_disk_copy_bitsy_bye,
-                "QUIT.SYSTEM (Bitsy Bye)",
-            );
-            checkbox(
-                ui,
-                &mut self.draft.storage.new_disk_copy_basic,
-                "BASIC.SYSTEM",
-            );
-            checkbox(ui, &mut self.draft.storage.new_disk_copy_prodos, "PRODOS");
-        });
     }
 
     /// Save/Load State buttons: AppleWin drops pending hardware changes and runs the action, using the
@@ -745,8 +751,8 @@ impl SettingsDialog {
     /// between a live apply and the restart prompt like for any other edit.
     fn import_settings(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Import AppleWin settings")
-            .add_filter("AppleWin settings", &["reg", "ini"])
+            .set_title(lang::current().import_dialog_title())
+            .add_filter(lang::current().applewin_settings_filter(), &["reg", "ini"])
             .pick_file()
         else {
             return;
@@ -755,9 +761,9 @@ impl SettingsDialog {
             Ok(s) => {
                 self.draft = s;
                 self.speed = model::SpeedForm::from_settings(&self.draft);
-                format!("Imported {} - press OK or Apply to use it", path.display())
+                lang::current().imported(&path.display())
             }
-            Err(e) => format!("Cannot import: {e}"),
+            Err(e) => lang::current().cannot_import(&e),
         };
     }
 

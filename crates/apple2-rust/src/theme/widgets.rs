@@ -624,6 +624,8 @@ pub struct Dialog<'a> {
     /// Where a working window first shows up; the middle of the screen by default.
     near: Option<egui::Pos2>,
     modal: bool,
+    /// Identity of the window where the title is translated.
+    id: Option<&'static str>,
 }
 
 impl<'a> Dialog<'a> {
@@ -641,7 +643,14 @@ impl<'a> Dialog<'a> {
             flush: false,
             near: None,
             modal: false,
+            id: None,
         }
+    }
+
+    /// Keeps the window (place, scroll) the same whatever language its title and buttons are in.
+    pub fn id(mut self, id: &'static str) -> Self {
+        self.id = Some(id);
+        self
     }
 
     /// A question, warning or error that has to be answered first.
@@ -699,8 +708,13 @@ impl<'a> Dialog<'a> {
     }
 
     pub fn show(self, ctx: &Context, body: impl FnOnce(&mut Ui)) -> Answer {
-        let labels: Vec<_> = self.buttons.iter().map(|b| b.1).collect();
-        let id = Id::new(("dialog", self.title, labels));
+        let id = match self.id {
+            Some(id) => Id::new(("dialog", id)),
+            None => {
+                let labels: Vec<_> = self.buttons.iter().map(|b| b.1).collect();
+                Id::new(("dialog", self.title, labels))
+            }
+        };
         let pass = ctx.cumulative_pass_nr();
         let opening = ctx
             .data(|d| d.get_temp::<u64>(id))
@@ -876,7 +890,7 @@ fn close_button(ui: &mut Ui) -> Response {
         .line_segment([c.left_top(), c.right_bottom()], stroke);
     ui.painter()
         .line_segment([c.right_top(), c.left_bottom()], stroke);
-    r.on_hover_text("Close (Esc)")
+    r.on_hover_text(crate::lang::current().close_hint())
 }
 
 const OPEN: &str = "theme-dialog-open";

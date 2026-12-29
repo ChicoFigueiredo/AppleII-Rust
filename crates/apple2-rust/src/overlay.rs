@@ -56,15 +56,16 @@ pub fn track_text(d: &DriveStatus) -> String {
 impl Overlay {
     /// `toolbar_visible`: the AppleWin button column (with its LEDs and status bar) is on screen.
     pub fn new(s: &EmuStatus, toolbar_visible: bool, mouse: MouseState) -> Overlay {
+        let t = crate::lang::current();
         let banner = if s.paused {
-            Some("PAUSED")
+            Some(t.paused())
         } else if s.debugger_active {
-            Some("DEBUGGER")
+            Some(t.debugger())
         } else {
             None
         };
         let speed_badge = if s.full_speed {
-            Some("MAX SPEED".to_string())
+            Some(t.max_speed().to_string())
         } else if !s.speed_label.is_empty() && s.speed_label != "1.0x" {
             Some(s.speed_label.clone())
         } else {
@@ -84,8 +85,8 @@ impl Overlay {
                 .collect()
         };
         let mouse_hint = match (mouse.usable, mouse.captured, mouse.over_screen) {
-            (true, true, _) => Some("Ctrl+click to release the mouse"),
-            (true, false, true) => Some("Click to capture the mouse"),
+            (true, true, _) => Some(t.release_mouse()),
+            (true, false, true) => Some(t.capture_mouse()),
             _ => None,
         };
         Overlay {

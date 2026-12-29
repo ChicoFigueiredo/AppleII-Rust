@@ -13,6 +13,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 fn temp_dir(tag: &str) -> PathBuf {
+    // the messages compared here are the Portuguese ones; every test starts by asking for a folder
+    apple2_rust_shell::lang::isolate_thread(apple2_rust_shell::lang::Lang::Pt);
     let d = std::env::temp_dir().join(format!("apple2-rust-center-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();

@@ -95,7 +95,7 @@ impl GamePort {
     pub fn trigger_with(&mut self, now: u64, forced: [Option<u32>; 4]) {
         for (n, end) in self.inactive_cycle.iter_mut().enumerate() {
             if let Some(p) = forced[n] {
-                *end = now + (p as f64 * PDL_CNTR_INTERVAL) as u64 + 1;
+                *end = now.wrapping_add((p as f64 * PDL_CNTR_INTERVAL) as u64 + 1);
                 continue;
             }
             if now < *end {
@@ -105,7 +105,7 @@ impl GamePort {
                 PDL_FULL => PDL_FULL_COUNTS,
                 p => p as f64,
             };
-            *end = now + (counts * PDL_CNTR_INTERVAL) as u64 + 1;
+            *end = now.wrapping_add((counts * PDL_CNTR_INTERVAL) as u64 + 1);
         }
     }
 
