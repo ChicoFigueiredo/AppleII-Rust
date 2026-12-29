@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+mod ad8088;
 mod applicard;
 mod builtin;
 mod module;
