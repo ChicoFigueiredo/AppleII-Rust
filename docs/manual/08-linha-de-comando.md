@@ -145,7 +145,7 @@ Estas opções existem só no AppleII-Rust, não no AppleWin. Servem para testes
 | `--no-audio` | Não abre dispositivo de áudio |
 | `--headless-frames N` | Roda N Quadros sem janela e sai |
 | `--dump-screen arquivo` | Em modo sem janela, salva a tela em PNG |
-| `--dump-text` | Em modo sem janela, imprime a tela de texto |
+| `--dump-text` | Em modo sem janela, imprime a tela de texto (40 ou 80 colunas) |
 | `--type "texto"` | Digita o texto no Apple (`\r` ou `\n` viram Return) |
 | `--type-at-frame N` | Quadro em que `--type` começa (padrão 180) |
 | `--dump-window arquivo` | Com janela: salva o PNG após alguns Quadros e sai |

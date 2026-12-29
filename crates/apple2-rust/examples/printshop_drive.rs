@@ -1,6 +1,7 @@
 //! Scripted headless driver for printer acceptance with period software (issue #104).
 //!
 //! `cargo run --release -p apple2-rust --example printshop_drive -- <script> <outdir>`
+//! (script `-` reads commands from stdin as they arrive and answers `=ok <line>`)
 //!
 //! Boots a //e Enhanced with a Disk II in slot 6 and the Generic Printer in slot 1 (Virtual
 //! printer only), then runs the script, one command per line (`#` starts a comment):
@@ -12,10 +13,14 @@
 //! - `idle <s>`: idle limit of the Virtual printer (default: the factory one); before `boot`;
 //! - `boot`: power cycle;
 //! - `run <frames>`: runs frames; `key <name>`: one key (a character, `RET`, `ESC`, `SPACE`,
-//!   `TAB`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `DEL`, `CTRL-x`), then 6 frames;
-//! - `type <text>`: each character as a key, 6 frames apart;
+//!   `TAB`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `DEL`, `CTRL-x`), then the key gap;
+//! - `type <text>`: each character as a key, one key gap apart;
+//! - `gap <frames>`: key gap (default 6; slow CP/M programs lose keys below about 20);
+//! - `caps on|off`: the Apple Caps Lock (on after power up);
 //! - `insert <drive> <path>`: swaps a disk after boot;
 //! - `drives`: prints drive status (image, track, activity);
+//! - `softcard <slot>`: Z80 SoftCard (CP/M) in that slot; before `boot`;
+//! - `wait <text>`: runs until the text is on the screen (at most 3600 frames);
 //! - `cpu`: prints the CPU registers (debugging aid);
 //! - `peek <hex addr> <len>`: dumps memory;
 //! - `shot <name>`: PNG of the screen in `<outdir>`; `text`: 40/80-column text screen on stdout;
@@ -28,6 +33,7 @@
 use apple2_config::card::{PrinterDestination, PrinterProfile, PrinterSpec, PrinterTransport};
 use apple2_config::{Settings, SlotCardSpec};
 use apple2_core::keyboard::NavKey;
+use apple2_core::text_screen::text_screen;
 use apple2_hostio::capture_channel;
 use apple2_printer::capture::CaptureEvent;
 use apple2_rust_shell::backend::DefaultBackend;
@@ -39,12 +45,25 @@ use std::path::PathBuf;
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
-    let script = std::fs::read_to_string(args.get(1).ok_or("usage: <script> <outdir>")?)
-        .map_err(|e| e.to_string())?;
+    let script = args.get(1).ok_or("usage: <script|-> <outdir>")?;
+    let live = script == "-";
+    let lines: Box<dyn Iterator<Item = String>> = if live {
+        Box::new(std::io::stdin().lines().map_while(Result::ok))
+    } else {
+        let text = std::fs::read_to_string(script).map_err(|e| e.to_string())?;
+        Box::new(
+            text.lines()
+                .map(String::from)
+                .collect::<Vec<_>>()
+                .into_iter(),
+        )
+    };
     let out = PathBuf::from(args.get(2).ok_or("usage: <script> <outdir>")?);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
 
     let mut transport = PrinterTransport::Auto;
+    let mut softcard: Option<usize> = None;
+    let mut gap = 6;
     let mut disks: Vec<(usize, PathBuf)> = Vec::new();
     let mut emu: Option<Emulator> = None;
     let (tx, rx) = capture_channel();
@@ -55,7 +74,10 @@ fn main() -> Result<(), String> {
     let mut idle_limit = PrinterSpec::default().virtual_idle_limit;
     let mut job_bytes = 0usize;
 
-    for (n, line) in script.lines().enumerate() {
+    for (n, line) in lines.enumerate() {
+        if live {
+            println!("=ok {n}"); // everything before this line was carried out
+        }
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -87,6 +109,11 @@ fn main() -> Result<(), String> {
             idle_limit = arg.parse().map_err(|_| at("idle <seconds>"))?;
             continue;
         }
+        if cmd == "softcard" {
+            let slot = arg.parse().ok().filter(|s| (1..=7).contains(s));
+            softcard = Some(slot.ok_or_else(|| at("softcard <1-7>"))?);
+            continue;
+        }
         if cmd == "writable" {
             read_only = arg != "on";
             continue;
@@ -100,6 +127,9 @@ fn main() -> Result<(), String> {
                 model,
                 ..PrinterSpec::default()
             });
+            if let Some(n) = softcard {
+                s.slots.0[n] = SlotCardSpec::Z80;
+            }
             let mut e = Emulator::new(s, Box::new(DefaultBackend), 48_000)?;
             for (d, p) in &disks {
                 e.apply(Command::InsertDisk {
@@ -154,7 +184,7 @@ fn main() -> Result<(), String> {
             "run" => frames(e, arg.parse().map_err(|_| at("run <frames>"))?),
             "key" => {
                 press(e, arg).map_err(|m| at(&m))?;
-                frames(e, 6);
+                frames(e, gap);
             }
             "type" => {
                 for c in arg.chars() {
@@ -167,13 +197,30 @@ fn main() -> Result<(), String> {
                         },
                     )
                     .map_err(|m| at(&m))?;
-                    frames(e, 6);
+                    frames(e, gap);
                 }
             }
             "shot" => save_png(&out.join(format!("{arg}.png")), &e.redraw_now().clone())?,
             "text" => {
-                for l in apple2_core::text_screen::text_screen(&e.machine) {
+                for l in text_screen(&e.machine) {
                     println!("{l}");
+                }
+            }
+            "gap" => {
+                gap = arg.parse().map_err(|_| at("gap <frames>"))?;
+            }
+            "caps" => {
+                e.apply(Command::Key(KeyEvent::CapsLock(arg == "on")));
+            }
+            "wait" => {
+                let mut left = 3600;
+                while !text_screen(&e.machine).iter().any(|l| l.contains(arg)) {
+                    if left == 0 {
+                        println!("TIMEOUT waiting for {arg:?}");
+                        break;
+                    }
+                    left -= 10;
+                    frames(e, 10);
                 }
             }
             "insert" => {
