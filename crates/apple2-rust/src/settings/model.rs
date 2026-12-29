@@ -194,6 +194,64 @@ pub fn slot_choices(slot: usize, model: Model, current: &[CardType; 8]) -> Optio
     Some(v)
 }
 
+/// Every card a screen can name as not installed.
+pub fn all_cards() -> Vec<CardType> {
+    listed(|_| true)
+        .into_iter()
+        .filter(|&c| c != CardType::Empty)
+        .collect()
+}
+
+/// Why a card cannot go in a slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unfit {
+    /// It goes in the auxiliary slot.
+    AuxOnly,
+    /// It goes in an auxiliary slot the model does not have.
+    NoAuxSlot,
+    SlotZeroOnly,
+    NotInSlotZero,
+    /// The //e family has it on the board.
+    BuiltIn,
+    /// Single-instance card, placed in that slot.
+    AlreadyIn(usize),
+    /// Uthernet and Uthernet II exclude each other.
+    Conflicts(CardType, usize),
+}
+
+/// Why [`slot_choices`] would not offer `ty` for `slot`; `None` when it does.
+pub fn unfit(slot: usize, model: Model, current: &[CardType; 8], ty: CardType) -> Option<Unfit> {
+    let slots = ty.module()?.slots;
+    let offered = slot_choices(slot, model, current).is_some_and(|c| c.contains(&ty));
+    if offered && slots.contains(slot) {
+        return None;
+    }
+    if slots == Slots::AUX {
+        return Some(if model.is_apple2() {
+            Unfit::NoAuxSlot
+        } else {
+            Unfit::AuxOnly
+        });
+    }
+    if !slots.contains(slot) {
+        return Some(match slots == Slots::ZERO {
+            true if !model.is_apple2() => Unfit::BuiltIn,
+            true => Unfit::SlotZeroOnly,
+            false => Unfit::NotInSlotZero,
+        });
+    }
+    let elsewhere = |ty: CardType| (1..8).find(|&i| i != slot && current[i] == ty);
+    let rival = match ty {
+        CardType::Uthernet => Some(CardType::Uthernet2),
+        CardType::Uthernet2 => Some(CardType::Uthernet),
+        _ => None,
+    };
+    if let Some((c, n)) = rival.and_then(|r| Some((r, elsewhere(r)?))) {
+        return Some(Unfit::Conflicts(c, n));
+    }
+    elsewhere(ty).map(Unfit::AlreadyIn)
+}
+
 /// `GetCardChoicesForAuxSlot`; only offered on a //e.
 pub fn aux_choices(model: Model) -> Option<Vec<CardType>> {
     (!model.is_apple2()).then(|| listed(|s| s.aux()))

@@ -6,6 +6,7 @@ use crate::backend::DriveStatus;
 use crate::disk_ui::DiskUi;
 use crate::emu::EmuStatus;
 use crate::icons::{self, Icon};
+use crate::machines_dialog::MachinesDialog;
 use crate::settings::SettingsDialog;
 use crate::theme::widgets::{
     badge, caption, hint, notice, ring, Answer, ButtonKind, Dialog, Level, Tone, ToolKey,
@@ -21,7 +22,8 @@ use std::time::{Duration, Instant};
 const NOTICE_TIME: Duration = Duration::from_secs(4);
 
 /// The buttons of the toolbar, by group.
-const KEY_GROUPS: [&[Button]; 6] = [
+const KEY_GROUPS: [&[Button]; 7] = [
+    &[Button::Machines],
     &[Button::Help],
     &[Button::Run],
     &[Button::Drive1, Button::Drive2, Button::Swap],
@@ -55,11 +57,18 @@ pub enum UiEvent {
     Paste,
     /// "Yes" on the reboot confirmation (`Win32Frame::ConfirmReboot`).
     RebootConfirmed,
+    /// Put another saved machine in force (restart). `current`: the running machine was edited
+    /// in the same dialog and takes these settings first.
+    SwitchMachine {
+        id: String,
+        current: Option<Box<Settings>>,
+    },
 }
 
 pub struct UiState {
     texture: Option<TextureHandle>,
     pub settings: SettingsDialog,
+    pub machines: MachinesDialog,
     pub disk: DiskUi,
     /// The settings in force (for the disk menu's hard disk section).
     applied: Settings,
@@ -108,6 +117,7 @@ impl UiState {
         UiState {
             texture: None,
             settings: SettingsDialog::new(settings),
+            machines: MachinesDialog::default(),
             disk: DiskUi::default(),
             applied: settings.clone(),
             show_toolbar: true,
@@ -190,6 +200,7 @@ impl UiState {
             &mut ev,
         );
         self.settings.show(ctx, &mut self.integer_scale, &mut ev);
+        self.machines.show(ctx, &mut ev);
         self.notice_area(ctx);
         self.reboot_window(ctx, &mut ev);
         self.benchmark_window(ctx);
@@ -209,15 +220,26 @@ impl UiState {
         });
         let groups: Vec<_> = groups.into_iter().filter(|g| !g.is_empty()).collect();
         let count = groups.iter().map(Vec::len).sum::<usize>() as f32;
-        let full = count * (size::KEY.y + size::KEY_GAP)
-            + (groups.len() - 1) as f32 * (size::KEY_GROUP_GAP - size::KEY_GAP)
-            + 2.0 * space::SM;
-        let compact = full > ctx.available_rect().height();
-        let (key, margin, [gap, group_gap]) = if compact {
-            (size::KEY_COMPACT, space::XS, size::KEY_GAP_COMPACT)
-        } else {
-            let gaps = [size::KEY_GAP, size::KEY_GROUP_GAP];
-            (size::KEY, space::SM, gaps)
+        let height = |key: f32, margin: f32, [gap, group_gap]: [f32; 2]| {
+            count * (key + gap) + (groups.len() - 1) as f32 * (group_gap - gap) + 2.0 * margin
+        };
+        let room = ctx.available_rect().height();
+        // first the groups move closer, then the keys lose their names
+        let full = [size::KEY_GROUP_GAP, size::KEY_GROUP_GAP_TIGHT]
+            .map(|g| [size::KEY_GAP, g])
+            .into_iter()
+            .find(|&gaps| height(size::KEY.y, space::SM, gaps) <= room);
+        let compact = full.is_none();
+        let (key, margin, [gap, group_gap]) = match full {
+            Some(gaps) => (size::KEY, space::SM, gaps),
+            None => {
+                let gaps = size::KEY_GAP_COMPACT;
+                if height(size::KEY_COMPACT.y, space::XS, gaps) <= room {
+                    (size::KEY_COMPACT, space::XS, gaps)
+                } else {
+                    (size::KEY_COMPACT, space::XS / 2.0, size::KEY_GAP_TIGHT)
+                }
+            }
         };
         egui::SidePanel::left("toolbar")
             .exact_width(size::RAIL_WIDTH)
@@ -347,6 +369,7 @@ impl UiState {
             Button::Run if status.paused => Some(fixed::LAMP_AMBER),
             Button::Debug if status.debugger_active => Some(fixed::LAMP_GREEN),
             Button::Settings if self.settings.open => Some(fixed::LAMP_GREEN),
+            Button::Machines if self.machines.open => Some(fixed::LAMP_GREEN),
             Button::Help if self.help_open => Some(fixed::LAMP_GREEN),
             _ => None,
         };
@@ -381,6 +404,7 @@ impl UiState {
 
     pub fn show_notice(&mut self, text: String, error: bool) {
         self.settings.save_finished(!error);
+        self.machines.save_finished(!error);
         self.notice = Some((text, error, Instant::now()));
     }
 
@@ -479,8 +503,20 @@ impl UiState {
             .set_activity(on, std::time::Instant::now());
     }
 
+    /// The user gave up the save state a restart question asked for.
+    pub fn save_cancelled(&mut self) {
+        self.settings.save_finished(false);
+        self.machines.save_finished(false);
+    }
+
+    /// The settings in force changed outside a dialog.
+    pub fn set_applied(&mut self, settings: &Settings) {
+        self.applied = settings.clone();
+    }
+
     /// F8: opens the Settings dialog on the applied settings, or closes it.
     pub fn toggle_settings(&mut self, settings: &Settings) {
+        self.machines.open = false;
         self.applied = settings.clone();
         self.settings.toggle(settings);
     }

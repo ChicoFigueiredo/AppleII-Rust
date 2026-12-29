@@ -58,6 +58,8 @@ pub enum Action {
     /// Toolbar "Printer" button: opens / focuses the Printer Center window. No key: F9..F12
     /// are taken (video mode, rocker switch, states), as in AppleWin.
     PrinterCenter,
+    /// Toolbar "Machines" button: the saved machines. No key: F1..F12 are taken.
+    Machines,
 }
 
 /// Returns the action bound to a key press, if any. Auto-repeat must be filtered by the caller.

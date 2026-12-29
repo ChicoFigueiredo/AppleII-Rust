@@ -31,6 +31,7 @@ Fonte da verdade: `assets/ui/toolbar/*.svg` (embutidos com `include_bytes!` em
 
 | Arquivo | Uso |
 |---|---|
+| `machines.svg` | Máquinas salvas (sem atalho): dois computadores sobrepostos |
 | `help.svg` | F1 (Ajuda) |
 | `run.svg` | F2 (Reiniciar): símbolo de liga em octógono, para Apple ][/][+/J-Plus/IIe |
 | `run-pravets.svg` | F2 nos Pravets 82/8M/8A (o mesmo símbolo com um "П") |
