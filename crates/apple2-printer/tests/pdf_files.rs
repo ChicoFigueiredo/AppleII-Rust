@@ -74,6 +74,7 @@ fn failure_leaves_nothing_behind() {
 
 #[test]
 fn odd_file_names_work() {
+    need_poppler!();
     let d = scratch("atomic_names");
     let all = [
         "relatório de março #1.pdf",

@@ -10,6 +10,7 @@
 - Manual ilustrado da impressora em HTML ([docs/manual/impressora.html](docs/manual/impressora.html)): LX-310, JX-80, papéis, PDF e um cartão do Print Shop passo a passo.
 
 ### Corrigido
+- **Windows:** com o disco cheio no meio de uma impressão, o pedaço final gravado pela metade não era desfeito no Arquivo de impressões, e o Trabalho aparecia como danificado na abertura seguinte. Achado na primeira execução da suíte completa no Windows 11 (#112).
 - O título automático do Trabalho de impressão usava a hora UTC (3 horas à frente em Brasília). Agora usa a hora local; o manifesto do Arquivo continua em UTC, e os títulos já gravados não mudam.
 - Trocar modelo, papel, fita, cor, tabela ou país da impressora virtual nas opções da Carta pedia para reiniciar o Apple II. Agora vale na hora, a partir do próximo Trabalho; destino, Transporte e prazos continuam pedindo reinício (#111).
 - Um cartão do Print Shop podia sair fatiado em vários Trabalhos, porque a impressora virtual fechava o Trabalho com o mesmo tempo ocioso do `Printer.txt`, cerca de 7 s (#110). Ela agora tem prazo próprio, de 120 segundos emulados (`virtual_idle_limit`, nas opções da Carta). Dois documentos impressos com menos de 120 s emulados entre si caem no mesmo Trabalho; **Concluir trabalho** fecha na hora. O `Printer.txt` continua fechando depois de 10, como no AppleWin.
