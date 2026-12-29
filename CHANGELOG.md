@@ -12,7 +12,7 @@
 - O que vem da linha de comando sobre o hardware (Cartas, discos, Modelo, 50/60 Hz) deixa de ser gravado no `settings.toml`: vale só para aquela execução.
 
 ### Corrigido
-- Em compilação de depuração, o contador de ciclos estourava perto do limite de 64 bits (`extreme_counters_survive`); agora dá a volta, como na compilação de release (#124).
+- Em compilação de depuração, o contador de ciclos estourava perto do limite de 64 bits (`extreme_counters_survive`); agora dá a volta, como na compilação de release (#124). Essa compilação passou a usar otimização leve, porque sem ela o emulador mal chegava a 1 MHz.
 - `-sN <carta>` apagava as opções salvas quando o slot já tinha aquela Carta (impressora, memória da AD8088, discos do Disk II) (#127).
 
 ## v0.3.0-alpha.1 — 2026-12-29 (marco de desenvolvimento)
