@@ -207,8 +207,12 @@ O processador de uma Carta (o Z80 da SoftCard) que assume o barramento no lugar 
 _Avoid_: coprocessador
 
 **CPU autônoma**:
-O processador de uma Carta (o Z80 da Appli-Card) que trabalha ao mesmo tempo que o 6502, com memória própria, e só troca dados com o Apple II pela Carta.
+O processador de uma Carta que trabalha ao mesmo tempo que o 6502, em vez de tomar o seu lugar. Pode ter memória própria (o Z80 da Appli-Card, o 8088 da AD8088) ou usar a do Apple II (o 6809 da The Mill).
 _Avoid_: coprocessador, CPU paralela
+
+**Módulo de Carta**:
+A unidade que descreve e constrói um tipo de Carta: nome, Slots permitidos, opções e ROMs. Registrado uma vez, ele aparece na configuração, na linha de comando e nos save-states.
+_Avoid_: plugin, driver, extensão
 
 **DNS virtual**:
 A resolução de nomes feita pelo emulador para a Uthernet II, sem passar pela pilha de rede emulada.
