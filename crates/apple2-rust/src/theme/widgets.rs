@@ -523,12 +523,13 @@ pub struct ToolKey<'a> {
 }
 
 impl ToolKey<'_> {
+    /// The key never takes the keyboard: it belongs to the Apple II.
     pub fn show(self, ui: &mut Ui) -> Response {
         let (key, side) = match self.compact {
             true => (size::KEY_COMPACT, size::KEY_ICON_COMPACT),
             false => (size::KEY, size::KEY_ICON),
         };
-        let (rect, r) = ui.allocate_exact_size(key, Sense::click());
+        let (rect, r) = ui.allocate_exact_size(key, Sense::CLICK);
         let enabled = ui.is_enabled();
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, self.name));
         let down = r.is_pointer_button_down_on();
@@ -580,9 +581,6 @@ impl ToolKey<'_> {
                 pos2(rect.right() - 6.0, rect.bottom() - 1.0),
             );
             ui.painter().rect_filled(bar, 0.0, c);
-        }
-        if r.has_focus() {
-            ring(ui, rect.expand(1.0));
         }
         r
     }
@@ -761,8 +759,10 @@ impl<'a> Dialog<'a> {
         // an area remembers its last height and would not let the body grow
         ui.set_max_height(screen.y);
         ui.spacing_mut().item_spacing.y = 0.0;
-        self.title_bar(ui, answer);
-        line(ui);
+        let slot = RichText::new(self.detail).monospace();
+        if title_bar(ui, self.icon, self.title, slot) {
+            *answer = Answer::Dismissed;
+        }
         let mut room = screen.y - TITLE_HEIGHT - 2.0;
         if !self.buttons.is_empty() {
             room -= FOOTER_HEIGHT;
@@ -794,34 +794,6 @@ impl<'a> Dialog<'a> {
             line(ui);
             self.footer(ui, opening, answer);
         }
-    }
-
-    fn title_bar(&self, ui: &mut Ui, answer: &mut Answer) {
-        let size = vec2(ui.available_width(), TITLE_HEIGHT);
-        ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-            ui.set_min_size(size);
-            ui.add_space(space::LG);
-            if let Some((icon, tone)) = self.icon {
-                let color = match tone {
-                    Tone::Warning => colors(ui).warn,
-                    Tone::Danger => colors(ui).error,
-                };
-                if let Some(i) = icons::image(ui.ctx(), icon, size::DIALOG_ICON) {
-                    ui.add(i.tint(color));
-                }
-            }
-            ui.add(Label::new(RichText::new(self.title).size(font::TITLE)).truncate());
-            if !self.detail.is_empty() {
-                let muted = colors(ui).text_muted;
-                ui.label(RichText::new(self.detail).monospace().color(muted));
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(space::MD);
-                if close_button(ui).clicked() {
-                    *answer = Answer::Dismissed;
-                }
-            });
-        });
     }
 
     fn footer(&self, ui: &mut Ui, opening: bool, answer: &mut Answer) {
@@ -861,6 +833,36 @@ impl<'a> Dialog<'a> {
     }
 }
 
+/// The top of every window; true when its X was clicked.
+pub fn title_bar(ui: &mut Ui, icon: Option<(Icon, Tone)>, title: &str, detail: RichText) -> bool {
+    let size = vec2(ui.available_width(), TITLE_HEIGHT);
+    let mut close = false;
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        ui.set_min_size(size);
+        ui.add_space(space::LG);
+        if let Some((icon, tone)) = icon {
+            let color = match tone {
+                Tone::Warning => colors(ui).warn,
+                Tone::Danger => colors(ui).error,
+            };
+            if let Some(i) = icons::image(ui.ctx(), icon, size::DIALOG_ICON) {
+                ui.add(i.tint(color));
+            }
+        }
+        ui.add(Label::new(RichText::new(title).size(font::TITLE)).truncate());
+        if !detail.is_empty() {
+            let muted = colors(ui).text_muted;
+            ui.label(detail.color(muted));
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.add_space(space::MD);
+            close = close_button(ui).clicked();
+        });
+    });
+    line(ui);
+    close
+}
+
 fn close_button(ui: &mut Ui) -> Response {
     let p = colors(ui);
     let (rect, r) = ui.allocate_exact_size(Vec2::splat(size::CONTROL_HEIGHT), Sense::click());
@@ -883,4 +885,14 @@ const OPEN: &str = "theme-dialog-open";
 pub fn dialog_open(ctx: &Context) -> bool {
     let last = ctx.data(|d| d.get_temp::<u64>(Id::new(OPEN)));
     last.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr())
+}
+
+/// Tab belongs to the Apple II until a dialog is up or a widget has the focus: egui would move the
+/// focus to the interface and take the next keys.
+pub fn leave_tab_to_the_apple(ctx: &Context, input: &mut egui::RawInput) {
+    if dialog_open(ctx) || ctx.memory(|m| m.focused().is_some()) {
+        return;
+    }
+    let tab = |e: &egui::Event| matches!(e, egui::Event::Key { key: Key::Tab, .. });
+    input.events.retain(|e| !tab(e));
 }

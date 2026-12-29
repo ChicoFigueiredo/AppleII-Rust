@@ -12,7 +12,7 @@ use egui::Ui;
 use crate::icons::{self, Icon};
 use crate::theme::widgets::{
     caption, checkbox, empty_state, field, form_row, heading, hint, icon_button, list_item, notice,
-    radio, Answer, ButtonKind, Dialog, Level, Tone,
+    radio, ring, Answer, ButtonKind, Dialog, Level, Tone,
 };
 use crate::theme::{palette, size, space};
 
@@ -495,49 +495,96 @@ pub fn archive_tab(
         .auto_shrink([false, false])
         .show(ui, |ui| {
             egui::Grid::new("archive-grid")
-                .striped(true)
                 .num_columns(7)
+                .spacing([space::LG, space::SM])
+                .min_row_height(18.0)
                 .show(ui, |ui| {
-                    for h in [
-                        "Título",
-                        "Data",
-                        "Máquina",
-                        "Transporte",
-                        "Páginas",
-                        "Estado",
-                        "Versões",
-                    ] {
-                        caption(ui, h);
-                    }
-                    ui.end_row();
+                    ui.spacing_mut().interact_size.y = 18.0;
+                    let head = archive_row(ui, |ui| {
+                        for h in [
+                            "Título",
+                            "Data",
+                            "Máquina",
+                            "Transporte",
+                            "Páginas",
+                            "Estado",
+                            "Versões",
+                        ] {
+                            ui.horizontal(|ui| {
+                                ui.add_space(if h == "Título" { space::SM } else { 0.0 });
+                                caption(ui, h);
+                            });
+                        }
+                    });
+                    let border = palette(ui.visuals()).border;
+                    ui.painter()
+                        .hline(head.0.x_range(), head.0.bottom(), (1.0_f32, border));
                     for (i, j) in vm.jobs.iter().enumerate() {
                         let sel = vm.selected_job == Some(i);
-                        if ui
-                            .selectable_label(sel, &j.title)
-                            .on_hover_text(format!("Id no Arquivo: {}", j.id))
-                            .clicked()
-                            && !sel
-                        {
+                        let (rect, back) = archive_row(ui, |ui| archive_cells(ui, j));
+                        let row = ui
+                            .interact(rect, ui.id().with(&j.id), egui::Sense::click())
+                            .on_hover_text(format!("Id no Arquivo: {}", j.id));
+                        row.widget_info(|| {
+                            let kind = egui::WidgetType::SelectableLabel;
+                            egui::WidgetInfo::selected(kind, true, sel, &j.title)
+                        });
+                        let p = palette(ui.visuals());
+                        let fill = match i % 2 {
+                            _ if sel => p.accent_soft,
+                            _ if row.hovered() => p.hover,
+                            0 => egui::Color32::TRANSPARENT,
+                            _ => p.field,
+                        };
+                        ui.painter()
+                            .set(back, egui::Shape::rect_filled(rect, 0.0, fill));
+                        if row.has_focus() {
+                            ring(ui, rect.shrink(2.0));
+                        }
+                        if row.clicked() && !sel {
                             events.push(CenterEvent::SelectJob(j.id.clone()));
                         }
-                        ui.label(&j.started);
-                        ui.label(if j.slot > 0 || !j.machine.is_empty() {
-                            format!("{} (slot {})", j.machine, j.slot)
-                        } else {
-                            "—".into()
-                        });
-                        ui.label(&j.transport);
-                        ui.label(j.pages.to_string());
-                        ui.label(match &j.damaged {
-                            Some(_) => "danificado".to_string(),
-                            None => j.state.label().to_string(),
-                        });
-                        ui.label(j.versions.len().to_string());
-                        ui.end_row();
                     }
                 });
         });
     show_preview
+}
+
+/// A row of the grid. Returns it from edge to edge of the list, and where to paint behind it.
+fn archive_row(ui: &mut Ui, cells: impl FnOnce(&mut Ui)) -> (egui::Rect, egui::layers::ShapeIdx) {
+    let back = ui.painter().add(egui::Shape::Noop);
+    let top = ui.cursor().top();
+    cells(ui);
+    ui.end_row();
+    let gap = ui.spacing().item_spacing.y;
+    let y = egui::Rangef::new(top - gap / 2.0, ui.cursor().top() - gap / 2.0);
+    (
+        egui::Rect::from_x_y_ranges(ui.clip_rect().x_range(), y),
+        back,
+    )
+}
+
+fn archive_cells(ui: &mut Ui, j: &JobEntry) {
+    ui.horizontal(|ui| {
+        ui.add_space(space::SM);
+        ui.label(&j.title);
+    });
+    ui.monospace(&j.started);
+    ui.label(if j.slot > 0 || !j.machine.is_empty() {
+        format!("{} (slot {})", j.machine, j.slot)
+    } else {
+        "—".into()
+    });
+    ui.label(&j.transport);
+    ui.monospace(j.pages.to_string());
+    ui.horizontal(|ui| {
+        lamp(ui, job_lamp(j), size::LAMP);
+        ui.label(match &j.damaged {
+            Some(_) => "danificado",
+            None => j.state.label(),
+        });
+    });
+    ui.monospace(j.versions.len().to_string());
 }
 
 fn archive_detail(

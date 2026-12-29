@@ -48,6 +48,7 @@ impl Host {
         if let Some(v) = raw.viewports.get_mut(&egui::ViewportId::ROOT) {
             v.native_pixels_per_point = Some(self.ppp);
         }
+        apple2_rust_shell::theme::widgets::leave_tab_to_the_apple(&self.ctx, &mut raw);
         let out = self.ctx.run(raw, run);
         for (id, delta) in out.textures_delta.set {
             self.set_texture(id, delta);

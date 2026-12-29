@@ -55,7 +55,9 @@ pub fn label_of<T: PartialEq + Copy>(items: &[(T, &'static str)], v: T) -> &'sta
 fn check_columns<const N: usize>(ui: &mut Ui, checks: [(&mut bool, &str); N]) {
     ui.columns(2, |columns| {
         for (i, (value, label)) in checks.into_iter().enumerate() {
-            checkbox(&mut columns[i % 2], value, label);
+            let ui = &mut columns[i % 2];
+            ui.spacing_mut().item_spacing.y = 0.0;
+            checkbox(ui, value, label);
         }
     });
 }
@@ -239,6 +241,7 @@ impl SettingsDialog {
     fn volume_slider(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
         let mut pos = model::volume_to_slider(self.draft.sound.master_volume);
         let volume = egui::Slider::new(&mut pos, 0..=model::VOLUME_MAX).show_value(false);
+        ui.spacing_mut().slider_width = ui.available_width();
         if slider(ui, volume).changed() {
             self.draft.sound.master_volume = model::slider_to_volume(pos);
             ev.push(UiEvent::Volume(self.draft.sound.master_volume));
@@ -307,6 +310,8 @@ impl SettingsDialog {
 
         section(ui, "Window and full screen", |ui| {
             form_row(ui, "Window scale", |ui| {
+                // the number takes the rest of the row
+                ui.spacing_mut().slider_width = ui.available_width() - 56.0;
                 slider(
                     ui,
                     egui::Slider::new(&mut self.draft.video.window_scale, 1..=4),
@@ -413,52 +418,50 @@ impl SettingsDialog {
             });
             let cursors = model::cursor_control_enabled(&self.draft);
             let centering = model::centering_enabled(&self.draft);
-            only_if(
-                ui,
-                cursors,
-                "Only when a joystick uses the cursor keys.",
-                |ui| {
+            let joystick = &mut self.draft.joystick;
+            let mut autofire = model::autofire_all(joystick.autofire);
+            ui.horizontal_top(|ui| {
+                // the longest label is in the first column
+                let width = ui.available_width() * 0.55;
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.vertical(|ui| {
+                    ui.set_width(width - ui.spacing().item_spacing.x);
+                    let why = "Only when a joystick uses the cursor keys.";
+                    only_if(ui, cursors, why, |ui| {
+                        checkbox(
+                            ui,
+                            &mut joystick.cursor_control,
+                            "Allow cursor keys to be read from keyboard",
+                        )
+                    });
+                    checkbox(ui, &mut autofire, "Auto-fire (all 3 buttons)");
+                    checkbox(ui, &mut joystick.shift_key_mod, "SHIFT key mod");
+                });
+                ui.vertical(|ui| {
+                    checkbox(ui, &mut joystick.swap_buttons, "Swap 0/1");
+                    let why = "Only when a joystick uses the keyboard.";
+                    only_if(ui, centering, why, |ui| {
+                        checkbox(ui, &mut joystick.centering, "Keyboard auto-centering")
+                    });
                     checkbox(
                         ui,
-                        &mut self.draft.joystick.cursor_control,
-                        "Allow cursor keys to be read from keyboard",
-                    )
-                },
-            );
-            checkbox(ui, &mut self.draft.joystick.swap_buttons, "Swap 0/1");
-            let mut af = model::autofire_all(self.draft.joystick.autofire);
-            if checkbox(ui, &mut af, "Auto-fire (all 3 buttons)").changed() {
-                model::set_autofire_all(&mut self.draft, af);
+                        &mut joystick.hook_alt_keys,
+                        "Alt keys are joystick buttons 0 and 1",
+                    );
+                });
+            });
+            if autofire != model::autofire_all(self.draft.joystick.autofire) {
+                model::set_autofire_all(&mut self.draft, autofire);
             }
-            only_if(
-                ui,
-                centering,
-                "Only when a joystick uses the keyboard.",
-                |ui| {
-                    checkbox(
-                        ui,
-                        &mut self.draft.joystick.centering,
-                        "Keyboard auto-centering",
-                    )
-                },
-            );
-            checkbox(ui, &mut self.draft.joystick.shift_key_mod, "SHIFT key mod");
-            checkbox(
-                ui,
-                &mut self.draft.joystick.hook_alt_keys,
-                "Alt keys are joystick buttons 0 and 1",
-            );
         });
         section(ui, "Keyboard", |ui| {
-            checkbox(
+            let keyboard = &mut self.draft.keyboard;
+            check_columns(
                 ui,
-                &mut self.draft.keyboard.caps_lock,
-                "Caps Lock on at start",
-            );
-            checkbox(
-                ui,
-                &mut self.draft.keyboard.altgr_sends_char,
-                "AltGr sends characters",
+                [
+                    (&mut keyboard.caps_lock, "Caps Lock on at start"),
+                    (&mut keyboard.altgr_sends_char, "AltGr sends characters"),
+                ],
             );
             let clone = self.draft.machine.model.is_clone();
             only_if(ui, clone, "Only for clone models.", |ui| {

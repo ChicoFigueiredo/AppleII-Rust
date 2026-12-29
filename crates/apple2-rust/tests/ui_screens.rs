@@ -3,6 +3,7 @@
 
 mod screens;
 
+use apple2_config::card::{PrinterPaper, PrinterProfile, PrinterSpec};
 use apple2_config::{CardType, Settings, SlotCardSpec};
 use apple2_rust_shell::actions::Action;
 use apple2_rust_shell::app::window_size;
@@ -361,6 +362,54 @@ fn questions_and_notices() {
 }
 
 #[test]
+fn tab_reaches_the_interface_only_inside_a_dialog() {
+    let mut host = Host::new(SIZE, 1.0, Theme::Dark);
+    let set = Settings::default();
+    let mut m = Main::new(&set);
+    let focused = |h: &Host| h.ctx.memory(|m| m.focused());
+    m.settle(&mut host);
+    host.key(Key::Tab, |c| m.draw(c));
+    assert_eq!(focused(&host), None);
+    // the manual leaves the keyboard to the Apple too
+    m.help.toggle();
+    m.settle(&mut host);
+    host.key(Key::Tab, |c| m.draw(c));
+    assert_eq!(focused(&host), None);
+    m.help.toggle();
+
+    m.ui.settings.open_at(&set, "input");
+    m.settle(&mut host);
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..60 {
+        host.key(Key::Tab, |c| m.draw(c));
+        let id = focused(&host).expect("a control of the dialog");
+        let rect = host.ctx.read_response(id).unwrap().rect;
+        assert!(rect.left() > size::RAIL_WIDTH, "{rect:?}");
+        seen.insert(id);
+    }
+    assert!(seen.len() > 10, "{}", seen.len());
+    m.ui.settings.open = false;
+    m.settle(&mut host);
+    assert_eq!(focused(&host), None);
+}
+
+/// The picture of docs/manual/imagens/impressora/opcoes-placa.png, cut to the dialog.
+#[test]
+fn manual_printer_card() {
+    let mut set = Settings::default();
+    set.slots.0[1] = SlotCardSpec::GenericPrinter(PrinterSpec {
+        model: PrinterProfile::Jx80,
+        paper: PrinterPaper::Letter,
+        ..Default::default()
+    });
+    let mut host = Host::new([1280.0, 1000.0], 1.0, Theme::Dark);
+    let mut m = Main::new(&set);
+    m.ui.settings.open_at(&set, "slots:1");
+    m.shot(&mut host, "manual-printer-card");
+    assert!(host.has_text("OK"));
+}
+
+#[test]
 fn disk_menu() {
     for (theme, t) in themes() {
         let mut set = Settings::default();
@@ -476,6 +525,10 @@ fn printer_center() {
         p.ui.tab = Tab::Archive;
         p.vm.selected_job = Some(2);
         p.shot(&mut host, &format!("printer-archive-{t}"));
+        // any place of the row selects it
+        host.click(p.vm.jobs[1].state.label(), |c| p.draw(c));
+        let id = p.vm.jobs[1].id.clone();
+        assert!(p.events.contains(&CenterEvent::SelectJob(id)));
 
         let mut empty = Printer::new(PrinterViewModel::default());
         let mut host = Host::new(size, 1.0, theme);

@@ -6,7 +6,7 @@
 //! the inline spans `**bold**`, `` `code` `` and `[text](url)` (the link target is dropped).
 //! [`parse`], [`toc`] and [`search`] are pure and unit-tested; [`HelpViewer`] is the egui part.
 
-use crate::theme::widgets::{caption, field, hint, keycap, list_item};
+use crate::theme::widgets::{caption, field, hint, keycap, list_item, title_bar};
 use crate::theme::{font, palette, radius, size, space};
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Color32, Context, RichText, ScrollArea, TextStyle, Ui};
@@ -429,10 +429,9 @@ impl HelpViewer {
         }
         let mut open = true;
         let room = ctx.available_rect().shrink(space::LG).size();
-        egui::Window::new(RichText::new("Ajuda - Manual do AppleII-Rust").size(font::TITLE))
+        egui::Window::new("Ajuda")
             .id(egui::Id::new("help"))
-            .open(&mut open)
-            .collapsible(false)
+            .title_bar(false)
             .frame(egui::Frame::window(&ctx.style()).inner_margin(0.0))
             .default_size(size::HELP.min(room))
             .min_size(egui::vec2(480.0, 240.0).min(room))
@@ -442,6 +441,9 @@ impl HelpViewer {
                 let rail = palette(ui.visuals()).rail;
                 // the panels do not count as contents, and the window follows its contents
                 ui.set_min_size(ui.available_size());
+                let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
+                open = !title_bar(ui, None, "Ajuda", "Manual do AppleII-Rust".into());
+                ui.spacing_mut().item_spacing.y = gap;
                 egui::SidePanel::left("help_index")
                     .resizable(false)
                     .exact_width(INDEX_WIDTH)

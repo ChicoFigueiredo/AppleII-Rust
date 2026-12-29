@@ -799,7 +799,8 @@ impl App {
             over_screen: matches!((self.cursor, self.ui.screen_rect), (Some((x, y)), Some(r)) if r.contains(egui::pos2(x, y))),
         };
         self.ui.help_open = self.help.open;
-        let input = state.take_egui_input(&window);
+        let mut input = state.take_egui_input(&window);
+        theme::widgets::leave_tab_to_the_apple(&self.egui_ctx, &mut input);
         let fullscreen = window.fullscreen().is_some();
         let mut events = Vec::new();
         let status = &self.status;
