@@ -33,8 +33,7 @@
 use apple2_config::card::{PrinterDestination, PrinterProfile, PrinterSpec, PrinterTransport};
 use apple2_config::{Settings, SlotCardSpec};
 use apple2_core::keyboard::NavKey;
-use apple2_core::text_screen::{decode_char, row_address, text_screen, COLS, ROWS};
-use apple2_core::Machine;
+use apple2_core::text_screen::text_screen;
 use apple2_hostio::capture_channel;
 use apple2_printer::capture::CaptureEvent;
 use apple2_rust_shell::backend::DefaultBackend;
@@ -43,23 +42,6 @@ use apple2_rust_shell::factory::set_thread_capture;
 use apple2_rust_shell::keymap::KeyEvent;
 use apple2_rust_shell::screenshot::save_png;
 use std::path::PathBuf;
-
-/// The text screen, interleaving main and aux memory in 80 columns.
-fn screen(m: &Machine) -> Vec<String> {
-    let v = &m.board().video;
-    if !v.col80 {
-        return text_screen(m);
-    }
-    (0..ROWS)
-        .map(|r| {
-            let base = row_address(r);
-            let code = |a| decode_char(a, true, v.altcharset);
-            (0..COLS as u16)
-                .flat_map(|c| [code(m.peek_aux(base + c)), code(m.peek_main(base + c))])
-                .collect()
-        })
-        .collect()
-}
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
@@ -220,7 +202,7 @@ fn main() -> Result<(), String> {
             }
             "shot" => save_png(&out.join(format!("{arg}.png")), &e.redraw_now().clone())?,
             "text" => {
-                for l in screen(&e.machine) {
+                for l in text_screen(&e.machine) {
                     println!("{l}");
                 }
             }
@@ -232,7 +214,7 @@ fn main() -> Result<(), String> {
             }
             "wait" => {
                 let mut left = 3600;
-                while !screen(&e.machine).iter().any(|l| l.contains(arg)) {
+                while !text_screen(&e.machine).iter().any(|l| l.contains(arg)) {
                     if left == 0 {
                         println!("TIMEOUT waiting for {arg:?}");
                         break;
