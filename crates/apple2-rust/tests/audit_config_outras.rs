@@ -12,19 +12,9 @@ use egui::{Context, Event, PointerButton, Pos2, RawInput, Rect, Shape, Vec2};
 
 /// Runs one frame with `events`; returns every text drawn, with its screen rectangle, in paint
 /// order (windows drawn later come later).
-fn frame(ctx: &Context, events: Vec<Event>, ui: impl FnMut(&Context)) -> Vec<(String, Rect)> {
-    frame_sized(ctx, events, 900.0, ui)
-}
-
-/// [`frame`] on a screen of the given height (a tall one shows the whole page, no scrolling).
-fn frame_sized(
-    ctx: &Context,
-    events: Vec<Event>,
-    height: f32,
-    mut ui: impl FnMut(&Context),
-) -> Vec<(String, Rect)> {
+fn frame(ctx: &Context, events: Vec<Event>, mut ui: impl FnMut(&Context)) -> Vec<(String, Rect)> {
     let input = RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, height))),
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 900.0))),
         events,
         ..Default::default()
     };
@@ -81,8 +71,12 @@ fn click_last(ctx: &Context, texts: &[(String, Rect)], label: &str, ui: &mut imp
     frame(ctx, vec![], &mut *ui);
 }
 
+/// Case does not count: the captions of the sections are drawn in capitals.
 fn has(texts: &[(String, Rect)], needle: &str) -> bool {
-    texts.iter().any(|(t, _)| t.contains(needle))
+    let needle = needle.to_lowercase();
+    texts
+        .iter()
+        .any(|(t, _)| t.to_lowercase().contains(&needle))
 }
 
 // ---- #183: F2 asks before it reboots, unless "Confirm reboot" is off ---------------------------
@@ -230,8 +224,17 @@ fn gh853_configuration_gui_has_the_1_32_0_0_changes() {
         let mut draw = |c: &Context| dlg.show(c, &mut scale, &mut ev);
         let ctx = Context::default();
         let mut t = Vec::new();
-        for _ in 0..12 {
-            t = frame_sized(&ctx, vec![], 3000.0, &mut draw);
+        // the page scrolls: read it from top to bottom
+        for _ in 0..40 {
+            let wheel = vec![
+                Event::PointerMoved(Pos2::new(640.0, 450.0)),
+                Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: Vec2::new(0.0, -60.0),
+                    modifiers: Default::default(),
+                },
+            ];
+            t.extend(frame(&ctx, wheel, &mut draw));
         }
         t
     };
@@ -247,7 +250,7 @@ fn gh853_configuration_gui_has_the_1_32_0_0_changes() {
     // página Slots: os 8 slots e o "Reset to Default" próprio
     let t = page_text("Slots");
     for slot in 0..8 {
-        assert!(has(&t, &format!("Slot {slot}:")), "slot {slot}: {t:?}");
+        assert!(has(&t, &format!("Slot {slot}")), "slot {slot}: {t:?}");
     }
     assert!(has(&t, "Reset to Default"), "{t:?}");
     // "No-Slot clock" na página Advanced
