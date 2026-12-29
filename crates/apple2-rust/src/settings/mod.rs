@@ -10,6 +10,7 @@ pub mod model;
 mod options;
 mod pages;
 
+use crate::actions::Action;
 use crate::icons::Icon;
 use crate::theme::widgets::{data_block, list_item, Answer, ButtonKind, Dialog, Tone};
 use crate::theme::{palette, size, space};
@@ -340,11 +341,17 @@ impl SettingsDialog {
             ),
         };
         let buttons = [
+            (ButtonKind::Secondary, "Save state first..."),
             (ButtonKind::Secondary, "Cancel"),
             (ButtonKind::Primary, action),
         ];
+        // Only a restart loses the running machine.
+        let restart = matches!(c, Confirm::Restart { .. });
+        let first = usize::from(!restart);
         let icon = Some((Icon::DlgWarning, Tone::Warning));
-        let answer = Dialog::question(title, icon, &buttons).show(ctx, |ui| {
+        let answer = Dialog::question(title, icon, &buttons[first..])
+            .left(1 - first)
+            .show(ctx, |ui| {
             ui.label(text);
             if let Confirm::Restart { reasons, .. } = c {
                 data_block(ui, &reasons.join("\n"));
@@ -354,9 +361,15 @@ impl SettingsDialog {
                 ui.label("Are you sure you want to do this?");
             }
         });
+        let answer = match answer {
+            Answer::Button(i) => Answer::Button(i + first),
+            other => other,
+        };
         match answer {
             Answer::Open => {}
-            Answer::Button(0) | Answer::Dismissed => self.confirm = None,
+            // The question stays: saving or giving up on it decides nothing.
+            Answer::Button(0) => ev.push(UiEvent::Action(Action::SaveState)),
+            Answer::Button(1) | Answer::Dismissed => self.confirm = None,
             Answer::Button(_) => match self.confirm.take() {
                 Some(Confirm::Restart {
                     settings, close, ..

@@ -4,6 +4,7 @@
 mod screens;
 
 use apple2_config::{CardType, Settings, SlotCardSpec};
+use apple2_rust_shell::actions::Action;
 use apple2_rust_shell::backend::{DriveActivity, DriveStatus};
 use apple2_rust_shell::emu::EmuStatus;
 use apple2_rust_shell::help::HelpViewer;
@@ -302,6 +303,11 @@ fn questions_and_notices() {
         m.settle(&mut host);
         host.click("OK", |c| m.draw(c));
         m.shot(&mut host, &format!("confirm-restart-{t}"));
+        m.events.clear();
+        host.click("Save state first...", |c| m.draw(c));
+        let saving = [UiEvent::Action(Action::SaveState)];
+        assert_eq!(format!("{:?}", m.events), format!("{saving:?}"));
+        assert!(host.has_text("Restart needed"));
 
         m.ui.settings.open_at(&set, "slots");
         m.ui.settings.draft.slots.0[3] = SlotCardSpec::new(CardType::Ssc);
