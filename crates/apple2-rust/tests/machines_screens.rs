@@ -302,7 +302,7 @@ fn machines_dialog() {
                 Lang::En => "ad8088-cp-m-86-and-ms-dos",
                 Lang::Pt => "ad8088-cp-m-86-e-ms-dos",
             };
-            let disk = dir.join("msdos/MS-DOS.hdv");
+            let disk = dir.join("msdos").join("MS-DOS.hdv");
             let file = dir.join(format!("machines/{ad8088}.toml"));
             let before = std::fs::read(&file).unwrap();
             for view in [View::Board, View::List] {

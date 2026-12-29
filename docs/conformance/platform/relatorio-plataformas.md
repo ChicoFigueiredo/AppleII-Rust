@@ -41,7 +41,20 @@ Programa compilado do commit `96fea04`, na mesma VM, com o dono conectado.
 | Impressão na Central e "Salvar PDF" | PASS |
 | Som | inconclusivo: o contador "falhas de áudio" foi de 2 a 27 em cerca de 5 minutos; ninguém ouviu a saída |
 
-Não verificado: PC físico, GPU real, DPI por monitor, controles, SmartScreen e a troca de idioma.
+Não verificado: PC físico, GPU real, DPI por monitor, controles, SmartScreen e a troca de idioma (esta, verificada na passada seguinte).
+
+### Segunda passada, com o MS-DOS (29/12/2026)
+
+Programa compilado do conteúdo da `main` em `01a1046`, na mesma VM, com o dono conectado.
+
+| Verificação | Resultado |
+|---|---|
+| Suíte completa (235 programas de teste) | 2.076 passaram, 1 falhou, 16 ignorados. A falha era do teste `machines_screens`, que montava um caminho com `/`; corrigido e repetido só esse programa, passou no Windows e no Linux |
+| Troca de idioma | PASS: português para inglês e de volta, na hora, sem reiniciar; a escolha continua depois de fechar e abrir. Os nomes das máquinas prontas ficam no idioma em que foram criados |
+| Botão "Colocar o disco do MS-DOS" | PASS: a cópia só é criada ao confirmar; apagada, volta quando o programa abre |
+| MS-DOS na AD8088 | PASS: partida até `C>`, `DIR`, `HGRCUBE`; arquivo gravado continua no disco depois de fechar e abrir |
+| Impressão pelo DOS | PASS: `DIR > PRN`, `COPY` para `LPT1`, `PRINT` em segundo plano; PDF de 2 páginas salvo pelo diálogo do Windows |
+| Som | inconclusivo: o contador "falhas de áudio" marcou 1 em cerca de 3 minutos de uso e nenhuma em mais de 1 minuto parado no `C>`; ninguém ouviu a saída |
 
 ## HU-0901: funcionalidade nos três sistemas
 
