@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 apple2-cpu = { path = "../apple2-cpu" }
+apple2-cpu6809 = { path = "../apple2-cpu6809" }
 apple2-core = { path = "../apple2-core" }
 apple2-roms = { path = "../apple2-roms" }
 apple2-video = { path = "../apple2-video" }

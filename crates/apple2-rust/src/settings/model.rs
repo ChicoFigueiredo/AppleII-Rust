@@ -5,6 +5,7 @@
 //! (CardManager.cpp:367-516), `CPageSlots::CardTypeHasOptions`, `CPageInput::InitJoystickChoices`
 //! and `CPropertySheetHelper::HardwareConfigChanged` (PropertySheetHelper.cpp:497-560).
 
+use apple2_cardkit::{Slots, Unique};
 use apple2_config::card::{HdcFirmware, SlotCardSpec};
 use apple2_config::settings::{Joystick0Kind, Joystick1Kind};
 use apple2_config::{CardType, Settings};
@@ -113,102 +114,45 @@ pub fn set_model(s: &mut Settings, model: Model) {
 
 /// Name shown in the slot drop-downs (AppleWin `Card::GetCardName`).
 pub fn card_name(ty: CardType) -> &'static str {
-    use CardType::*;
-    match ty {
-        Empty => "Empty",
-        Disk2 => "Disk II",
-        Ssc => "Super Serial Card",
-        MockingboardC => "Mockingboard C",
-        GenericPrinter => "Printer",
-        GenericHdd => "Hard Disk Controller",
-        GenericClock => "Generic Clock",
-        MouseInterface => "Mouse Interface",
-        Z80 => "Z80 SoftCard",
-        Phasor => "Phasor",
-        Echo => "Echo II",
-        Sam => "SAM",
-        Col80 => "80 Column",
-        Extended80Col => "Extended 80 Column",
-        RamWorksIII => "RamWorks III",
-        Uthernet => "Uthernet",
-        LanguageCard => "Language Card",
-        LanguageCardIIe => "Language Card (//e)",
-        Saturn128K => "Saturn 128K",
-        FourPlay => "4Play",
-        SnesMax => "SNES MAX",
-        VidHd => "VidHD",
-        Uthernet2 => "Uthernet II",
-        MegaAudio => "MegaAudio",
-        SdMusic => "SD Music",
-        BreakpointCard => "Breakpoint card",
-    }
+    ty.module().map_or("Unknown module", |m| m.label)
 }
 
 /// `CardManager::IsSingleInstanceCard` (CardManager.cpp:367).
 pub fn is_single_instance(ty: CardType) -> bool {
-    use CardType::*;
-    matches!(
-        ty,
-        MouseInterface
-            | Ssc
-            | GenericPrinter
-            | Z80
-            | FourPlay
-            | SnesMax
-            | Uthernet
-            | Uthernet2
-            | VidHd
-    )
+    ty.module().is_some_and(|m| m.unique != Unique::No)
 }
 
 /// `CPageSlots::CardTypeHasOptions`: the "..." button next to the slot is enabled.
 pub fn has_options(ty: CardType) -> bool {
     use CardType::*;
-    matches!(
-        ty,
-        Disk2
-            | GenericHdd
-            | Ssc
-            | GenericPrinter
-            | MockingboardC
-            | MouseInterface
-            | Phasor
-            | Saturn128K
-            | Uthernet
-            | Uthernet2
-            | RamWorksIII
-    )
+    match ty {
+        Module(_) => ty
+            .module()
+            .is_some_and(|m| !m.options.is_empty() || !m.roms.is_empty()),
+        _ => matches!(
+            ty,
+            Disk2
+                | GenericHdd
+                | Ssc
+                | GenericPrinter
+                | MockingboardC
+                | MouseInterface
+                | Phasor
+                | Saturn128K
+                | Uthernet
+                | Uthernet2
+                | RamWorksIII
+        ),
+    }
 }
 
-/// Cards for slot 0 on a ][ / ][+ (`cardsOnlyInSlot0`).
-const SLOT0_CARDS: [CardType; 3] = [
-    CardType::Empty,
-    CardType::LanguageCard,
-    CardType::Saturn128K,
-];
-
-/// Cards for slots 1-7 in drop-down order (`cardsInSlots1to7`).
-const SLOT1_7_CARDS: [CardType; 16] = {
-    use CardType::*;
-    [
-        Empty,
-        Disk2,
-        GenericHdd,
-        GenericPrinter,
-        MouseInterface,
-        Saturn128K,
-        Ssc,
-        FourPlay,
-        SnesMax,
-        MockingboardC,
-        Phasor,
-        Sam,
-        Uthernet,
-        Uthernet2,
-        VidHd,
-        Z80,
-    ]
-};
+/// The registry's drop-down entries that fit, in registry order.
+fn listed(fits: impl Fn(Slots) -> bool) -> Vec<CardType> {
+    apple2_cardkit::all()
+        .filter(|m| m.listed && fits(m.slots))
+        .map(|m| CardType::from_id(m.id))
+        .collect()
+}
 
 /// Cards offered in `slot` given the cards currently chosen in all slots (None when the slot has
 /// no drop-down: slot 0 of a //e family machine). Single-instance cards already placed elsewhere
@@ -219,14 +163,15 @@ pub fn slot_choices(slot: usize, model: Model, current: &[CardType; 8]) -> Optio
         if !model.is_apple2() {
             return None;
         }
-        let mut v = SLOT0_CARDS.to_vec();
+        let mut v = listed(|s| s.contains(0));
         if !v.contains(&current[0]) {
             v.push(current[0]);
         }
         return Some(v);
     }
     let elsewhere = |ty: CardType| (1..8).any(|i| i != slot && current[i] == ty);
-    let mut v: Vec<CardType> = SLOT1_7_CARDS
+    let choices = listed(|s| s.contains(slot));
+    let mut v: Vec<CardType> = choices
         .iter()
         .copied()
         .filter(|&ty| {
@@ -240,7 +185,9 @@ pub fn slot_choices(slot: usize, model: Model, current: &[CardType; 8]) -> Optio
         .collect();
     // "advanced cards": whatever the configuration already holds in slots 1-7 and is not listed
     for &c in &current[1..] {
-        if !SLOT1_7_CARDS.contains(&c) && !v.contains(&c) {
+        // (a listed module outside its own slots is not offered)
+        let module_listed = c.module().is_some_and(|m| m.listed && m.build.is_some());
+        if !choices.contains(&c) && !module_listed && !v.contains(&c) {
             v.push(c);
         }
     }
@@ -249,14 +196,7 @@ pub fn slot_choices(slot: usize, model: Model, current: &[CardType; 8]) -> Optio
 
 /// `GetCardChoicesForAuxSlot`; only offered on a //e.
 pub fn aux_choices(model: Model) -> Option<Vec<CardType>> {
-    (!model.is_apple2()).then(|| {
-        vec![
-            CardType::Empty,
-            CardType::Col80,
-            CardType::Extended80Col,
-            CardType::RamWorksIII,
-        ]
-    })
+    (!model.is_apple2()).then(|| listed(|s| s.aux()))
 }
 
 pub fn current_types(s: &Settings) -> [CardType; 8] {
@@ -685,10 +625,13 @@ pub fn validate(s: &Settings) -> Vec<Problem> {
             bad(&mut v, "RamWorks III size must be 1-256 banks");
         }
     }
-    if !matches!(
-        s.aux.card.card_type(),
-        CardType::Empty | CardType::Col80 | CardType::Extended80Col | CardType::RamWorksIII
-    ) {
+    if !s
+        .aux
+        .card
+        .card_type()
+        .module()
+        .is_some_and(|m| m.slots.aux())
+    {
         bad(&mut v, "Aux slot: card not allowed");
     }
     if s.machine.freeze_f8_rom && !matches!(model, Model::Apple2 | Model::Apple2Plus) {
@@ -893,7 +836,9 @@ mod tests {
                 Uthernet,
                 Uthernet2,
                 VidHd,
-                Z80
+                Z80,
+                // Card modules AppleWin does not have, in registry order.
+                Module("themill"),
             ]
         );
     }

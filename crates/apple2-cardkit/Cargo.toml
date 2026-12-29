@@ -1,0 +1,16 @@
+[package]
+name = "apple2-cardkit"
+description = "Card modules: descriptors and the single registry read by settings, command line and save-states"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+apple2-core = { path = "../apple2-core" }
+# The cards the modules build.
+apple2-cards = { path = "../apple2-cards" }
+serde.workspace = true
+
+[dev-dependencies]
+apple2-cpu = { path = "../apple2-cpu" }
