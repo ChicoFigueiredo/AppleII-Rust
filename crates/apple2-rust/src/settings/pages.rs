@@ -250,7 +250,7 @@ impl SettingsDialog {
             }
             checkbox(ui, &mut self.draft.misc.confirm_reboot, "Confirm reboot");
         });
-        form_row(ui, "Master Volume", |ui| {
+        form_row(ui, "Master volume", |ui| {
             self.volume_slider(ui, ev);
         });
 
@@ -260,7 +260,7 @@ impl SettingsDialog {
             });
             let mono = self.draft.video.mode == VideoType::MonoCustom;
             only_if(ui, mono, "Only for Monochrome (Custom).", |ui| {
-                form_row(ui, "Monochrome Color...", |ui| {
+                form_row(ui, "Monochrome color...", |ui| {
                     let mut c = model::rgb_to_array(self.draft.video.monochrome_rgb);
                     if ui.color_edit_button_srgb(&mut c).changed() {
                         self.draft.video.monochrome_rgb = model::array_to_rgb(c);
@@ -274,7 +274,7 @@ impl SettingsDialog {
             check_columns(
                 ui,
                 [
-                    (&mut video.half_scanlines, "50% Scan lines"),
+                    (&mut video.half_scanlines, "50% scan lines"),
                     (&mut video.vertical_blend, "Vertical blend"),
                     (&mut hz50, "50Hz video"),
                     (
@@ -286,7 +286,7 @@ impl SettingsDialog {
             checkbox(
                 ui,
                 &mut video.fullscreen_show_subunit_status,
-                "Full-Screen: Show drive/keyboard status",
+                "Full-screen: show drive/keyboard status",
             );
             if hz50 != was {
                 self.draft.machine.refresh_rate = if hz50 {
@@ -338,13 +338,13 @@ impl SettingsDialog {
                 ui,
                 &mut self.speed.authentic,
                 true,
-                "Use Authentic Machine Speed",
+                "Use authentic machine speed",
             );
             radio(
                 ui,
                 &mut self.speed.authentic,
                 false,
-                "Select Custom Speed (in MHz)",
+                "Select custom speed (in MHz)",
             );
             let width = ui.available_width() - 96.0;
             only_if(ui, !self.speed.authentic, "Only at a custom speed.", |ui| {
@@ -366,7 +366,7 @@ impl SettingsDialog {
             speed_scale(ui, width);
         });
 
-        if ui.button("Reset all to Default").clicked() {
+        if ui.button("Reset all to default").clicked() {
             self.confirm = Some(Confirm::ResetAll);
         }
     }
@@ -465,7 +465,7 @@ impl SettingsDialog {
         });
         section(ui, "Clipboard", |ui| {
             ui.horizontal(|ui| {
-                if ui.button("Paste From Clipboard").clicked() {
+                if ui.button("Paste from clipboard").clicked() {
                     ev.push(UiEvent::Paste);
                 }
                 hint(ui, "(Shift+Insert during emulation)");
@@ -492,7 +492,7 @@ impl SettingsDialog {
                 "Enable speech (SSI263 / SC-01) output",
             );
         });
-        notice(ui, Level::Info, "Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the \"...\" button.");
+        notice(ui, Level::Info, "Sound cards are chosen on the Slots page (Mockingboard C, Phasor, SAM). Their chips are set with the \"Options...\" button.");
     }
 
     // ---- Slots ---------------------------------------------------------------------------
@@ -553,7 +553,7 @@ impl SettingsDialog {
                 self.open_sub(AUX);
             }
         });
-        if ui.button("Reset to Default").clicked() {
+        if ui.button("Reset to default").clicked() {
             self.confirm = Some(Confirm::ResetSlots);
         }
         hint(ui, "Changing cards, the model, the CPU or the video refresh rate restarts the emulator when applied.");
@@ -592,12 +592,12 @@ impl SettingsDialog {
                 "Save state on exit",
             );
             ui.horizontal(|ui| {
-                if icon_button(ui, Icon::SaveState, "Save State").clicked() {
+                if icon_button(ui, Icon::SaveState, "Save state").clicked() {
                     self.state_action(crate::actions::Action::SaveState, ev);
                 }
                 keycap(ui, "F11").on_hover_text("F11 during emulation");
                 ui.add_space(space::LG);
-                if icon_button(ui, Icon::LoadState, "Load State").clicked() {
+                if icon_button(ui, Icon::LoadState, "Load state").clicked() {
                     self.state_action(crate::actions::Action::LoadState, ev);
                 }
                 keycap(ui, "F12").on_hover_text("F12 during emulation");
@@ -636,7 +636,7 @@ impl SettingsDialog {
                 "The Freeze's non-autostart F8 rom (Apple ][ or ][+ only)",
             )
         });
-        form_row(ui, "Game I/O Connector:", |ui| {
+        form_row(ui, "Game I/O connector:", |ui| {
             combo(ui, "gameio", &DONGLES, &mut self.draft.joystick.dongle);
         });
         checkbox(ui, &mut self.draft.machine.no_slot_clock, "No-Slot clock");
@@ -645,7 +645,7 @@ impl SettingsDialog {
     fn tool_buttons(&mut self, ui: &mut Ui, ev: &mut Vec<UiEvent>) {
         ui.horizontal(|ui| {
             if ui
-                .button("Benchmark Emulator")
+                .button("Benchmark emulator")
                 .on_hover_text(
                     "Measures video FPS and CPU speed for about 7 seconds on a machine of its own",
                 )

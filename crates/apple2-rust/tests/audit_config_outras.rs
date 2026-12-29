@@ -101,7 +101,7 @@ fn gh183_reboot_asks_first_and_yes_confirms_no_cancels() {
     let t = warm_up(&ctx, &mut draw);
     assert!(has(&t, "Are you sure you want to reboot?"), "{t:?}");
     assert!(events.borrow().is_empty());
-    click_last(&ctx, &t, "Yes", &mut draw);
+    click_last(&ctx, &t, "Reboot", &mut draw);
     assert!(
         events
             .borrow()
@@ -110,14 +110,14 @@ fn gh183_reboot_asks_first_and_yes_confirms_no_cancels() {
         "{:?}",
         events.borrow()
     );
-    // "No" closes the question without a reboot
+    // "Cancel" closes the question without a reboot
     events.borrow_mut().clear();
     let ctx = Context::default();
     let mut ui = UiState::new(&Settings::default());
     ui.request_reboot(true);
     let mut draw = |c: &Context| events.borrow_mut().extend(ui.draw(c, &status, false));
     let t = warm_up(&ctx, &mut draw);
-    click_last(&ctx, &t, "No", &mut draw);
+    click_last(&ctx, &t, "Cancel", &mut draw);
     let t = frame(&ctx, vec![], &mut draw);
     assert!(!has(&t, "Are you sure you want to reboot?"));
     assert!(events.borrow().is_empty());
@@ -206,7 +206,7 @@ fn gh1502_cancel_in_the_ssc_dialog_restores_the_previous_options() {
 // ---- #853: "Improve the Configuration GUI" (AppleWin 1.32.0.0) ---------------------------------
 
 /// A lista exata do History.txt da 1.32.0.0 para a #853, uma linha por item:
-/// página "Slots" com qualquer carta em cada slot; "Reset to Default" só dos slots; "Reset all to
+/// página "Slots" com qualquer carta em cada slot; "Reset to default" só dos slots; "Reset all to
 /// Default" na página principal; caixa "No-Slot clock" na página Advanced; páginas "Sound" e
 /// "Disk" removidas (a janela do a8f0d1d tem PageConfig, PageInput, PageSlots, PageAdvanced).
 /// O port acrescenta uma aba Sound com os interruptores de som que o AppleWin só tem na linha de
@@ -244,15 +244,15 @@ fn gh853_configuration_gui_has_the_1_32_0_0_changes() {
         assert!(titles.contains(&want), "{titles:?}");
     }
     assert!(!titles.contains(&"Disk"), "{titles:?}");
-    // "Reset all to Default" na página principal
+    // "Reset all to default" na página principal
     let t = page_text("Configuration");
-    assert!(has(&t, "Reset all to Default"), "{t:?}");
-    // página Slots: os 8 slots e o "Reset to Default" próprio
+    assert!(has(&t, "Reset all to default"), "{t:?}");
+    // página Slots: os 8 slots e o "Reset to default" próprio
     let t = page_text("Slots");
     for slot in 0..8 {
         assert!(has(&t, &format!("Slot {slot}")), "slot {slot}: {t:?}");
     }
-    assert!(has(&t, "Reset to Default"), "{t:?}");
+    assert!(has(&t, "Reset to default"), "{t:?}");
     // "No-Slot clock" na página Advanced
     let t = page_text("Advanced");
     assert!(has(&t, "No-Slot clock"), "{t:?}");

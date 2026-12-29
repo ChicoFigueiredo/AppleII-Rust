@@ -382,11 +382,11 @@ impl UiState {
             return;
         }
         let buttons = [
-            (ButtonKind::Secondary, "No"),
-            (ButtonKind::DestructivePrimary, "Yes"),
+            (ButtonKind::Secondary, "Cancel"),
+            (ButtonKind::DestructivePrimary, "Reboot"),
         ];
         let icon = Some((Icon::DlgQuestion, Tone::Danger));
-        match Dialog::question("Reboot", icon, &buttons).show(ctx, |ui| {
+        match Dialog::question("Reboot the Apple II?", icon, &buttons).show(ctx, |ui| {
             ui.label("Are you sure you want to reboot?\n(All data will be lost!)");
             hint(ui, "You can skip this dialog by unchecking \"Confirm reboot\" in the Configuration dialog.");
         }) {

@@ -233,7 +233,7 @@ fn card_ui(ui: &mut Ui, spec: &mut SlotCardSpec, ssc: &mut Option<SscForm>, host
                     });
                     notice(ui, Level::Warning, model::SSC_TCP_WARNING);
                 } else {
-                    form_row(ui, "Serial Port:", |ui| {
+                    form_row(ui, "Serial port:", |ui| {
                         let shown = if form.serial_port.is_empty() {
                             "(none)".to_string()
                         } else {

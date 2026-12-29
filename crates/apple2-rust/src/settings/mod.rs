@@ -324,18 +324,18 @@ impl SettingsDialog {
         let Some(c) = &self.confirm else { return };
         let (title, action, text) = match c {
             Confirm::Restart { .. } => (
-                "Configuration",
-                "OK",
+                "Restart needed",
+                "Restart",
                 "The emulator needs to restart as the hardware configuration has changed:",
             ),
             Confirm::ResetAll => (
-                "Reset Configuration",
-                "OK",
+                "Reset configuration?",
+                "Reset",
                 "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.",
             ),
             Confirm::ResetSlots => (
-                "Slots",
-                "OK",
+                "Reset slots?",
+                "Reset",
                 "Reset the cards of all slots to the defaults for this model?",
             ),
         };

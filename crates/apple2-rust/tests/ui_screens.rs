@@ -276,11 +276,11 @@ fn questions_and_notices() {
         let mut m = Main::new(&set);
         m.ui.request_reboot(true);
         m.shot(&mut host, &format!("confirm-reboot-{t}"));
-        host.click("No", |c| m.draw(c));
+        host.click("Cancel", |c| m.draw(c));
         assert!(!m.ui.confirm_reboot && m.events.is_empty());
         m.ui.request_reboot(true);
         m.settle(&mut host);
-        host.click("Yes", |c| m.draw(c));
+        host.click("Reboot", |c| m.draw(c));
         assert!(matches!(m.events.as_slice(), [UiEvent::RebootConfirmed]));
 
         m.ui.benchmark_running = true;
@@ -294,7 +294,7 @@ fn questions_and_notices() {
 
         m.ui.settings.open_at(&set, "slots");
         m.settle(&mut host);
-        host.click("Reset to Default", |c| m.draw(c));
+        host.click("Reset to default", |c| m.draw(c));
         m.shot(&mut host, &format!("confirm-reset-slots-{t}"));
 
         m.ui.settings.open_at(&set, "advanced");
