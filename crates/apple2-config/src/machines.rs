@@ -9,6 +9,7 @@ use crate::card::SlotCardSpec;
 use crate::roms::RomSettings;
 use crate::settings::{AuxSettings, DongleType, MachineSettings, RgbCardType, Slots};
 use crate::{CardType, Settings, StoreError};
+use apple2_cardkit::OptionValue;
 use apple2_core::Model;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -249,7 +250,11 @@ impl Builtin {
                 s.reset_slot0_for_model();
                 s.aux.card = SlotCardSpec::Empty;
                 s.joystick.shift_key_mod = true;
-                s.slots.0[2] = module("themill");
+                // OS-9 needs the map of its daughterboard; the demonstration wants "original"
+                s.slots.0[2] = SlotCardSpec::Module {
+                    id: "themill".into(),
+                    options: [("mapping".to_string(), OptionValue::Text("os9".into()))].into(),
+                };
             }
         }
         Hardware::of(&s)

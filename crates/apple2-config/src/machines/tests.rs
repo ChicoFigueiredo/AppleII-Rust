@@ -248,6 +248,18 @@ fn every_ready_machine_is_valid_for_its_model() {
     }
 }
 
+/// OS-9 does not boot with the card's original memory map.
+#[test]
+fn the_ready_mill_has_the_os9_map() {
+    let h = Builtin::Mill.hardware();
+    let SlotCardSpec::Module { id, options } = &h.slots.0[2] else {
+        panic!("{:?}", h.slots.0[2]);
+    };
+    assert_eq!(id, "themill");
+    let os9 = apple2_cardkit::OptionValue::Text("os9".into());
+    assert_eq!(options.get("mapping"), Some(&os9));
+}
+
 #[test]
 fn the_command_line_counts_for_one_run_only() {
     let mut base = Settings::default();

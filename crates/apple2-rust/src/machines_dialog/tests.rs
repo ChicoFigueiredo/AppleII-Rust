@@ -83,7 +83,9 @@ fn new_duplicate_rename_delete() {
     let (mut d, store, _, dir) = dialog("crud");
     d.name_given(Naming::New, "Games").unwrap();
     assert_eq!(d.selected(), "games");
+    d.slot = 5;
     d.name_given(Naming::Rename, "Arcade").unwrap();
+    assert_eq!(d.slot, 5, "renaming keeps the picked slot");
     d.name_given(Naming::Duplicate, "Arcade 2").unwrap();
     assert_eq!(d.selected(), "arcade-2");
     assert!(matches!(

@@ -29,7 +29,7 @@ Na primeira execução, a configuração que você já tinha vira **My Apple II*
 | CP/M on the SoftCard | SoftCard no slot 4 e RamWorks | disco CP/M da SoftCard no drive 1 |
 | CP/M on the Appli-Card | Appli-Card no slot 5 e RamWorks | disco CP/M da Appli-Card no drive 1 |
 | AD8088: CP/M-86 and MS-DOS | AD8088 no slot 5 e disco rígido no slot 7 | imagem de disco rígido com CP/M-86 ou MS-DOS |
-| The Mill (6809) | ][+, The Mill no slot 2 | disco da The Mill (OS-9 ou demonstração) no drive 1 |
+| The Mill (6809) | ][+, The Mill no slot 2 | disco do OS-9 no drive 1 (para o de demonstração, mude o mapa de memória da Carta para Original) |
 
 Os discos de terceiros não acompanham o programa. Uma máquina sem disco abre assim mesmo.
 

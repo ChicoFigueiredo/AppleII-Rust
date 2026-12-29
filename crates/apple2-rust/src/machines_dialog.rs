@@ -346,7 +346,9 @@ impl MachinesDialog {
             }
             Naming::Rename => {
                 store.rename(&self.selected, name)?;
-                self.selected.clone()
+                self.reload();
+                self.reveal = 3;
+                return Ok(()); // same machine: the picked slot stays
             }
         };
         self.reload();

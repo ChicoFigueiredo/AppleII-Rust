@@ -1730,8 +1730,8 @@ texts! {
         "Insert a hard disk image with CP/M-86 or MS-DOS as hard disk 1.",
         "Insira como disco rígido 1 uma imagem com CP/M-86 ou MS-DOS.";
     hint_mill =>
-        "Insert a disk for The Mill (OS-9 or its demonstration) in drive 1.",
-        "Insira no drive 1 um disco para a The Mill (OS-9 ou a demonstração).";
+        "Insert an OS-9 disk for The Mill in drive 1. For the demonstration disk, set the card's memory map to Original (F8).",
+        "Insira no drive 1 um disco do OS-9 para a The Mill. Para o disco de demonstração, mude o mapa de memória da Carta para Original (F8).";
     use_machine =>
         "Use this machine",
         "Usar esta máquina";
