@@ -29,6 +29,7 @@ pub mod printer_window;
 pub mod screenshot;
 pub mod settings;
 pub mod state_io;
+pub mod theme;
 pub mod toolbar;
 pub mod ui;
 pub mod video;

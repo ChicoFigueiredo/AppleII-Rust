@@ -69,61 +69,6 @@ Calculado pela fórmula de luminância relativa do WCAG sobre os valores do `tok
 4,5:1 para texto (AA), 3:1 para contornos de controle e sinais gráficos (1.4.11). Texto
 desabilitado é isento, mas fica acima de 3:1.
 
-dark
-  text       on win     #EDE6D8 #24211D 12.91
-  text       on rail    #EDE6D8 #1B1917 14.12
-  text       on field   #EDE6D8 #2F2B26 11.32
-  text       on hover   #EDE6D8 #3A352F  9.77
-  text2      on win     #B9B0A1 #24211D  7.47
-  text2      on rail    #B9B0A1 #1B1917  8.17
-  text2      on field   #B9B0A1 #2F2B26  6.55
-  dis        on win     #7D7568 #24211D  3.52
-  accent     on win     #5FD98A #24211D  8.99
-  accent     on rail    #5FD98A #1B1917  9.83
-  accent     on field   #5FD98A #2F2B26  7.88
-  on_accent  on accent  #0E1A12 #5FD98A 10.02
-  amber      on win     #F2B544 #24211D  8.75
-  amber      on rail    #F2B544 #1B1917  9.57
-  red        on win     #FF6B5E #24211D  5.74
-  red        on rail    #FF6B5E #1B1917  6.27
-  red        on field   #FF6B5E #2F2B26  5.03
-  bstrong    on win     #857B6C #24211D  3.85
-  bstrong    on field   #857B6C #2F2B26  3.38
-  border     on win     #4D463D #24211D  1.72
-  legend     on key     #F4EEE2 #3A2E27 11.36
-  legend     on keyhov  #F4EEE2 #4A3B32  9.26
-  legend2    on key     #C9BBA9 #3A2E27  6.98
-  key        on rail    #3A2E27 #1B1917  1.34
-  accent     on key     #5FD98A #3A2E27  7.36
-  amber      on key     #F2B544 #3A2E27  7.17
-light
-  text       on win     #27221C #EEE8DA 12.91
-  text       on rail    #27221C #D8CFBB 10.18
-  text       on field   #27221C #FBF8F1 14.87
-  text       on hover   #27221C #E3DBC9 11.44
-  text2      on win     #5A5145 #EEE8DA  6.37
-  text2      on rail    #5A5145 #D8CFBB  5.03
-  text2      on field   #5A5145 #FBF8F1  7.34
-  dis        on win     #93897A #EEE8DA  2.82
-  accent     on win     #1B6E3C #EEE8DA  5.14
-  accent     on rail    #1B6E3C #D8CFBB  4.06
-  accent     on field   #1B6E3C #FBF8F1  5.92
-  on_accent  on accent  #FFFFFF #1B6E3C  6.28
-  amber      on win     #8A5700 #EEE8DA  4.99
-  amber      on rail    #8A5700 #D8CFBB  3.94
-  red        on win     #B3261E #EEE8DA  5.35
-  red        on rail    #B3261E #D8CFBB  4.22
-  red        on field   #B3261E #FBF8F1  6.16
-  bstrong    on win     #857A64 #EEE8DA  3.46
-  bstrong    on field   #857A64 #FBF8F1  3.99
-  border     on win     #B3A891 #EEE8DA  1.93
-  legend     on key     #F4EEE2 #3A2E27 11.36
-  legend     on keyhov  #F4EEE2 #4A3B32  9.26
-  legend2    on key     #C9BBA9 #3A2E27  6.98
-  key        on rail    #3A2E27 #D8CFBB  8.48
-  accent     on key     #1B6E3C #3A2E27  2.09
-  amber      on key     #8A5700 #3A2E27  2.15
-
 **dark**
 
 | Primeiro plano | Fundo | Razão | Mínimo | |
@@ -269,9 +214,9 @@ rasterizados de novo no tamanho exato em pixels, nunca ampliados.
 
 | Elemento | Pontos | 100% (px) | 200% (px) |
 |---|---|---|---|
-| Barra de teclas (largura) | 64 | 64 | 128 |
-| Tecla | 52 x 44 | 52 x 44 | 104 x 88 |
-| Tecla compacta (altura / ícone) | 26 / 20 | 26 / 20 | 52 / 40 |
+| Barra de teclas (largura) | 84 | 84 | 168 |
+| Tecla | 72 x 50 | 72 x 50 | 144 x 100 |
+| Tecla compacta / ícone | 72 x 26 / 20 | 72 x 26 / 20 | 144 x 52 / 40 |
 | Ícone da tecla | 24 | 24 | 48 |
 | Lâmpada na tecla | 10 | 10 | 20 |
 | Barra de estado (altura) | 26 | 26 | 52 |
@@ -283,10 +228,10 @@ rasterizados de novo no tamanho exato em pixels, nunca ampliados.
 | Configuração | 760 x 540 | 760 x 540 | 1520 x 1080 |
 | Menor alvo clicável | 24 | 24 | 48 |
 
-Janela de 1280x720 em 100%: a barra de 64 pt deixa 1216 x 694 para a tela, que em escala livre
+Janela de 1280x720 em 100%: a barra de 84 pt deixa 1196 x 694 para a tela, que em escala livre
 ocupa 1012 x 694 (1,81x) e em escala inteira 560 x 384 (1x).
 Com 1280x720 em 200% a área útil é de 640 x 360 pt: as teclas passam à altura compacta de
-26 pt com ícone de 20, somem as legendas `F-n` (ficam no tooltip) e os espaços caem para 2 e 4;
+26 pt com ícone de 20, somem o nome e o atalho (ficam no tooltip) e os espaços caem para 2 e 4;
 as 11 teclas ocupam 324 pt e cabem nos 334 disponíveis. Se ainda faltar, a barra rola. Janelas
 limitam-se a `área - 16 pt` e rolam o corpo, mantendo título e rodapé fixos.
 

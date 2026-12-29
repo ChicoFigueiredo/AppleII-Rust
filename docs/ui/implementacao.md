@@ -63,12 +63,12 @@ PNG: `janela-principal-*.png`, `janela-principal-200-*.png`.
 
 | | Hoje | Novo |
 |---|---|---|
-| Largura | 104 | `rail_width` 64; `Frame` com `fill = rail`, margem interna (6, 8), traço direito 1 pt `border` |
-| Botão | `ImageButton` de 40 + rótulo e F-n ao lado | tecla de 52 x 44 pintada à mão: retângulo `key`, raio 5, contorno 1 pt `key_edge`; ícone de 24 centrado a 4 do topo, tingido `key_legend`; legenda `F1` em `key` (mono 10), cor `key_legend_dim`, centrada a 3 da base |
-| Rótulo ("Help", "Run"...) | texto ao lado | só no tooltip: `Help (F1)`, como hoje. `Run (paused)` continua no tooltip |
+| Largura | 104 | `rail_width` 84; `Frame` com `fill = rail`, margem interna (6, 8), traço direito 1 pt `border` |
+| Botão | `ImageButton` de 40 + rótulo e F-n ao lado | tecla de 72 x 50 pintada à mão: retângulo `key`, raio 5, contorno 1 pt `key_edge`; ícone de 24 centrado a 5 do topo, tingido `key_legend`; nome da ação embaixo, em `name` (12), cor `key_legend`; atalho `F1` em `key` (mono 10), cor `key_legend_dim`, no canto superior esquerdo |
+| Rótulo ("Help", "Run"...) | texto ao lado | sempre visível embaixo do ícone, também em português ("Impressora" é o mais longo). O tooltip `Help (F1)` continua, com `Run (paused)` na pausa |
 | LED do drive | imagem de 12 ao lado do F-n | imagem de 10 no canto superior direito da tecla, a 3 das bordas |
 | Espaço | 6 entre todos | 4 dentro do grupo, 12 entre grupos |
-| Estados | padrão do egui | hover `key_hover`; pressionada `key_pressed` e conteúdo 1 pt abaixo; foco: anel; ativa: filete de 3 pt na base, de x+6 a x+46 |
+| Estados | padrão do egui | hover `key_hover`; pressionada `key_pressed` e conteúdo 1 pt abaixo; foco: anel; ativa: filete de 2 pt a 1 pt da base, de x+6 a x+66 |
 
 Ordem e grupos: `Help` | `Run` | `Drive 1`, `Drive 2`, `Swap` | `Full`, `Debug`, `Config` |
 **`Save state`, `Load state`** | `Printer` (só com Generic Printer, como hoje).
@@ -82,13 +82,13 @@ Ordem e grupos: `Help` | `Run` | `Drive 1`, `Drive 2`, `Swap` | `Full`, `Debug`,
 - **Tecla ativa** (filete `lamp_green`): `Debug` com `status.debugger_active`; `Full` não se
   aplica (a barra some em tela cheia); `Config` com a janela aberta; `Help` com a Ajuda aberta.
   `Run` com `status.paused`: filete `lamp_amber`.
-- **Printer**: legenda `PRN` no lugar do F-n; LED `led-read` enquanto `printer_activity`
+- **Printer**: sem atalho; LED `led-read` enquanto `printer_activity`
   estiver ativa, senão `led-off`.
 - `drive_rects` continua sendo o retângulo da tecla (alvo de arrastar e soltar). Ao arrastar um
   arquivo sobre a janela, as teclas Drive 1 e Drive 2 ganham o anel `accent`.
-- **Altura insuficiente**: altura necessária = 11 x 44 + 5 x 12 + 5 x 4 + 16 = 580 (10 teclas
-  sem impressora: 524). Se `ui.available_height()` for menor, usar o modo compacto: tecla de
-  52 x 26 (`key_compact_h`), ícone de 20, sem a legenda F-n, 2 entre teclas e 4 entre grupos,
+- **Altura insuficiente**: altura necessária = 11 x 50 + 5 x 12 + 5 x 4 + 16 = 646 (10 teclas
+  sem impressora: 584). Se `ui.available_height()` for menor, usar o modo compacto: tecla de
+  72 x 26 (`key_compact`), ícone de 20, sem nome nem atalho, 2 entre teclas e 4 entre grupos,
   margem vertical 4 (11 x 26 + 5 x 2 + 5 x 4 + 8 = 324); se ainda faltar, envolver em
   `ScrollArea::vertical` sem barra visível.
 

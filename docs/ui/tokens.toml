@@ -86,6 +86,7 @@ body    = 14.0                  # texto e controles (ui)
 small   = 12.0                  # dicas, notas, rodapés (ui)
 label   = 11.0                  # rótulo de seção em MAIÚSCULAS, mono, letter_spacing 1.0
 data    = 13.0                  # valores de máquina: trilha, setor, MHz, endereços, caminhos (mono)
+name    = 12.0                  # nome da ação na tecla (ui)
 key     = 10.0                  # "F1".."F12" na tecla (mono)
 
 # ---------------------------------------------------------------- espaço, raio, borda
@@ -115,9 +116,9 @@ icon     = 2.0                  # traço dos ícones na grade de 24
 
 # ---------------------------------------------------------------- tamanhos (pt; px = pt * escala)
 [size]
-rail_width        = 64.0        # antes 104
-key               = [52.0, 44.0]   # tecla da barra (largura, altura)
-key_compact_h     = 26.0        # altura quando falta espaço (some a legenda F-n)
+rail_width        = 84.0        # antes 104
+key               = [72.0, 50.0]   # tecla da barra (largura, altura)
+key_compact       = [72.0, 26.0]   # quando falta altura (somem o nome e o atalho)
 key_icon_compact  = 20.0
 key_gap_compact   = [2.0, 4.0]  # entre teclas, entre grupos
 key_icon          = 24.0        # 24 px em 100%, 48 px em 200%

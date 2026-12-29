@@ -1,116 +1,94 @@
-//! Toolbar icons: AppleWin's bitmaps redrawn as SVG (`assets/ui/toolbar/*.svg`, embedded here),
-//! rasterised once per pixel size with `resvg` and cached as egui textures.
+//! Interface icons: one-colour SVG drawings (`assets/ui/toolbar/*.svg`, embedded here; see
+//! `assets/ui/README.md`), rasterised once per pixel size with `resvg` and cached as egui textures.
+//! They are white and take their colour from `Image::tint`; only the LEDs carry their own.
 
-use egui::{ColorImage, Context, TextureHandle, TextureOptions};
+use egui::{ColorImage, Context, Id, Image, TextureHandle, TextureOptions, Vec2};
 use resvg::{tiny_skia, usvg};
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Icon {
-    Help,
-    Run,
-    RunPravets,
-    RunTk3000,
-    RunBase64a,
-    Drive1,
-    Drive2,
-    DriveSwap,
-    Fullscreen,
-    Debug,
-    Setup,
-    LedOff,
-    LedRead,
-    LedWrite,
-    LedProtected,
-    CapsOff,
-    CapsOn,
-    CapsOnLat,
-    CapsOnP8,
-    /// Printer Center button (no AppleWin original).
-    Printer,
-}
+/// Declares [`Icon`] from (variant, file stem) pairs.
+macro_rules! icons {
+    ($($variant:ident => $file:literal,)*) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum Icon {
+            $($variant,)*
+        }
 
-macro_rules! svg {
-    ($f:literal) => {
-        include_bytes!(concat!("../../../assets/ui/toolbar/", $f, ".svg")).as_slice()
+        impl Icon {
+            pub const ALL: &'static [Icon] = &[$(Icon::$variant,)*];
+
+            /// File stem under `assets/ui/toolbar/`.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Icon::$variant => $file,)*
+                }
+            }
+
+            pub fn svg(self) -> &'static [u8] {
+                match self {
+                    $(Icon::$variant => include_bytes!(concat!(
+                        "../../../assets/ui/toolbar/",
+                        $file,
+                        ".svg"
+                    )),)*
+                }
+            }
+        }
     };
 }
 
+icons! {
+    Help => "help",
+    Run => "run",
+    RunPravets => "run-pravets",
+    RunTk3000 => "run-tk3000",
+    RunBase64a => "run-base64a",
+    Drive1 => "drive1",
+    Drive2 => "drive2",
+    DriveSwap => "drive-swap",
+    Fullscreen => "fullscreen",
+    Debug => "debug",
+    Setup => "setup",
+    SaveState => "save-state",
+    LoadState => "load-state",
+    Printer => "printer",
+    LedOff => "led-off",
+    LedRead => "led-read",
+    LedWrite => "led-write",
+    LedProtected => "led-protected",
+    CapsOff => "caps-off",
+    CapsOn => "caps-on",
+    CapsOnLat => "caps-on-lat",
+    CapsOnP8 => "caps-on-p8",
+    PageConfiguration => "page-configuration",
+    PageInput => "page-input",
+    PageSound => "page-sound",
+    PageSlots => "page-slots",
+    PageAdvanced => "page-advanced",
+    PrintSavePdf => "print-save-pdf",
+    PrintSaveRaw => "print-save-raw",
+    PrintFinish => "print-finish",
+    PrintCancel => "print-cancel",
+    PrintReprint => "print-reprint",
+    PrintDelete => "print-delete",
+    NavFirst => "nav-first",
+    NavPrev => "nav-prev",
+    NavNext => "nav-next",
+    NavLast => "nav-last",
+    ZoomIn => "zoom-in",
+    ZoomOut => "zoom-out",
+    FitWidth => "fit-width",
+    DlgWarning => "dlg-warning",
+    DlgError => "dlg-error",
+    DlgInfo => "dlg-info",
+    DlgQuestion => "dlg-question",
+    Eject => "eject",
+    Lock => "lock",
+    Folder => "folder",
+}
+
 impl Icon {
-    pub const ALL: [Icon; 20] = [
-        Icon::Help,
-        Icon::Run,
-        Icon::RunPravets,
-        Icon::RunTk3000,
-        Icon::RunBase64a,
-        Icon::Drive1,
-        Icon::Drive2,
-        Icon::DriveSwap,
-        Icon::Fullscreen,
-        Icon::Debug,
-        Icon::Setup,
-        Icon::LedOff,
-        Icon::LedRead,
-        Icon::LedWrite,
-        Icon::LedProtected,
-        Icon::CapsOff,
-        Icon::CapsOn,
-        Icon::CapsOnLat,
-        Icon::CapsOnP8,
-        Icon::Printer,
-    ];
-
-    /// File stem under `assets/ui/toolbar/`.
-    pub fn name(self) -> &'static str {
-        match self {
-            Icon::Help => "help",
-            Icon::Run => "run",
-            Icon::RunPravets => "run-pravets",
-            Icon::RunTk3000 => "run-tk3000",
-            Icon::RunBase64a => "run-base64a",
-            Icon::Drive1 => "drive1",
-            Icon::Drive2 => "drive2",
-            Icon::DriveSwap => "drive-swap",
-            Icon::Fullscreen => "fullscreen",
-            Icon::Debug => "debug",
-            Icon::Setup => "setup",
-            Icon::LedOff => "led-off",
-            Icon::LedRead => "led-read",
-            Icon::LedWrite => "led-write",
-            Icon::LedProtected => "led-protected",
-            Icon::CapsOff => "caps-off",
-            Icon::CapsOn => "caps-on",
-            Icon::CapsOnLat => "caps-on-lat",
-            Icon::CapsOnP8 => "caps-on-p8",
-            Icon::Printer => "printer",
-        }
-    }
-
-    pub fn svg(self) -> &'static [u8] {
-        match self {
-            Icon::Help => svg!("help"),
-            Icon::Run => svg!("run"),
-            Icon::RunPravets => svg!("run-pravets"),
-            Icon::RunTk3000 => svg!("run-tk3000"),
-            Icon::RunBase64a => svg!("run-base64a"),
-            Icon::Drive1 => svg!("drive1"),
-            Icon::Drive2 => svg!("drive2"),
-            Icon::DriveSwap => svg!("drive-swap"),
-            Icon::Fullscreen => svg!("fullscreen"),
-            Icon::Debug => svg!("debug"),
-            Icon::Setup => svg!("setup"),
-            Icon::LedOff => svg!("led-off"),
-            Icon::LedRead => svg!("led-read"),
-            Icon::LedWrite => svg!("led-write"),
-            Icon::LedProtected => svg!("led-protected"),
-            Icon::CapsOff => svg!("caps-off"),
-            Icon::CapsOn => svg!("caps-on"),
-            Icon::CapsOnLat => svg!("caps-on-lat"),
-            Icon::CapsOnP8 => svg!("caps-on-p8"),
-            Icon::Printer => svg!("printer"),
-        }
-    }
-
     /// AppleWin's RUN button bitmap per machine model (`Win32Frame::CreateGdiObjects`);
     /// `model` is the `Model` Debug name used by `EmuStatus`.
     pub fn run_for_model(model: &str) -> Icon {
@@ -120,6 +98,12 @@ impl Icon {
             "Base64A" => Icon::RunBase64a,
             _ => Icon::Run,
         }
+    }
+
+    /// The lamps bring their own colours; every other icon is white, to be tinted.
+    pub fn is_lamp(self) -> bool {
+        use Icon::{LedOff, LedProtected, LedRead, LedWrite};
+        matches!(self, LedOff | LedRead | LedWrite | LedProtected)
     }
 
     /// Caps Lock indicator bitmap (`DrawStatusArea`): Pravets uses the "C" (P8) pair; the other
@@ -153,13 +137,13 @@ pub fn rasterize(svg: &[u8], px: u32) -> Option<ColorImage> {
 
 /// Textures per (icon, pixel size); a new scale (`pixels_per_point`) rasterises afresh.
 #[derive(Default)]
-pub struct IconCache {
+struct IconCache {
     textures: HashMap<(Icon, u32), TextureHandle>,
 }
 
 impl IconCache {
     /// Texture of `icon` for a `points` x `points` square at the context's current scale.
-    pub fn get(&mut self, ctx: &Context, icon: Icon, points: f32) -> Option<&TextureHandle> {
+    fn get(&mut self, ctx: &Context, icon: Icon, points: f32) -> Option<&TextureHandle> {
         let px = (points * ctx.pixels_per_point()).round().max(8.0) as u32;
         if let std::collections::hash_map::Entry::Vacant(e) = self.textures.entry((icon, px)) {
             let img = rasterize(icon.svg(), px)?;
@@ -171,6 +155,17 @@ impl IconCache {
         }
         self.textures.get(&(icon, px))
     }
+}
+
+/// `icon` as a white image of `points` x `points`, from the cache kept in `ctx`.
+pub fn image(ctx: &Context, icon: Icon, points: f32) -> Option<Image<'static>> {
+    let cache = ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<Arc<Mutex<IconCache>>>(Id::NULL)
+            .clone()
+    });
+    let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
+    let texture = cache.get(ctx, icon, points)?;
+    Some(Image::new((texture.id(), Vec2::splat(points))))
 }
 
 #[cfg(test)]
