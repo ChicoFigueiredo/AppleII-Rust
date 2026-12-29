@@ -38,7 +38,7 @@ const SUITES: [(&str, bool); 7] = [
 
 /// Known divergence: `lock cli` #1274 ends its capture before the padding NOP that the replay
 /// runs (same final state otherwise).
-const KNOWN_FAILURES: u64 = 1;
+const KNOWN_FAILURE: (&str, &str, &str) = ("tin_instruction", "FA", "#1274 `lock cli`: ip got ");
 
 /// Clock-timed suite: reported, not asserted.
 const TIMED: &str = "tin_halt_tf";
@@ -539,8 +539,16 @@ fn report(root: &Path, results: &BTreeMap<(&str, String), FileResult>) {
     )
     .unwrap();
     println!("{}", md.split("\n### Por arquivo").next().unwrap());
-    assert_eq!(
-        fail, KNOWN_FAILURES,
+    let (suite, file, first) = KNOWN_FAILURE;
+    let known = results.iter().any(|((s, n), r)| {
+        *s == suite
+            && n == file
+            && r.first
+                .as_ref()
+                .is_some_and(|d| d.starts_with(first) && !d.contains(';'))
+    });
+    assert!(
+        fail == 1 && known,
         "veja tests/conformance/reports/8088-singlestep.md"
     );
 }
