@@ -77,6 +77,33 @@ impl PdfDate {
     }
 }
 
+/// The words the export itself writes (cover sheet and PDF subject); Portuguese by default. What
+/// the Apple II printed is not touched by them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PdfWords {
+    pub date: &'static str,
+    pub machine: &'static str,
+    pub printer: &'static str,
+    pub author: &'static str,
+    pub note: &'static str,
+    pub generated_by: &'static str,
+    pub subject: &'static str,
+}
+
+impl Default for PdfWords {
+    fn default() -> Self {
+        PdfWords {
+            date: "Data",
+            machine: "Máquina",
+            printer: "Impressora",
+            author: "Autor",
+            note: "Nota",
+            generated_by: "Gerado por",
+            subject: "Impressão do Apple II",
+        }
+    }
+}
+
 /// Document properties. Always written (Info dictionary and XMP).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PdfMeta {
@@ -97,6 +124,7 @@ pub struct PdfMeta {
     /// Seed of the worn ribbon (e.g. derived from the Trabalho de impressão's raw bytes). `None`
     /// derives it from each page's dots, which is deterministic too.
     pub ribbon_seed: Option<u64>,
+    pub words: PdfWords,
 }
 
 impl Default for PdfMeta {
@@ -111,6 +139,7 @@ impl Default for PdfMeta {
             app_version: env!("CARGO_PKG_VERSION").into(),
             cover: false,
             ribbon_seed: None,
+            words: PdfWords::default(),
         }
     }
 }
@@ -453,7 +482,7 @@ fn subject(meta: &PdfMeta) -> String {
         .into_iter()
         .filter(|p| !p.is_empty())
         .collect();
-    format!("Impressão do Apple II — {}", parts.join(" — "))
+    format!("{} — {}", meta.words.subject, parts.join(" — "))
 }
 
 fn info_dict(meta: &PdfMeta) -> String {
@@ -930,28 +959,38 @@ fn cover_content(width: u32, height: u32, meta: &PdfMeta) -> Vec<u8> {
     }
     y -= 18.0;
     if let Some(d) = &meta.date {
-        line(&mut c, &mut y, 12.0, &format!("Data: {}", d.human()));
+        line(
+            &mut c,
+            &mut y,
+            12.0,
+            &format!("{}: {}", meta.words.date, d.human()),
+        );
     }
     if !meta.apple2_model.is_empty() {
         line(
             &mut c,
             &mut y,
             12.0,
-            &format!("Máquina: {}", meta.apple2_model),
+            &format!("{}: {}", meta.words.machine, meta.apple2_model),
         );
     }
     line(
         &mut c,
         &mut y,
         12.0,
-        &format!("Impressora: {}", meta.printer_profile),
+        &format!("{}: {}", meta.words.printer, meta.printer_profile),
     );
     if !meta.author.is_empty() {
-        line(&mut c, &mut y, 12.0, &format!("Autor: {}", meta.author));
+        line(
+            &mut c,
+            &mut y,
+            12.0,
+            &format!("{}: {}", meta.words.author, meta.author),
+        );
     }
     if !meta.note.trim().is_empty() {
         y -= 12.0;
-        line(&mut c, &mut y, 12.0, "Nota:");
+        line(&mut c, &mut y, 12.0, &format!("{}:", meta.words.note));
         for l in wrap(&meta.note, 80) {
             line(&mut c, &mut y, 11.0, &l);
         }
@@ -961,7 +1000,7 @@ fn cover_content(width: u32, height: u32, meta: &PdfMeta) -> Vec<u8> {
         "BT /FH 9 Tf 1 0 0 1 {} {} Tm <{}> Tj ET",
         num(margin),
         num(margin / 2.0),
-        winansi_bytes(&format!("Gerado por {}", producer(meta)))
+        winansi_bytes(&format!("{} {}", meta.words.generated_by, producer(meta)))
     );
     c.into_bytes()
 }

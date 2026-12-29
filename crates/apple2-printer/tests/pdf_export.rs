@@ -243,6 +243,7 @@ fn full_meta() -> PdfMeta {
         app_version: "9.8.7".into(),
         cover: false,
         ribbon_seed: None,
+        words: Default::default(),
     }
 }
 
