@@ -13,7 +13,8 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 ## Não executado (BLOCKED)
 
-- Janela com a interface nova (0.3.0-alpha.1 em diante, inclusive a tela Máquinas): conferida no Wine com o programa de Windows; falta vê-la no Windows 11 real e no macOS. No Windows 11 em VM passaram a suíte e 7 de 7 telas do Apple II idênticas às do Linux (29/12/2026).
+- Janela com a interface nova (0.3.0-alpha.1 em diante, inclusive a tela Máquinas): conferida num Windows 11 em VM em 29/12/2026 ([relatório](conformance/platform/relatorio-plataformas.md)); falta o macOS.
+- Som no Windows: na VM, o contador "falhas de áudio" foi de 2 a 27 em cerca de 5 minutos (cortes curtos, não contínuos). Falta saber se acontece num PC físico e ouvir o som.
 - macOS: tudo. Windows: DPI por monitor, áudio, gamepad, SmartScreen e GPU real (a suíte, o console e o pacote passaram numa VM Windows 11 em 28/12/2026). Roteiros em [conformance/manual-tests/plataformas.md](conformance/manual-tests/plataformas.md).
 - Hardware físico: gamepad, captura de mouse, som audível, serial real, pcap/Npcap, impressora, teclado regional. Roteiros em [conformance/manual-tests/](conformance/manual-tests/).
 - `release.yml`: os passos novos (SBOM, licenças, SHA256SUMS) nunca rodaram em CI. A CI só roda por ordem do dono.

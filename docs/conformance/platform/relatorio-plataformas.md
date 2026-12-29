@@ -28,6 +28,21 @@ Candidata `0.2.0-rc.1` refeita; comandos enviados pelo agente da VM.
 | Controle: `apple2-rust.exe --help > arquivo` | 0 bytes, o defeito original, esperado no programa de janela |
 | Janela pelo duplo clique e pelo `.com` | pendente: a VM estava sem usuário logado. No Wine, `.exe` e `.com` abrem a janela e fecham com código 0; no Windows, um teste confere que só o `.exe` é do subsistema gráfico |
 
+## Windows 11 em VM, interface nova (29/12/2026)
+
+Programa compilado do commit `96fea04`, na mesma VM, com o dono conectado.
+
+| Verificação | Resultado |
+|---|---|
+| Suíte completa (233 programas de teste) | 2.046 passaram, 6 falharam e 16 ignorados na primeira passada. Cinco falhas eram uma pasta temporária que faltava na VM; a outra, uma folga de tempo apertada em `spool_perf`. Repetidos só esses dois programas, com a pasta criada e a folga corrigida, passaram |
+| Telas do Apple II em modo headless | 7 de 7 idênticas às do Linux |
+| Janela | PASS: DOS 3.3, teclado, Máquinas com as placas, Configuração, Ajuda, tela cheia |
+| Salvar e carregar estado (`.star`) pelos diálogos do Windows | PASS |
+| Impressão na Central e "Salvar PDF" | PASS |
+| Som | inconclusivo: o contador "falhas de áudio" foi de 2 a 27 em cerca de 5 minutos; ninguém ouviu a saída |
+
+Não verificado: PC físico, GPU real, DPI por monitor, controles, SmartScreen e a troca de idioma.
+
 ## HU-0901: funcionalidade nos três sistemas
 
 | # | Critério | Linux | Windows (Wine) | Windows nativo | macOS |
