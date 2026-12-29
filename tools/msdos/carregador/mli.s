@@ -37,8 +37,6 @@ DIR     = DATA          ; directory blocks are only read by OPEN
 
 SOFTEV  = $03F2
 PWREDUP = $03F4
-KBD     = $C000
-KBDSTRB = $C010
 COUT    = $FDED
 HOME    = $FC58
 SETVID  = $FE93
@@ -733,13 +731,14 @@ do_quit:
         jsr     SETKBD
         jsr     SETVID
         jsr     HOME
-        lda     slotunit        ; Ctrl-Reset now restarts too
+        ; The 8088 is still running the closed system and only a reset of the machine stops it,
+        ; so there is no restart from here: Ctrl-Reset now goes to the disk card's firmware.
+        lda     slotunit
         lsr     a
         lsr     a
         lsr     a
         lsr     a
         ora     #$C0
-        sta     boot+2
         sta     SOFTEV+1
         eor     #$A5
         sta     PWREDUP
@@ -748,11 +747,7 @@ do_quit:
         lda     #<msg_quit
         ldx     #>msg_quit
         jsr     print
-        bit     KBDSTRB
-:       bit     KBD
-        bpl     :-
-        bit     KBDSTRB
-boot:   jmp     $C000           ; patched: $Cn00
+@done:  jmp     @done
 
 print:  sta     SRC
         stx     SRC+1
@@ -781,7 +776,7 @@ hex:    pha
         jmp     COUT
 
 msg_quit:
-        .byte   "MS-DOS CLOSED.", $0D, $0D, "PRESS A KEY TO START AGAIN.", $0D, 0
+        .byte   "MS-DOS CLOSED.", $0D, $0D, "PRESS CTRL-RESET TO START AGAIN.", $0D, 0
 msg_fail:
         .byte   "MS-DOS: CANNOT LOAD THE BRIDGE, ERROR $", 0
 

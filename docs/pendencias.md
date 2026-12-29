@@ -43,6 +43,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 - The Mill: o 6502 roda em velocidade plena enquanto o 6809 roda; o Pascal Speedup Kit não foi testado ([cartas/the-mill.md](cartas/the-mill.md)).
 - AD8088: a DMA não rouba ciclos do Apple II; vários programas do disco do MS-DOS não foram testados ([cartas/ad8088.md](cartas/ad8088.md)).
+- MS-DOS (disco base): sem relógio (a data começa em 1980); a impressão não usa a SSC; `FORMAT`, `PRINT`, `DISKCOPY` e `HGRCUBE` não foram testados.
 - ThunderClock Plus: emulado na biblioteca, sem tipo de carta para escolher na configuração (o AppleWin também não o oferece).
 - Uthernet II: PPPoE, SPI e interrupções não existem (modos sem suporte falham fechados), como no AppleWin.
 - Z80: a SoftCard não liga as linhas de interrupção, como no AppleWin.
