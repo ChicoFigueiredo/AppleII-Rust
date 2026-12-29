@@ -65,7 +65,7 @@ A #1396 (Alt+F2 e o Open Apple) deixou de ser FAIL: virou Divergência aprovada 
 
 | Item | Causa | Para desbloquear | Issue Rust |
 |---|---|---|---|
-| **Windows nativo** (build, headless, GUI, DPI por monitor, manifesto, console, WASAPI, XInput, SmartScreen, antivírus) | Sem execução em Windows de verdade. O smoke foi feito no Wine 10.0, que não é Windows ([windows-wine.md](platform/windows-wine.md)). CI é só manual e a cota está esgotada | Autorização do dono para um `workflow_dispatch`, ou a máquina/VM do dono com [manual-tests/plataformas.md](manual-tests/plataformas.md) | #36 |
+| **Windows nativo** (DPI por monitor, WASAPI, XInput, SmartScreen, antivírus, uso com GPU real) | A suíte, o headless e o console passaram numa VM Windows 11 em 28/12/2026 ([relatorio-plataformas.md](platform/relatorio-plataformas.md)); GPU, áudio e periféricos da VM são virtuais | Máquina física do dono com [manual-tests/plataformas.md](manual-tests/plataformas.md) | #36 |
 | **macOS** Intel e Apple Silicon (build, smoke, Retina, Gatekeeper, `.app` ad hoc) | Sem hardware nem SDK da Apple; a licença do SDK só permite hardware Apple | Idem, em máquina macOS | #36 |
 | **Hardware físico**: gamepad, captura de mouse, áudio audível, serial real, pcap/Npcap, impressora, teclado regional (ABNT2, AZERTY), minimizar, Wayland nativo | Sem dispositivos e sem ouvinte/olho humano. Os roteiros estão em [manual-tests/](manual-tests/) | O dono executa os roteiros e registra o resultado | #33, #36 |
 | Pacotes assinados/notarizados | Não há certificado Authenticode nem Developer ID; os pacotes não são assinados ([assinatura.md](platform/assinatura.md)) | Decisão e custo do dono | #37 |

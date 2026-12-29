@@ -8,6 +8,26 @@ Relatório do §21 do [plano de auditoria](../prompts/AppleII-Rust_Plano_Auditor
 
 **Escopo declarado da release: Linux x86_64** (decisão do dono: release candidate para Linux, `v0.2.0-rc.1`). **Windows e macOS ficam BLOCKED/pendentes**, pelos roteiros de [manual-tests/plataformas.md](manual-tests/plataformas.md); não contam como FAIL do escopo Linux, e os pacotes dos dois, gerados pelo `release.yml` quando o dono o disparar, são marcados no texto da release como não verificados nativamente. Uma sessão do dono no Windows 11 nativo está rodando o roteiro W1 a W10 (item 6, "Windows nativo: em execução"). Os Gates são dados no projeto inteiro e no escopo Linux.
 
+## Reavaliação de 28/12/2026: candidata refeita, com a impressora virtual
+
+O dono pediu que a `0.2.0-rc.1` passasse a ser a última `main`, com a impressora virtual (LX-310 e JX-80). A branch `release/v0.2.0-rc.1` recebeu a `main` por merge; sem tag, sem PR e sem CI. Tudo foi executado na máquina `cerebro` (Linux) e numa VM **Windows 11 Pro 10.0.26300** (QEMU/KVM), que conta como "Windows nativo em VM": o sistema é real, a GPU, o áudio e os periféricos são virtuais.
+
+| Verificação | Resultado em 28/12/2026 |
+|---|---|
+| `cargo test --workspace --release` no Linux | 1.878 passaram, 0 falharam, 17 ignorados |
+| A mesma suíte, compilada para `x86_64-pc-windows-msvc` e executada no Windows 11 | 1.868 passaram, 0 falharam, 15 ignorados (os casos que pedem corpora ou discos de terceiros se declaram BLOCKED lá, porque esses arquivos não foram levados à VM) |
+| Conformidade com o AppleWin (`conformance run --all`) | 774 PASS, 5 FAIL (Limitações aceitas), 0 BLOCKED, em 779 casos |
+| Oráculo e corpora refeitos do zero, em SHA fixo | os 5 traces grandes têm os mesmos SHA-256 registrados em outubro |
+| Vetores de CPU (65x02, Z80) e corpus AppleWin-Test (`--ignored`) | PASS |
+| Print Shop e dBase II pela impressora virtual | PASS, com cópias dos discos do dono |
+| `clippy -D warnings` e `fmt --check` no workspace | limpos |
+| Telas no Windows 11 × Linux (5 Modelos, DOS 3.3, ProDOS) | 7 de 7 PNG idênticos bit a bit |
+| Saída do programa no Windows (#107) | PASS: arquivo, pipe e captura, em cmd e PowerShell; veja [plataformas.md](manual-tests/plataformas.md) |
+
+A execução achou dois defeitos, já corrigidos: no Windows, o Arquivo de impressões não desfazia o pedaço gravado pela metade quando o disco enchia (#112); e o caso `disk-hdd-small-boot` guardava o hash de uma imagem já modificada no cache antigo (com a imagem original, o trace do AppleWin e o do Rust são idênticos).
+
+**O que isso não muda:** as notas (84 de autoavaliação, 77 do parecer independente) e o parecer são de outubro e não foram refeitos; a CI continua sem rodar; macOS, hardware físico, DPI por monitor, SmartScreen e som audível continuam sem verificação. A abertura da janela no Windows só foi conferida no Wine (`.exe` e `.com`): a VM estava sem usuário logado.
+
 ## 1. Baseline com SHAs e versões
 
 | Repositório | Referência | SHA completo |
@@ -168,7 +188,7 @@ Risco que não é um defeito achado, mas pesa na recomendação: **Windows e mac
 
 Relatórios por sistema operacional: Linux nativo, [relatorio-plataformas.md](platform/relatorio-plataformas.md); Windows (Wine), [windows-wine.md](platform/windows-wine.md); Windows nativo e macOS, roteiros em [manual-tests/plataformas.md](manual-tests/plataformas.md) (não executados). Os smokes de Linux e Wine são de 20/10/2026 (commit base `516c123`); os do SHA atual não foram refeitos, só as suítes de testes e de conformidade.
 
-### Windows nativo: em execução
+### Windows nativo: em execução (texto de outubro; veja a reavaliação de 28/12/2026 no início)
 
 Uma sessão do dono num **Windows 11 nativo** está rodando o roteiro W1 a W10 de [manual-tests/plataformas.md](manual-tests/plataformas.md) e vai publicar o resultado na branch `test/windows-nativo`. **A ser preenchido** depois da execução: build e testes no Windows, smoke headless e com janela, DPI por monitor, manifesto, console, WASAPI, XInput, SmartScreen e antivírus, com o commit testado e as falhas encontradas. Até lá o Windows nativo continua BLOCKED e fora do escopo Linux; nenhum resultado dessa execução foi usado neste relatório.
 
