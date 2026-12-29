@@ -818,8 +818,11 @@ mod tests {
     fn slots_1_to_7_follow_card_manager_order() {
         use CardType::*;
         let t = [Empty; 8];
+        // AppleWin's cards; the registry's own modules come after them.
+        let mut choices = slot_choices(3, Model::Apple2Plus, &t).unwrap();
+        choices.retain(|c| !matches!(c, Module(_)));
         assert_eq!(
-            slot_choices(3, Model::Apple2Plus, &t).unwrap(),
+            choices,
             [
                 Empty,
                 Disk2,

@@ -33,6 +33,14 @@ pub enum Ad8088Ram {
 }
 
 impl Ad8088Ram {
+    const ALL: [Ad8088Ram; 5] = [
+        Ad8088Ram::Base,
+        Ad8088Ram::Expanded,
+        Ad8088Ram::Ad128k,
+        Ad8088Ram::Ad512k,
+        Ad8088Ram::Plus,
+    ];
+
     /// Bytes at 00000, 20000 and 40000.
     fn sizes(self) -> (usize, usize, usize) {
         match self {
@@ -233,22 +241,25 @@ impl Ad8088 {
         e.0
     }
 
-    /// False, leaving the card unchanged, if the bytes are not from a card with this memory.
+    /// The memory fitted comes with the state. False, leaving the card unchanged, if the bytes
+    /// are not from this card.
     pub fn load(&mut self, state: &[u8]) -> bool {
         self.try_load(state).is_some()
     }
 
     fn try_load(&mut self, state: &[u8]) -> Option<()> {
         let mut d = Dec::new(state);
-        let b = &mut self.board;
-        if d.u8()? != STATE_VERSION || d.u8()? != b.ram as u8 {
+        if d.u8()? != STATE_VERSION {
             return None;
         }
+        let kind = d.u8()?;
+        let ram = *Ad8088Ram::ALL.iter().find(|r| **r as u8 == kind)?;
         let (busy, data, port) = (d.bool()?, d.u8()?, d.u8()?);
         let credit = d.u64()? as i64;
         let mut cpu = [0; STATE_LEN];
         d.bytes(&mut cpu)?;
-        let (mut low, mut plus, mut high) = (b.low.clone(), b.plus.clone(), b.high.clone());
+        let (low, plus, high) = ram.sizes();
+        let (mut low, mut plus, mut high) = (vec![0; low], vec![0; plus], vec![0; high]);
         d.bytes(&mut low)?;
         d.bytes(&mut plus)?;
         d.bytes(&mut high)?;
@@ -256,6 +267,8 @@ impl Ad8088 {
             return None;
         }
         self.cpu.load(&cpu)?;
+        let b = &mut self.board;
+        b.ram = ram;
         (b.busy, b.data, b.port) = (busy, data, port & 0x0F);
         (b.low, b.plus, b.high) = (low, plus, high);
         self.credit = credit;
@@ -497,7 +510,8 @@ mod tests {
         assert_eq!(apple.0[7], 1);
         assert!(!other.load(&state[..state.len() - 1]));
         let mut small = Ad8088::new(apple2_roms::AD8088, Ad8088Ram::Base).unwrap();
-        assert!(!small.load(&state));
+        assert!(small.load(&state));
+        assert_eq!(small.save(), state);
     }
 
     #[test]

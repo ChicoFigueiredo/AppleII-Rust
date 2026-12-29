@@ -33,6 +33,7 @@ pub static MODULES: &[&Module] = &[
     &b::MEGA_AUDIO,
     &b::SD_MUSIC,
     &b::BREAKPOINT,
+    &crate::ad8088::AD8088,
 ];
 
 static EXTRA: Mutex<Vec<&'static Module>> = Mutex::new(Vec::new());
