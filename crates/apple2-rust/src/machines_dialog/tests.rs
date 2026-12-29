@@ -203,3 +203,19 @@ fn every_card_of_the_catalogue_is_described_in_both_languages() {
     let new = CardType::Module("a-card-of-tomorrow");
     assert_eq!(board::about(Lang::Pt, new), Lang::Pt.about_unknown());
 }
+
+#[test]
+fn a_machine_opens_on_its_main_card() {
+    use apple2_config::machines::Builtin;
+    let at = |b: Builtin| {
+        let mut s = Settings::default();
+        b.hardware().apply(&mut s);
+        (main_spot(&s), board::card_at(&s, main_spot(&s)))
+    };
+    assert_eq!(at(Builtin::SoftCard).1, CardType::Z80);
+    assert_eq!(at(Builtin::AppliCard).1, CardType::Module("applicard"));
+    assert_eq!(at(Builtin::Ad8088).1, CardType::Module("ad8088"));
+    assert_eq!(at(Builtin::Mill).1, CardType::Module("themill"));
+    assert_eq!(at(Builtin::RamWorks).0, Spot::Aux);
+    assert_eq!(at(Builtin::Apple2e).1, CardType::Empty);
+}

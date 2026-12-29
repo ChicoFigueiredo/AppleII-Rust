@@ -131,6 +131,24 @@ fn first_free_slot(s: &Settings) -> usize {
         .unwrap_or(1)
 }
 
+/// Where a machine opens: on the card that makes it what it is (own processor, then RamWorks),
+/// else on the first free slot.
+fn main_spot(s: &Settings) -> Spot {
+    let cpu = |c| {
+        matches!(
+            c,
+            CardType::Z80 | CardType::Module("applicard" | "ad8088" | "themill")
+        )
+    };
+    if let Some(n) = (1..8).find(|&i| cpu(s.slots.0[i].card_type())) {
+        Spot::Slot(n)
+    } else if board::card_at(s, Spot::Aux) == CardType::RamWorksIII {
+        Spot::Aux
+    } else {
+        Spot::Slot(first_free_slot(s))
+    }
+}
+
 impl MachinesDialog {
     /// `running` is what the emulator has; `saved` what goes to disk of it.
     pub fn open(&mut self, store: MachineStore, running: &Settings, saved: &Settings) {
@@ -185,7 +203,9 @@ impl MachinesDialog {
         self.errors.clear();
         self.aux = false;
         if let Some(d) = self.draft() {
+            // the list needs a slot even when the drawing opens on the auxiliary one
             self.slot = first_free_slot(&d);
+            self.pick(main_spot(&d));
         }
     }
 
