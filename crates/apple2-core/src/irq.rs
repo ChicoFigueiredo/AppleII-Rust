@@ -10,6 +10,23 @@ pub enum IrqSource {
     Ssc = 1 << 2,
     Mouse = 1 << 3,
     BreakpointCard = 1 << 4,
+    /// One per slot, for cards without a dedicated source ([`IrqSource::of_slot`]).
+    Slot0 = 1 << 8,
+    Slot1 = 1 << 9,
+    Slot2 = 1 << 10,
+    Slot3 = 1 << 11,
+    Slot4 = 1 << 12,
+    Slot5 = 1 << 13,
+    Slot6 = 1 << 14,
+    Slot7 = 1 << 15,
+}
+
+impl IrqSource {
+    /// The source of the card in `slot` (0-7; higher bits are ignored).
+    pub fn of_slot(slot: u8) -> IrqSource {
+        use IrqSource::*;
+        [Slot0, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7][usize::from(slot & 7)]
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
