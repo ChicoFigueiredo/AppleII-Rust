@@ -1,7 +1,8 @@
 # Roteiros manuais: Windows nativo, macOS e Linux Wayland
 
 - Escopo: HU-0901 (#36) e HU-0902 (#37).
-- Estado de todos os roteiros: **BLOCKED** até o dono executar na máquina real e preencher os campos de resultado. Este ambiente é Linux; o Windows foi exercitado só no Wine ([../platform/windows-wine.md](../platform/windows-wine.md)), que não vale como Windows nativo. Não há hardware Apple.
+- **Atualização de 28/12/2026:** W1, W2, W4 e W6 foram executados numa VM Windows 11 (QEMU/KVM); os resultados estão na tabela do Windows.
+- Estado dos demais roteiros: **BLOCKED** até o dono executar na máquina real e preencher os campos de resultado. Este ambiente é Linux; o Windows foi exercitado só no Wine ([../platform/windows-wine.md](../platform/windows-wine.md)), que não vale como Windows nativo. Não há hardware Apple.
 - Os pacotes de teste vêm de uma release (ou de um dry run autorizado do workflow `Release`). Os pacotes **não são assinados**: veja [../platform/assinatura.md](../platform/assinatura.md).
 
 Como preencher: cada passo tem coluna de resultado. Escreva `PASS`, `FAIL` ou `N/A`. Em `FAIL`, anote a mensagem exata e, se possível, anexe captura de tela e o `stderr`. Rode sempre a partir de um terminal na primeira vez, para ver o `stderr`.
@@ -52,12 +53,12 @@ Material: Windows 10 ou 11, o `apple2-rust-<versão>-windows-x64.zip` da release
 
 | # | Passo | Resultado |
 |---|---|---|
-| W1 | Baixe o `.zip` e verifique o SHA-256 contra o `SHA256SUMS`. | |
-| W2 | Extraia para uma pasta (por exemplo `C:\AppleII-Rust`), sem espaços e depois com espaços e acentos no caminho. | |
+| W1 | Baixe o `.zip` e verifique o SHA-256 contra o `SHA256SUMS`. | PASS em VM (28/12/2026) |
+| W2 | Extraia para uma pasta (por exemplo `C:\AppleII-Rust`), sem espaços e depois com espaços e acentos no caminho. | PASS em VM (28/12/2026): `C:\Teste Apple2 Ação` |
 | W3 | Abra `apple2-rust.exe` com duplo clique. Anote se o SmartScreen ou o antivírus avisou (o executável não é assinado). Use "Mais informações" > "Executar assim mesmo". | |
-| W4 | Na pasta do programa, de um `cmd` (`apple2-rust`) e de um PowerShell (`.\apple2-rust`): `--help` (acha o `apple2-rust.com`): a ajuda aparece e o prompt só volta no fim. `apple2-rust --help > ajuda.txt` e `apple2-rust --help \| more` entregam a ajuda inteira. `apple2-rust.exe --help` (o GUI) mostra a ajuda no console, sem redirecionamento (#107). | |
+| W4 | Na pasta do programa, de um `cmd` (`apple2-rust`) e de um PowerShell (`.\apple2-rust`): `--help` (acha o `apple2-rust.com`): a ajuda aparece e o prompt só volta no fim. `apple2-rust --help > ajuda.txt` e `apple2-rust --help \| more` entregam a ajuda inteira. `apple2-rust.exe --help` (o GUI) mostra a ajuda no console, sem redirecionamento (#107). | PASS em VM (28/12/2026) para arquivo, pipe, `more` e captura; a ajuda do `.exe` num console visível não foi olhada |
 | W5 | Passos P1 a P14. | |
-| W6 | Pasta `disks\` presente com os três discos. `THIRD-PARTY-LICENSES.html` e `LICENSE` presentes. | |
+| W6 | Pasta `disks\` presente com os três discos. `THIRD-PARTY-LICENSES.html` e `LICENSE` presentes. | PASS em VM (28/12/2026) |
 | W7 | DPI por monitor (manifesto PerMonitorV2): arraste entre monitores de escalas diferentes, sem ficar borrado. | |
 | W8 | Caminho longo (> 260 caracteres) num disco: monta sem erro. | |
 | W9 | Configurações: ficam em `%APPDATA%\...\apple2-rust`? Anote o caminho real. | |

@@ -4,7 +4,7 @@ O objetivo do projeto é a paridade com o AppleWin atual nas três plataformas. 
 
 ## O que foi medido contra o AppleWin
 
-"Medido" quer dizer que um teste automático rodou o AppleWin (um Oráculo executável, baseado no fork Linux do audetto) e o AppleII-Rust com a mesma configuração e comparou o resultado. Windows nativo e macOS ainda **não** foram testados com um programa instalado (o teste nativo no Windows está em andamento).
+"Medido" quer dizer que um teste automático rodou o AppleWin (um Oráculo executável, baseado no fork Linux do audetto) e o AppleII-Rust com a mesma configuração e comparou o resultado. No Windows, os testes automáticos passam num Windows 11 em máquina virtual, mas o uso com placa de vídeo, som e controles reais ainda **não** foi verificado; o macOS **não** foi testado.
 
 - **CPU e temporização.** Trace instrução a instrução idêntico (ciclo, PC, registradores e flags) em 2 a 5 milhões de ciclos nos Modelos ][, ][+, //e e //e Enhanced, inclusive o boot do DOS 3.3; mais de 10 milhões de vetores de hardware do 6502 e do 65C02.
 - **Vídeo.** 1.573 telas completas comparadas pixel a pixel (todos os modos, os 9 tipos de vídeo, NTSC e PAL, cartas RGB e VidHD). Isso inclui a cena de floating bus do Ansi Story no Color Monitor PAL (AppleWin #241), que antes diferia em 1 pixel.

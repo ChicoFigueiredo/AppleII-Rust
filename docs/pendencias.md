@@ -1,6 +1,6 @@
 # Pendências
 
-Estado em 2026-10-21, na `main` `469bf94`, depois das ondas de conformidade, da #241 corrigida e da ADR 0006. As diferenças em relação ao AppleWin que o usuário percebe estão em [manual/12-diferencas-em-relacao-ao-applewin.md](manual/12-diferencas-em-relacao-ao-applewin.md). A lista completa de FAIL, BLOCKED e UNVERIFIED, com a causa de cada um, está em [conformance/gaps-and-known-limitations.md](conformance/gaps-and-known-limitations.md); o panorama, em [conformance/relatorio-final.md](conformance/relatorio-final.md). Aqui ficam só as pendências técnicas.
+Estado em 28/12/2026, na `main`, com a impressora virtual, e na candidata `0.2.0-rc.1` refeita a partir dela. As diferenças em relação ao AppleWin que o usuário percebe estão em [manual/12-diferencas-em-relacao-ao-applewin.md](manual/12-diferencas-em-relacao-ao-applewin.md). A lista completa de FAIL, BLOCKED e UNVERIFIED, com a causa de cada um, está em [conformance/gaps-and-known-limitations.md](conformance/gaps-and-known-limitations.md); o panorama, em [conformance/relatorio-final.md](conformance/relatorio-final.md). Aqui ficam só as pendências técnicas.
 
 ## Defeitos conhecidos (FAIL)
 
@@ -13,11 +13,16 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 ## Não executado (BLOCKED)
 
-- Windows nativo e macOS: smoke, pacote instalado, DPI, áudio, gamepad, Gatekeeper e SmartScreen. Roteiros em [conformance/manual-tests/plataformas.md](conformance/manual-tests/plataformas.md).
+- macOS: tudo. Windows: DPI por monitor, áudio, gamepad, SmartScreen e GPU real (a suíte, o console e o pacote passaram numa VM Windows 11 em 28/12/2026). Roteiros em [conformance/manual-tests/plataformas.md](conformance/manual-tests/plataformas.md).
 - Hardware físico: gamepad, captura de mouse, som audível, serial real, pcap/Npcap, impressora, teclado regional. Roteiros em [conformance/manual-tests/](conformance/manual-tests/).
 - `release.yml`: os passos novos (SBOM, licenças, SHA256SUMS) nunca rodaram em CI. A CI só roda por ordem do dono.
-- Windows nativo: uma sessão do dono no Windows 11 está rodando o roteiro W1 a W10; o resultado será registrado em `test/windows-nativo`.
 - 27 estados do corpus AppleWin-Test (imagens ausentes, rede, serial, hora real) e 133 issues upstream BLOCKED (40 abertas e 93 fechadas; 7 são P0) sem fixture ou sem Oráculo de frontend.
+
+## Impressora virtual
+
+- Feito: LX-310 e JX-80, Print Shop e dBase II aceitos, cartão inteiro em um Trabalho (#110), hora local no título, disco cheio no Windows (#112).
+- Falta: perfis FX-80 e MX-80 (#102), ImageWriter II pela serial (#103), colagem no CP/M (#109), aceite com AppleWorks (sem disco, #104) e o T-025, com a tela cheia e a Central em dois monitores ([roteiro](conformance/manual-tests/impressora.md)).
+- As histórias #83 a #101 estão implementadas e continuam abertas até o aceite final do dono.
 
 ## Verificação que falta
 

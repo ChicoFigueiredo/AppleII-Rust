@@ -6,6 +6,10 @@ Este documento avalia os Gates de prontidão (G0 a G3) e a nota pela rubrica Ver
 
 **Sobre "Oráculo" neste documento:** o oráculo executável é o fork do audetto (`a1e20c0`) com núcleo AppleWin `3e8054b`, 22 commits antes do `a8f0d1d`, com os patches `audetto-trace`, `audetto-audio`, `audetto-snesmax`, `audetto-ssc-rom` e `audetto-version`; o `a8f0d1d` é a referência de código. Os PASS por issue têm um tipo de oráculo (`executavel`, `cpp-transcrito`, `especificacao`, `fixture-real`, `regressao`): dos 486 PASS, 147 são comparação com o AppleWin rodando, 199 C++ transcrito com arquivo:linha, 5 especificação, 7 fixture real e 128 teste do próprio port.
 
+## Atualização de 28/12/2026
+
+A candidata foi refeita a partir da `main`, com a impressora virtual, e a suíte completa passou no Linux e num Windows 11 em VM; números no [relatório final](relatorio-final.md#reavaliação-de-28122026-candidata-refeita-com-a-impressora-virtual). Os Gates abaixo não mudam de estado: o G1 continua dependendo da CI e do macOS, o G2 da matriz de componentes e dos 7 P0 sem aceite, e o G3 do G2. O restante deste documento é a avaliação de 21/10/2026.
+
 ## Estado atual
 
 Data: 2026-10-21. SHA avaliado: `469bf941deab932ab228169a7ffebddae1fc6854` (`main`), mais a conversão da #1396 em Divergência aprovada (teste novo, sem mudar código de emulação), a revisão do parecer independente (coluna `tipo_oraculo`, #1490 de PASS a BLOCKED, um teste reforçado) e os documentos desta entrega. Esta é a reavaliação depois da #241 corrigida, das seis Divergências aprovadas do depurador e da ADR 0006 ([divergências aprovadas e limitações aceitas](../adr/0006-divergencias-aprovadas-pelo-dono.md)). Ambiente: Linux x86_64 (Ubuntu 26.04.1, `rustc 1.98.1`). Números e relatórios: [relatorio-final.md](relatorio-final.md).

@@ -10,10 +10,23 @@ Legenda: **PASS** = executado e conferido; **FAIL** = executado e falhou; **BLOC
 |---|---|---|---|---|
 | Linux nativo (Ubuntu 26.04.1, kernel 7.0.0-38, KDE Wayland + XWayland, NVIDIA RTX 4080 SUPER) | x86_64 | Rust 1.98.1, `x86_64-unknown-linux-gnu` | libasound2, libudev, libxkbcommon, libwayland, Vulkan (driver do host) | executado |
 | Windows (via Wine 10.0, prefixo próprio) | x86_64 | Rust 1.98.1, `x86_64-pc-windows-msvc` por `cargo-xwin` 0.23.1 | CRT/SDK Microsoft no cache; Vulkan do host via winevulkan | executado (Wine) |
-| Windows nativo | x86_64 | — | — | **BLOCKED**: precisa de CI autorizada ou da máquina do dono (roteiro pronto) |
+| Windows 11 Pro 10.0.26300 em VM (QEMU/KVM) | x86_64 | `x86_64-pc-windows-msvc` por `cargo-xwin` | CRT/SDK Microsoft; GPU, áudio e periféricos virtuais | **executado em 28/12/2026** (seção abaixo) |
 | macOS Intel e Apple Silicon | x86_64, arm64 | — | — | **BLOCKED**: sem hardware e sem SDK da Apple aqui (roteiro pronto) |
 
-Nota: o host tem uma VM "Windows 11" do VirtualBox visível na sessão. Ela não foi usada (fora do escopo e sem autorização); se o dono quiser, é o caminho mais curto para o Windows nativo com o roteiro manual.
+As tabelas de HU-0901 e HU-0902 abaixo são de 20/10/2026. A coluna "Windows nativo" delas é anterior à execução em VM.
+
+## Windows 11 em VM (28/12/2026, autorizada pelo dono)
+
+Candidata `0.2.0-rc.1` refeita; comandos enviados pelo agente da VM.
+
+| Verificação | Resultado |
+|---|---|
+| Suíte completa do workspace (203 binários de teste) | 1.868 passaram, 0 falharam, 15 ignorados (os casos que pedem corpora ou discos de terceiros se declaram BLOCKED lá, porque esses arquivos não foram levados à VM) |
+| 5 Modelos headless, DOS 3.3 e ProDOS | PASS: 7 PNG idênticos bit a bit aos do Linux |
+| Pacote `.zip` extraído em pasta com espaço e acento | PASS: SHA-256 conferido, conteúdo completo |
+| `apple2-rust` com `>`, pipe e captura, em cmd e PowerShell (#107) | PASS: ajuda inteira (65 linhas), código 0, o shell espera o fim |
+| Controle: `apple2-rust.exe --help > arquivo` | 0 bytes, o defeito original, esperado no programa de janela |
+| Janela pelo duplo clique e pelo `.com` | pendente: a VM estava sem usuário logado. No Wine, `.exe` e `.com` abrem a janela e fecham com código 0; no Windows, um teste confere que só o `.exe` é do subsistema gráfico |
 
 ## HU-0901: funcionalidade nos três sistemas
 
