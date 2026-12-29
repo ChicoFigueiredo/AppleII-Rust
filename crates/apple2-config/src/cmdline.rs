@@ -581,6 +581,8 @@ impl CmdLine {
                 insert(self, SlotCardSpec::new(CardType::SdMusic));
             }
             "breakpointcard" => insert(self, SlotCardSpec::BreakpointCard),
+            // A second SoftCard is dropped later by the slot check, as in AppleWin.
+            "z80" | "softcard" => insert(self, SlotCardSpec::Z80),
             "6522a-bad" => self.opts.push(Opt::Bad6522 { slot, b: false }),
             "6522b-bad" => self.opts.push(Opt::Bad6522 { slot, b: true }),
             "parallel" if !has_printer => insert(self, SlotCardSpec::new(CardType::GenericPrinter)),
@@ -863,6 +865,7 @@ Disks:
   -h1 <img> | -h2 <img>            Hard disk 1/2 image in slot 7
   -sN <card>                       Card in slot N (1-7): empty diskii diskii13 hdc hdc-sp hdc-bm2 hdc-bm4
                                    parallel ssc vidhd saturn(128) megaaudio sdmusic breakpointcard
+                                   z80|softcard
   -s0 <card>                       Slot 0 (][ and ][+): empty lc|languagecard saturn|saturn128 saturn64
   -sNdD <img>                      Disk II image (N = 1-7, D = 1|2)
   -sNhD <img>                      Hard disk image (N = 1-7, D = 1-8)
@@ -931,6 +934,18 @@ mod tests {
         let mut s = Settings::default();
         c.apply(&mut s);
         (c, s)
+    }
+
+    #[test]
+    fn z80_softcard_in_any_slot() {
+        for name in ["z80", "softcard"] {
+            for slot in 1..=7 {
+                let (c, s) = run(&[&format!("-s{slot}"), name]);
+                assert_eq!(c.warnings, Vec::<String>::new());
+                assert_eq!(s.slots.0[slot], SlotCardSpec::Z80);
+            }
+        }
+        assert!(HELP.contains("z80|softcard"));
     }
 
     #[test]
