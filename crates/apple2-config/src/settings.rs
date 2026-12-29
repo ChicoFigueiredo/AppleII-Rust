@@ -520,6 +520,23 @@ impl Default for MiscSettings {
     }
 }
 
+/// Light or dark interface; `System` follows the desktop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    #[default]
+    Dark,
+    Light,
+    System,
+}
+
+/// The program's own interface (nothing AppleWin has).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiSettings {
+    pub theme: ThemeChoice,
+}
+
 /// Slots 0-7 ("Slot N" sections).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slots(pub [SlotCardSpec; 8]);
@@ -577,6 +594,7 @@ pub struct Settings {
     pub storage: StorageSettings,
     pub debugger: DebuggerSettings,
     pub misc: MiscSettings,
+    pub ui: UiSettings,
 }
 
 impl Settings {

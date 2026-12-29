@@ -1,11 +1,11 @@
 //! Toolbar SVG icons: every file parses, stays within the plain-shapes subset egui / the design
-//! canvas accept, and renders at 24, 48 and 128 px. Set `ICONS_OUT=<dir>` (and optionally
-//! `ICONS_REF=<dir with the original BMPs as PNG>`) to also save the PNGs and a contact sheet.
+//! canvas accept, and renders at 24, 48 and 128 px. Set `ICONS_OUT=<dir>` to also
+//! save the PNGs and a contact sheet.
 
 use apple2_rust_shell::icons::{rasterize, Icon};
 use egui::ColorImage;
 use image::{imageops, Rgba, RgbaImage};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const FORBIDDEN: [&str; 14] = [
     "<style",
@@ -39,37 +39,9 @@ fn to_rgba(img: &ColorImage, bg: [u8; 3]) -> RgbaImage {
     out
 }
 
-fn ref_name(i: Icon) -> &'static str {
-    match i {
-        Icon::Help => "HELP",
-        Icon::Run => "RUN",
-        Icon::RunPravets => "RUNP",
-        Icon::RunTk3000 => "RUN3000E",
-        Icon::RunBase64a => "RUNBASE64A",
-        Icon::Drive1 => "DRIVE1",
-        Icon::Drive2 => "DRIVE2",
-        Icon::DriveSwap => "DriveSwap",
-        Icon::Fullscreen => "FULLSCR",
-        Icon::Debug => "DEBUG",
-        Icon::Setup => "SETUP",
-        Icon::LedOff => "DISKOFF",
-        Icon::LedRead => "DISKREAD",
-        Icon::LedWrite => "DISKWRIT",
-        Icon::LedProtected => "DISKPROT",
-        Icon::CapsOff => "LED_CAPS_OFF",
-        Icon::CapsOn => "LED_CAPS_ON",
-        Icon::CapsOnLat => "LED_CAPS_ON_LAT",
-        Icon::CapsOnP8 => "LED_CAPS_ON_P8",
-        Icon::Printer => "PRINTER", // no AppleWin original
-        Icon::SaveState => "SAVESTATE",
-        Icon::LoadState => "LOADSTATE",
-    }
-}
-
 #[test]
 fn every_icon_is_plain_svg_and_renders() {
     let out: Option<PathBuf> = std::env::var_os("ICONS_OUT").map(PathBuf::from);
-    let refd: Option<PathBuf> = std::env::var_os("ICONS_REF").map(PathBuf::from);
     if let Some(o) = &out {
         std::fs::create_dir_all(o).unwrap();
     }
@@ -78,7 +50,7 @@ fn every_icon_is_plain_svg_and_renders() {
     let (cw, ch) = (128 + 8, 128 + 8);
     let cols = 2usize;
     let rows = Icon::ALL.len().div_ceil(cols);
-    let block_w = 5 * cw as u32 + 24;
+    let block_w = 4 * cw as u32 + 24;
     let mut sheet = RgbaImage::from_pixel(
         block_w * cols as u32,
         rows as u32 * ch as u32,
@@ -135,14 +107,6 @@ fn every_icon_is_plain_svg_and_renders() {
             let (bx, by) = ((n % cols) as u32 * block_w, (n / cols) as u32 * ch as u32);
             let mut x = bx + 4;
             let y = by + 4;
-            if let Some(r) = refd.as_deref().map(Path::new) {
-                if let Ok(im) = image::open(r.join(format!("{}.png", ref_name(icon)))) {
-                    let im =
-                        imageops::resize(&im.to_rgba8(), 128, 128, imageops::FilterType::Nearest);
-                    imageops::overlay(&mut sheet, &im, x as i64, y as i64);
-                }
-            }
-            x += cw as u32;
             for bg in [light, dark] {
                 let big = to_rgba(&rasterize(bytes, 128).unwrap(), bg);
                 imageops::overlay(&mut sheet, &big, x as i64, y as i64);

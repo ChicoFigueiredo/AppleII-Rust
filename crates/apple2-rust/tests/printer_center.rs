@@ -81,6 +81,22 @@ fn page_text(hub: &PrinterHub) -> String {
         .join("\n")
 }
 
+/// Waits for the end of `print_hello`. The typed line is echoed first, then come the output and the
+/// prompt: whatever arrives after a finish or a cancel rightly opens another job, so a test that
+/// closes the job must wait for both lines and then quiet.
+fn wait_hello_done(hub: &mut PrinterHub) -> bool {
+    let mut last = (String::new(), Instant::now());
+    wait_for(|| {
+        hub.poll(Instant::now());
+        let text = page_text(hub);
+        if text != last.0 {
+            last = (text, Instant::now());
+        }
+        last.0.matches("OLA, IMPRESSORA").count() == 2
+            && last.1.elapsed() > Duration::from_millis(500)
+    })
+}
+
 #[test]
 fn a_print_from_basic_reaches_the_view_model_and_opens_the_window_once() {
     let (mut emu, mut hub, dir, wakes) = start("flow", PrinterSpec::default());
@@ -332,10 +348,7 @@ fn an_old_job_keeps_the_table_it_was_printed_with() {
     };
     let (mut emu, mut hub, dir, _) = start("oldtable", spec);
     print_hello(&emu);
-    assert!(wait_for(|| {
-        hub.poll(Instant::now());
-        page_text(&hub).contains("OLA, IMPRESSORA")
-    }));
+    assert!(wait_hello_done(&mut hub));
     hub.handle(CenterEvent::FinishJob);
     assert!(wait_for(|| {
         hub.poll(Instant::now());
@@ -364,10 +377,7 @@ fn concluding_a_job_closes_it_on_the_card_and_the_next_print_opens_a_new_one() {
     use apple2_rust_shell::printer_model::JobState;
     let (mut emu, mut hub, dir, _) = start("conclude", PrinterSpec::default());
     print_hello(&emu);
-    assert!(wait_for(|| {
-        hub.poll(Instant::now());
-        page_text(&hub).contains("OLA, IMPRESSORA")
-    }));
+    assert!(wait_hello_done(&mut hub));
     hub.handle(CenterEvent::FinishJob);
     assert!(wait_for(|| {
         hub.poll(Instant::now());
@@ -402,10 +412,7 @@ fn cancelling_closes_marks_cancelled_and_deletes_nothing() {
     use apple2_rust_shell::printer_model::JobState;
     let (mut emu, mut hub, dir, _) = start("cancel", PrinterSpec::default());
     print_hello(&emu);
-    assert!(wait_for(|| {
-        hub.poll(Instant::now());
-        page_text(&hub).contains("OLA, IMPRESSORA")
-    }));
+    assert!(wait_hello_done(&mut hub));
     let id = hub.view_model().jobs[0].id.clone();
     hub.handle(CenterEvent::CancelJob);
     assert!(wait_for(|| {

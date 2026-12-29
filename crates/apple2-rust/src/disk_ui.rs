@@ -6,6 +6,12 @@
 
 use crate::actions::Action;
 use crate::backend::DriveStatus;
+use crate::icons::{self, Icon};
+use crate::theme::widgets::{
+    button, caption, checkbox, data, hint, line, menu_item, notice, radio, Answer, ButtonKind,
+    Dialog, Level,
+};
+use crate::theme::{palette, size, space};
 use crate::ui::UiEvent;
 use apple2_config::{Settings, SlotCardSpec};
 use apple2_storage::new_disk::{new_blank_disk, new_dos33_disk, new_prodos_disk, ProDosFiles};
@@ -150,84 +156,63 @@ impl DiskUi {
         }
     }
 
-    /// Draws the menu of drive `*menu`; closes it by setting `*menu = None`.
+    /// Draws the menu of drive `*menu` beside its `key`; closes it by setting `*menu = None`.
     pub fn drive_menu(
         &mut self,
         ctx: &Context,
         menu: &mut Option<usize>,
+        key: Option<egui::Rect>,
         drives: &[DriveStatus; 2],
         settings: &Settings,
         ev: &mut Vec<UiEvent>,
     ) {
         let Some(d) = *menu else { return };
-        let mut open = true;
         let mut close = false;
         let st = &drives[d];
-        egui::Window::new(format!("Drive {}", d + 1))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
+        let title = format!("Drive {}", d + 1);
+        let answer = Dialog::new(&title, &[])
+            .width(MENU_WIDTH)
+            .menu(key.map(|r| r.right_top() + egui::vec2(space::LG, 0.0)))
             .show(ctx, |ui| {
-                ui.set_min_width(260.0);
-                match &st.image {
-                    Some(name) => ui.label(format!("Disk: {name}")),
-                    None => ui.label("Disk: (empty)"),
-                };
-                if ui.button("Insert disk image...").clicked() {
-                    ev.push(UiEvent::Action(Action::DriveSelect(d as u8)));
-                    close = true;
+                ui.spacing_mut().item_spacing.y = 0.0;
+                loaded_disk(ui, st);
+                line(ui);
+                ui.add_space(space::XS);
+                close |= drive_items(ui, d, st, ev);
+                divider(ui);
+                inset(ui, |ui| caption(ui, "Insert recent"));
+                if self.recent.is_empty() {
+                    inset(ui, |ui| hint(ui, "(none)"));
                 }
-                if ui
-                    .button("Insert disk image (read only)...")
-                    .on_hover_text("Open as Read Only: the disk is mounted write-protected")
-                    .clicked()
-                {
-                    ev.push(UiEvent::PickDiskReadOnly(d));
-                    close = true;
-                }
-                ui.add_enabled_ui(st.image.is_some(), |ui| {
-                    if ui.button("Eject").clicked() {
-                        ev.push(UiEvent::EjectDisk(d));
+                for p in &self.recent {
+                    let name = file_name(p);
+                    if menu_item(ui, None, &name, "")
+                        .on_hover_text(p.display().to_string())
+                        .clicked()
+                    {
+                        ev.push(UiEvent::InsertDisk {
+                            drive: d,
+                            path: p.clone(),
+                        });
                         close = true;
                     }
-                    let mut wp = st.write_protected;
-                    if ui.checkbox(&mut wp, "Write protected").changed() {
-                        ev.push(UiEvent::SetWriteProtect { drive: d, on: wp });
-                    }
-                });
-                if ui.button("Swap drives").clicked() {
-                    ev.push(UiEvent::Action(Action::SwapDrives));
-                    close = true;
                 }
-                ui.separator();
-                ui.menu_button("Insert recent", |ui| {
-                    if self.recent.is_empty() {
-                        ui.label("(none)");
-                    }
-                    for p in self.recent.clone() {
-                        let name = p.file_name().map_or_else(
-                            || p.display().to_string(),
-                            |n| n.to_string_lossy().into_owned(),
-                        );
-                        if ui
-                            .button(name)
-                            .on_hover_text(p.display().to_string())
-                            .clicked()
-                        {
-                            ev.push(UiEvent::InsertDisk { drive: d, path: p });
-                            ui.close_menu();
-                            close = true;
-                        }
-                    }
-                });
-                ui.separator();
-                self.create_ui(ui, d, settings, ev, &mut close);
+                divider(ui);
+                if self.create.is_some() {
+                    inset(ui, |ui| self.create_ui(ui, d, settings, ev, &mut close));
+                } else if menu_item(ui, Some(Icon::Drive1), "Create new disk...", "").clicked() {
+                    self.create = Some(CreateState {
+                        kind: NewDiskKind::Blank,
+                        size: FLOPPY_SIZE,
+                    });
+                }
                 if !self.note.is_empty() {
-                    ui.label(&self.note);
+                    inset(ui, |ui| notice(ui, Level::Error, &self.note));
                 }
                 hdd_section(ui, settings, ev);
+                ui.add_space(space::SM);
             });
-        if !open || close {
+        if answer != Answer::Open || close {
             *menu = None;
             self.create = None;
         }
@@ -241,21 +226,12 @@ impl DiskUi {
         ev: &mut Vec<UiEvent>,
         close: &mut bool,
     ) {
-        if self.create.is_none() {
-            if ui.button("Create new disk...").clicked() {
-                self.create = Some(CreateState {
-                    kind: NewDiskKind::Blank,
-                    size: FLOPPY_SIZE,
-                });
-            }
-            return;
-        }
         let Some(c) = self.create.as_mut() else {
             return;
         };
-        ui.strong("Create new disk");
+        caption(ui, "Create new disk");
         for k in NewDiskKind::ALL {
-            if ui.radio_value(&mut c.kind, k, k.label()).clicked()
+            if radio(ui, &mut c.kind, k, k.label()).clicked()
                 && !k.sizes().iter().any(|(s, _)| *s == c.size)
             {
                 c.size = FLOPPY_SIZE;
@@ -276,7 +252,7 @@ impl DiskUi {
             });
         let (kind, size) = (c.kind, c.size);
         ui.horizontal(|ui| {
-            if ui.button("Create and insert").clicked() {
+            if button(ui, ButtonKind::Primary, "Create and insert").clicked() {
                 let name = format!("NewDisk.{}", kind.extension());
                 let mut dlg = rfd::FileDialog::new()
                     .set_title("New disk image")
@@ -302,6 +278,85 @@ impl DiskUi {
     }
 }
 
+const MENU_WIDTH: f32 = 340.0;
+
+fn file_name(p: &Path) -> String {
+    p.file_name().map_or_else(
+        || p.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// What does not run from edge to edge of the menu.
+fn inset<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(space::MD as i8, space::XS as i8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = space::SM;
+            add(ui)
+        })
+        .inner
+}
+
+fn divider(ui: &mut egui::Ui) {
+    ui.add_space(space::XS);
+    line(ui);
+    ui.add_space(space::XS);
+}
+
+fn loaded_disk(ui: &mut egui::Ui, st: &DriveStatus) {
+    inset(ui, |ui| {
+        ui.horizontal(|ui| {
+            match &st.image {
+                Some(name) => data(ui, name),
+                None => hint(ui, "(empty)"),
+            };
+            if st.image.is_some() && st.write_protected {
+                if let Some(lock) = icons::image(ui.ctx(), Icon::Lock, size::SMALL_ICON) {
+                    let tint = palette(ui.visuals()).text_muted;
+                    ui.add(lock.tint(tint)).on_hover_text("Write protected");
+                }
+            }
+        });
+    });
+}
+
+/// Insert, eject, protect and swap. True when the menu is done with.
+fn drive_items(ui: &mut egui::Ui, d: usize, st: &DriveStatus, ev: &mut Vec<UiEvent>) -> bool {
+    let mut done = false;
+    let key = if d == 0 { "F3" } else { "F4" };
+    if menu_item(ui, Some(Icon::Folder), "Insert disk image...", key).clicked() {
+        ev.push(UiEvent::Action(Action::DriveSelect(d as u8)));
+        done = true;
+    }
+    if menu_item(ui, Some(Icon::Lock), "Insert disk image (read only)...", "")
+        .on_hover_text("Open as Read Only: the disk is mounted write-protected")
+        .clicked()
+    {
+        ev.push(UiEvent::PickDiskReadOnly(d));
+        done = true;
+    }
+    ui.add_enabled_ui(st.image.is_some(), |ui| {
+        if menu_item(ui, Some(Icon::Eject), "Eject", "").clicked() {
+            ev.push(UiEvent::EjectDisk(d));
+            done = true;
+        }
+        ui.horizontal(|ui| {
+            ui.add_space(space::MD);
+            let mut wp = st.write_protected;
+            if checkbox(ui, &mut wp, "Write protected").changed() {
+                ev.push(UiEvent::SetWriteProtect { drive: d, on: wp });
+            }
+        });
+    });
+    if menu_item(ui, Some(Icon::DriveSwap), "Swap drives", "F5").clicked() {
+        ev.push(UiEvent::Action(Action::SwapDrives));
+        done = true;
+    }
+    done
+}
+
 /// Hard disk controller units of the applied settings. Changing an image is hot (AppleWin
 /// `HarddiskInterfaceCard::Insert`): it goes through `UiEvent::ApplyLive` and the machine keeps
 /// running (see [`crate::hotswap`]).
@@ -318,38 +373,65 @@ fn hdd_section(ui: &mut egui::Ui, settings: &Settings, ev: &mut Vec<UiEvent>) {
     else {
         return;
     };
-    ui.separator();
-    ui.strong(format!("Hard disks (slot {slot})"));
-    for (u, img) in images.iter().enumerate() {
-        ui.horizontal(|ui| {
+    divider(ui);
+    inset(ui, |ui| {
+        caption(ui, &format!("Hard disks (slot {slot})"));
+        // The units in use and the next free one; the others on request.
+        let used = images
+            .iter()
+            .rposition(Option::is_some)
+            .map_or(0, |i| i + 1);
+        let all = ui.id().with("all-units");
+        let shown = match ui.data(|d| d.get_temp(all)).unwrap_or(false) {
+            true => images.len(),
+            false => (used + 1).min(images.len()),
+        };
+        for (u, img) in images.iter().enumerate().take(shown) {
             let name = img
                 .as_ref()
                 .and_then(|p| p.file_name())
                 .map_or("(empty)".to_string(), |n| n.to_string_lossy().into_owned());
-            ui.label(format!("HDD {}: {name}", u + 1));
-            if ui.small_button("Select...").clicked() {
-                if let Some(p) = rfd::FileDialog::new()
-                    .set_title("Hard disk image")
-                    .add_filter(
-                        "Hard disk images",
-                        &["hdv", "po", "2mg", "2img", "gz", "zip", "dsk"],
-                    )
-                    .pick_file()
-                {
-                    ev.push(UiEvent::ApplyLive(Box::new(with_hdd(
-                        settings,
-                        slot,
-                        u,
-                        Some(p),
-                    ))));
-                }
-            }
-            if img.is_some() && ui.small_button("Unplug").clicked() {
-                ev.push(UiEvent::ApplyLive(Box::new(with_hdd(
-                    settings, slot, u, None,
-                ))));
-            }
-        });
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    hdd_buttons(ui, settings, (slot, u), img.is_some(), ev);
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add(egui::Label::new(format!("HDD {}: {name}", u + 1)).truncate());
+                    });
+                });
+            });
+        }
+        if shown < images.len() && ui.link("Show all").clicked() {
+            ui.data_mut(|d| d.insert_temp(all, true));
+        }
+    });
+}
+
+/// "Select..." and "Unplug" of one unit, drawn from right to left.
+fn hdd_buttons(
+    ui: &mut egui::Ui,
+    settings: &Settings,
+    (slot, unit): (usize, usize),
+    plugged: bool,
+    ev: &mut Vec<UiEvent>,
+) {
+    let mut set = |image| {
+        let s = with_hdd(settings, slot, unit, image);
+        ev.push(UiEvent::ApplyLive(Box::new(s)));
+    };
+    if plugged && ui.button("Unplug").clicked() {
+        set(None);
+    }
+    if ui.button("Select...").clicked() {
+        let picked = rfd::FileDialog::new()
+            .set_title("Hard disk image")
+            .add_filter(
+                "Hard disk images",
+                &["hdv", "po", "2mg", "2img", "gz", "zip", "dsk"],
+            )
+            .pick_file();
+        if picked.is_some() {
+            set(picked);
+        }
     }
 }
 

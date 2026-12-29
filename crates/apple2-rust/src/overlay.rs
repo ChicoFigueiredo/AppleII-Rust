@@ -7,6 +7,7 @@
 
 use crate::backend::DriveStatus;
 use crate::emu::EmuStatus;
+use crate::theme::{fixed, font, radius};
 use crate::toolbar::{led, Led};
 use egui::{Align2, Color32, Context, FontId, Rect};
 
@@ -112,9 +113,9 @@ impl Overlay {
 
 fn led_color(l: Led) -> Color32 {
     match l {
-        Led::Off => Color32::from_gray(90),
-        Led::Green => Color32::from_rgb(40, 220, 60),
-        Led::Red => Color32::from_rgb(230, 40, 40),
+        Led::Off => fixed::KEY_LEGEND_DIM,
+        Led::Green => fixed::LAMP_GREEN,
+        Led::Red => fixed::LAMP_RED,
     }
 }
 
@@ -124,12 +125,14 @@ pub fn paint(ctx: &Context, rect: Rect, o: &Overlay) {
         egui::Order::Foreground,
         egui::Id::new("apple-overlay"),
     ));
-    let small = FontId::monospace(13.0);
-    let shade = Color32::from_black_alpha(160);
+    let small = FontId::monospace(font::DATA);
+    let shade = Color32::from_black_alpha(190);
     let text = |anchor: Align2, pos: egui::Pos2, s: &str, color: Color32, font: FontId| {
         let galley = painter.layout_no_wrap(s.to_string(), font.clone(), color);
-        let r = anchor.anchor_size(pos, galley.size()).expand(3.0);
-        painter.rect_filled(r, 3.0, shade);
+        let r = anchor
+            .anchor_size(pos, galley.size())
+            .expand2(egui::vec2(8.0, 4.0));
+        painter.rect_filled(r, radius::CONTROL, shade);
         painter.text(pos, anchor, s, font, color);
     };
     if let Some(b) = o.banner {
@@ -137,37 +140,47 @@ pub fn paint(ctx: &Context, rect: Rect, o: &Overlay) {
             Align2::CENTER_CENTER,
             rect.center(),
             b,
-            Color32::WHITE,
-            FontId::proportional(28.0),
+            fixed::LAMP_AMBER,
+            FontId::monospace(font::TITLE),
         );
     }
     if let Some(s) = &o.speed_badge {
         text(
             Align2::RIGHT_TOP,
-            rect.right_top() + egui::vec2(-8.0, 8.0),
+            rect.right_top() + egui::vec2(-14.0, 10.0),
             s,
-            Color32::from_rgb(255, 210, 80),
+            fixed::LAMP_AMBER,
             small.clone(),
         );
     }
-    let mut y = 8.0;
+    let mut y = 10.0;
     for d in &o.drives {
         text(
             Align2::LEFT_TOP,
-            rect.left_top() + egui::vec2(8.0, y),
-            &d.text,
+            rect.left_top() + egui::vec2(14.0, y),
+            // room for the lamp
+            &format!("  {}", d.text),
             led_color(d.led),
             small.clone(),
         );
-        y += 20.0;
+        let lamp = rect.left_top() + egui::vec2(18.0, y + 8.0);
+        match d.led {
+            Led::Off => painter.circle_stroke(lamp, 3.5, (1.5, fixed::LAMP_OFF)),
+            Led::Green => painter.circle_filled(lamp, 4.0, led_color(d.led)),
+            Led::Red => {
+                let square = Rect::from_center_size(lamp, egui::Vec2::splat(7.0));
+                painter.rect_filled(square, 0.0, led_color(d.led))
+            }
+        };
+        y += 26.0;
     }
     if let Some(c) = o.caps {
         if !o.drives.is_empty() {
             text(
                 Align2::LEFT_TOP,
-                rect.left_top() + egui::vec2(8.0, y),
+                rect.left_top() + egui::vec2(14.0, y),
                 &c.to_string(),
-                Color32::from_gray(200),
+                fixed::KEY_LEGEND,
                 small.clone(),
             );
         }
@@ -175,9 +188,9 @@ pub fn paint(ctx: &Context, rect: Rect, o: &Overlay) {
     if let Some(h) = o.mouse_hint {
         text(
             Align2::CENTER_BOTTOM,
-            rect.center_bottom() + egui::vec2(0.0, -8.0),
+            rect.center_bottom() + egui::vec2(0.0, -12.0),
             h,
-            Color32::WHITE,
+            fixed::KEY_LEGEND,
             small,
         );
     }

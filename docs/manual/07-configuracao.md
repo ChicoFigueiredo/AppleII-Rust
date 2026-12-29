@@ -1,6 +1,6 @@
 # Configuração, vídeo, som e velocidade
 
-A janela de configuração abre com **F8** (botão Config). A janela tem as abas Configuration, Input, Sound, Slots e Advanced, e os botões **OK**, **Cancel** e **Apply**, como no AppleWin. Mudanças que não mexem no hardware (vídeo, joystick, velocidade, volume, nomes de arquivo) valem na hora. Mudar Modelo, CPU, 50/60 Hz, cartas, ROMs, Freeze's F8 ROM ou No-Slot clock abre a pergunta "The emulator needs to restart", que lista o que mudou, e reinicia a Máquina (power-cycle) se você confirmar. Os botões "..." da aba Slots abrem as opções de cada carta (SSC serial ou TCP, impressora, Disk II, discos rígidos, Mockingboard/Phasor, Uthernet, mouse, Saturn, RamWorks). No modo TCP da SSC a janela avisa que a porta escuta em todas as interfaces (porta 1977 por padrão). As configurações ficam num arquivo TOML no diretório de configuração do sistema:
+A janela de configuração abre com **F8** (botão Config). A janela tem as páginas Configuration, Input, Sound, Slots e Advanced, na lista à esquerda (**Ctrl+Tab** passa à próxima), e os botões **OK**, **Cancel** e **Apply**, como no AppleWin. Mudanças que não mexem no hardware (vídeo, joystick, velocidade, volume, nomes de arquivo) valem na hora. Mudar Modelo, CPU, 50/60 Hz, cartas, ROMs, Freeze's F8 ROM ou No-Slot clock abre a pergunta "The emulator needs to restart", que lista o que mudou, e reinicia a Máquina (power-cycle) se você confirmar. A página Slots marca com **CHANGED** as cartas trocadas e ainda não aplicadas, e os botões **Options...** abrem as opções de cada carta (SSC serial ou TCP, impressora, Disk II, discos rígidos, Mockingboard/Phasor, Uthernet, mouse, Saturn, RamWorks). No modo TCP da SSC a janela avisa que a porta escuta em todas as interfaces (porta 1977 por padrão). As configurações ficam num arquivo TOML no diretório de configuração do sistema:
 
 | Sistema | Local |
 |---|---|
@@ -40,6 +40,8 @@ No ][ e no ][+ a modificação da tecla Shift fica ligada por padrão (só com o
 **Janela.** Escala da janela (1 a 4) e escala inteira.
 
 **Desabilitar som.** Desliga todo o áudio (`-m`).
+
+O **Theme** (seção Interface) escolhe as cores do programa: `Dark` (padrão), `Light` ou `Follow system`. A mudança aparece na hora e fica gravada com **OK** ou **Apply**, na chave `theme` de `[ui]`. A tela do Apple não muda.
 
 ## Vídeo
 

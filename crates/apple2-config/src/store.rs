@@ -197,6 +197,19 @@ mod tests {
     }
 
     #[test]
+    fn theme_is_dark_in_older_files() {
+        use crate::settings::ThemeChoice;
+        let old = Settings::from_toml("[misc]\nconfirm_reboot = false\n").unwrap();
+        assert_eq!(old.ui.theme, ThemeChoice::Dark);
+        let light = Settings::from_toml("[ui]\ntheme = \"light\"\n").unwrap();
+        assert_eq!(light.ui.theme, ThemeChoice::Light);
+        assert_eq!(
+            Settings::from_toml(&light.to_toml().unwrap()).unwrap(),
+            light
+        );
+    }
+
+    #[test]
     fn roundtrip_with_rich_cards() {
         let mut s = Settings::default();
         s.machine.model = Model::Apple2Plus;

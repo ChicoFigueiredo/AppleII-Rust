@@ -10,6 +10,10 @@ pub mod model;
 mod options;
 mod pages;
 
+use crate::actions::Action;
+use crate::icons::Icon;
+use crate::theme::widgets::{data_block, list_item, Answer, ButtonKind, Dialog, Tone};
+use crate::theme::{palette, size, space};
 use crate::ui::UiEvent;
 use apple2_config::Settings;
 use egui::Context;
@@ -40,6 +44,16 @@ impl Page {
             Page::Sound => "Sound",
             Page::Slots => "Slots",
             Page::Advanced => "Advanced",
+        }
+    }
+
+    fn icon(self) -> Icon {
+        match self {
+            Page::Configuration => Icon::PageConfiguration,
+            Page::Input => Icon::PageInput,
+            Page::Sound => Icon::PageSound,
+            Page::Slots => Icon::PageSlots,
+            Page::Advanced => Icon::PageAdvanced,
         }
     }
 }
@@ -109,6 +123,15 @@ fn scan_interfaces() -> Vec<(String, String)> {
     apple2_hostio::interfaces::list_interfaces()
 }
 
+/// "Save state first..." of the restart question.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaveFirst {
+    No,
+    Asked,
+    /// The state is in the file: restart.
+    Saved,
+}
+
 pub struct SettingsDialog {
     pub open: bool,
     /// What is applied now; the baseline for restart detection.
@@ -118,6 +141,7 @@ pub struct SettingsDialog {
     speed: SpeedForm,
     sub: Option<Sub>,
     confirm: Option<Confirm>,
+    save_first: SaveFirst,
     errors: Vec<String>,
     hosts: Option<HostLists>,
     /// Result of the last "Import AppleWin settings...".
@@ -134,6 +158,7 @@ impl SettingsDialog {
             speed: SpeedForm::from_settings(settings),
             sub: None,
             confirm: None,
+            save_first: SaveFirst::No,
             errors: Vec::new(),
             hosts: None,
             import_note: String::new(),
@@ -155,6 +180,7 @@ impl SettingsDialog {
         self.speed = SpeedForm::from_settings(settings);
         self.sub = None;
         self.confirm = None;
+        self.save_first = SaveFirst::No;
         self.errors.clear();
         self.import_note.clear();
         self.open = true;
@@ -180,6 +206,11 @@ impl SettingsDialog {
                 }
             }
         }
+    }
+
+    fn turn_page(&mut self, by: usize) {
+        let at = Page::ALL.iter().position(|p| *p == self.page).unwrap_or(0);
+        self.page = Page::ALL[(at + by) % Page::ALL.len()];
     }
 
     pub fn set_page(&mut self, page: Page) {
@@ -245,97 +276,155 @@ impl SettingsDialog {
         if !self.open {
             return;
         }
-        let mut open = true;
-        let max_h = (ctx.available_rect().height() - 60.0).max(240.0);
-        egui::Window::new("Configuration")
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(true)
-            .default_width(520.0)
-            .max_height(max_h)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .enabled(self.sub.is_none() && self.confirm.is_none())
+        let buttons = [
+            (ButtonKind::Secondary, "Apply"),
+            (ButtonKind::Secondary, "Cancel"),
+            (ButtonKind::Primary, "OK"),
+        ];
+        let errors = self.errors.clone();
+        let answer = Dialog::new("Configuration", &buttons)
+            .fixed(size::SETTINGS)
+            .left(1)
+            .errors(&errors)
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    for p in Page::ALL {
-                        ui.selectable_value(&mut self.page, p, p.title());
-                    }
-                });
-                ui.separator();
-                egui::ScrollArea::vertical()
-                    .max_height((max_h - 240.0).max(160.0))
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        self.draw_page(ui, integer_scale, ev);
+                egui::SidePanel::left("settings-pages")
+                    .exact_width(size::NAV_WIDTH)
+                    .resizable(false)
+                    .frame(egui::Frame::new().fill(palette(ui.visuals()).rail))
+                    .show_inside(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.add_space(space::SM);
+                        for p in Page::ALL {
+                            let on = self.page == p;
+                            if list_item(ui, on, Some(p.icon()), p.title(), "").clicked() {
+                                self.page = p;
+                            }
+                        }
                     });
-                ui.separator();
-                for e in &self.errors {
-                    ui.colored_label(egui::Color32::from_rgb(230, 80, 60), e);
-                }
-                ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
-                        self.do_apply(true, ev);
-                    }
-                    if ui.button("Cancel").clicked() {
-                        self.open = false;
-                    }
-                    if ui.button("Apply").clicked() {
-                        self.do_apply(false, ev);
-                    }
-                });
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::new())
+                    .show_inside(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt(self.page.title())
+                            .auto_shrink(false)
+                            .show(ui, |ui| {
+                                egui::Frame::new().inner_margin(space::LG).show(ui, |ui| {
+                                    self.draw_page(ui, integer_scale, ev);
+                                });
+                            });
+                    });
             });
-        if !open {
-            self.open = false;
+        if self.sub.is_none() && self.confirm.is_none() {
+            use egui::{Key, Modifiers};
+            let turn = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
+            if turn(Modifiers::CTRL | Modifiers::SHIFT, Key::Tab) {
+                self.turn_page(Page::ALL.len() - 1);
+            } else if turn(Modifiers::CTRL, Key::Tab) {
+                self.turn_page(1);
+            }
+        }
+        match answer {
+            Answer::Open => {}
+            Answer::Button(0) => self.do_apply(false, ev),
+            Answer::Button(2) => self.do_apply(true, ev),
+            Answer::Button(_) | Answer::Dismissed => self.open = false,
         }
         self.draw_sub(ctx);
         self.draw_confirm(ctx, ev);
     }
 
+    /// A state was saved or loaded while the dialog was open: applying it must not put the
+    /// previous state file back.
+    pub fn state_used(&mut self, now: &Settings) {
+        let current = &now.storage.savestate_filename;
+        let changed = self.original.storage.savestate_filename != *current;
+        let pending = match &mut self.confirm {
+            Some(Confirm::Restart { settings, .. }) => Some(&mut **settings),
+            _ => None,
+        };
+        for s in [Some(&mut self.original), Some(&mut self.draft), pending]
+            .into_iter()
+            .flatten()
+        {
+            s.storage.savestate_last = now.storage.savestate_last.clone();
+            if changed {
+                s.storage.savestate_filename = current.clone();
+            }
+        }
+    }
+
+    /// The outcome of a save. The restart that waits for it goes on only if the file was written.
+    pub fn save_finished(&mut self, saved: bool) {
+        if self.save_first == SaveFirst::Asked {
+            self.save_first = if saved {
+                SaveFirst::Saved
+            } else {
+                SaveFirst::No
+            };
+        }
+    }
+
     fn draw_confirm(&mut self, ctx: &Context, ev: &mut Vec<UiEvent>) {
         let Some(c) = &self.confirm else { return };
-        enum Answer {
-            Pending,
-            Yes,
-            No,
-        }
-        let mut answer = Answer::Pending;
-        let (title, text) = match c {
-            Confirm::Restart { reasons, .. } => {
-                let mut t = String::from("The emulator needs to restart as the hardware configuration has changed:\n\n");
-                for r in reasons {
-                    t.push_str(&format!(". {r}\n"));
-                }
-                t.push_str(
-                    "\nRestarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.\n\nAre you sure you want to do this?",
-                );
-                ("Configuration", t)
-            }
-            Confirm::ResetAll => (
-                "Reset Configuration",
-                "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.\n\nAre you sure you want to do this?".to_string(),
+        let (title, action, text) = match c {
+            Confirm::Restart { .. } => (
+                "Restart needed",
+                "Restart",
+                "The emulator needs to restart as the hardware configuration has changed:",
             ),
-            Confirm::ResetSlots => ("Slots", "Reset the cards of all slots to the defaults for this model?".to_string()),
+            Confirm::ResetAll => (
+                "Reset configuration?",
+                "Reset",
+                "Resetting configuration to the default values whilst the machine is being emulated could result in loss of unsaved work, or corruption of floppy or hard disk images.",
+            ),
+            Confirm::ResetSlots => (
+                "Reset slots?",
+                "Reset",
+                "Reset the cards of all slots to the defaults for this model?",
+            ),
         };
-        egui::Window::new(title)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+        let buttons = [
+            (ButtonKind::Secondary, "Save state first..."),
+            (ButtonKind::Secondary, "Cancel"),
+            (ButtonKind::Primary, action),
+        ];
+        // Only a restart loses the running machine.
+        let restart = matches!(c, Confirm::Restart { .. });
+        let first = usize::from(!restart);
+        let icon = Some((Icon::DlgWarning, Tone::Warning));
+        let answer = Dialog::question(title, icon, &buttons[first..])
+            .left(1 - first)
             .show(ctx, |ui| {
-                ui.set_max_width(420.0);
-                ui.label(text);
-                ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
-                        answer = Answer::Yes;
-                    }
-                    if ui.button("Cancel").clicked() {
-                        answer = Answer::No;
-                    }
-                });
-            });
+            ui.label(text);
+            if let Confirm::Restart { reasons, .. } = c {
+                data_block(ui, &reasons.join("\n"));
+                ui.label("Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work.");
+            }
+            if !matches!(c, Confirm::ResetSlots) {
+                ui.label("Are you sure you want to do this?");
+            }
+        });
+        let answer = match answer {
+            Answer::Button(i) => Answer::Button(i + first),
+            other => other,
+        };
+        let answer = match std::mem::replace(&mut self.save_first, SaveFirst::No) {
+            SaveFirst::Saved if restart => Answer::Button(2),
+            SaveFirst::Asked if answer == Answer::Open => {
+                self.save_first = SaveFirst::Asked;
+                answer
+            }
+            _ => answer,
+        };
         match answer {
-            Answer::Pending => {}
-            Answer::No => self.confirm = None,
-            Answer::Yes => match self.confirm.take() {
+            Answer::Open => {}
+            // The question stays until the state is saved.
+            Answer::Button(0) => {
+                self.save_first = SaveFirst::Asked;
+                ev.push(UiEvent::Action(Action::SaveState));
+            }
+            Answer::Button(1) | Answer::Dismissed => self.confirm = None,
+            Answer::Button(_) => match self.confirm.take() {
                 Some(Confirm::Restart {
                     settings, close, ..
                 }) => {
@@ -379,6 +468,21 @@ mod tests {
             ApplyPlan::Live(s) => assert_eq!(*s, Settings::default()),
             p => panic!("{p:?}"),
         }
+    }
+
+    #[test]
+    fn a_state_saved_from_the_restart_question_is_not_forgotten() {
+        let mut d = dlg();
+        d.draft.machine.no_slot_clock ^= true;
+        d.do_apply(true, &mut Vec::new());
+        let mut now = Settings::default();
+        now.storage.savestate_last = Some("a.star".into());
+        d.state_used(&now);
+        let Some(Confirm::Restart { settings, .. }) = &d.confirm else {
+            panic!("no question");
+        };
+        assert_eq!(settings.storage.savestate_last, now.storage.savestate_last);
+        assert_eq!(d.draft.storage, now.storage);
     }
 
     #[test]
