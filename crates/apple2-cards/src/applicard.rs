@@ -11,17 +11,15 @@
 //!
 //! Offset 6 (IRQ through the CTC) does nothing: the CTC socket is unpopulated.
 //!
-//! The Z80 only talks through these ports, so the card runs it on demand: it is caught up to the
-//! 6502 at every port access and at the end of each slice.
+//! The Z80 is an autonomous CPU ([`Card::run_autonomous`]): after each 6502 instruction it gets
+//! the same time at the machine's clock (NTSC or PAL). It never touches the Apple's bus.
 
 use crate::state::{Dec, Enc};
 use crate::z80::{Z80Bus, Z80};
-use apple2_core::{Card, CardCtx};
+use apple2_core::{AppleBus, Card, CardCtx, CpuClock};
 use std::any::Any;
 
-const Z80_HZ: i64 = 6_000_000;
-/// NTSC 6502 clock; PAL machines use it too (the two processors are asynchronous).
-const APPLE_HZ: i64 = 1_020_484;
+const Z80_HZ: u32 = 6_000_000;
 const ROM_SIZE: usize = 0x800;
 const RAM_SIZE: usize = 0x1_0000;
 const STATE_VERSION: u8 = 1;
@@ -81,8 +79,7 @@ impl Z80Bus for Hw {
 pub struct AppliCardCpu {
     z80: Z80,
     hw: Hw,
-    /// Z80 T-states owed, in units of 1/`APPLE_HZ` (negative after an instruction overshoots).
-    owed: i64,
+    clock: CpuClock,
 }
 
 impl Default for AppliCardCpu {
@@ -104,7 +101,7 @@ impl AppliCardCpu {
                 z80_full: false,
                 host_full: false,
             },
-            owed: 0,
+            clock: CpuClock::new(Z80_HZ),
         }
     }
 
@@ -126,12 +123,10 @@ impl AppliCardCpu {
         self.hw.rom_on
     }
 
-    /// Runs the Z80 for the time of `cycles_6502` cycles.
-    pub fn clock(&mut self, cycles_6502: u32) {
-        self.owed += i64::from(cycles_6502) * Z80_HZ;
-        while self.owed > 0 {
-            self.owed -= i64::from(self.z80.step(&mut self.hw)) * APPLE_HZ;
-        }
+    /// Runs the Z80 for the time of `cycles_6502` cycles of an Apple II clocked at `apple_hz`.
+    pub fn clock(&mut self, cycles_6502: u32, apple_hz: u32) {
+        let (z80, hw) = (&mut self.z80, &mut self.hw);
+        self.clock.run(cycles_6502, apple_hz, || z80.step(hw));
     }
 
     /// Read of `$C0n0+lo`; `None` leaves the floating bus.
@@ -200,7 +195,7 @@ impl AppliCardCpu {
         let h = &self.hw;
         e.bool(h.rom_on).u8(h.to_z80).u8(h.to_6502);
         e.bool(h.z80_full).bool(h.host_full);
-        e.u64(self.owed as u64).bytes(&h.ram);
+        e.u64(self.clock.credit() as u64).bytes(&h.ram);
         e.0
     }
 
@@ -222,7 +217,7 @@ impl AppliCardCpu {
         let h = &mut self.hw;
         (h.rom_on, h.to_z80, h.to_6502) = (d.bool()?, d.u8()?, d.u8()?);
         (h.z80_full, h.host_full) = (d.bool()?, d.bool()?);
-        self.owed = d.u64()? as i64;
+        self.clock.set_credit(d.u64()? as i64);
         d.bytes(&mut h.ram)?;
         d.done().then_some(())
     }
@@ -232,8 +227,6 @@ impl AppliCardCpu {
 #[derive(Default)]
 pub struct AppliCard {
     cpu: AppliCardCpu,
-    /// 6502 cycle the Z80 has been run up to.
-    synced: u64,
 }
 
 impl AppliCard {
@@ -242,21 +235,11 @@ impl AppliCard {
     }
 
     pub fn with_rom(rom: &[u8]) -> Option<Self> {
-        AppliCardCpu::with_rom(rom).map(|cpu| AppliCard { cpu, synced: 0 })
+        AppliCardCpu::with_rom(rom).map(|cpu| AppliCard { cpu })
     }
 
     pub fn cpu(&self) -> &AppliCardCpu {
         &self.cpu
-    }
-
-    fn catch_up(&mut self, now: u64) {
-        let mut left = now.saturating_sub(self.synced);
-        self.synced = now;
-        while left > 0 {
-            let n = left.min(u64::from(u32::MAX)) as u32;
-            self.cpu.clock(n);
-            left -= u64::from(n);
-        }
     }
 }
 
@@ -277,51 +260,44 @@ impl Card for AppliCard {
         false
     }
 
+    fn has_autonomous_cpu(&self) -> bool {
+        true
+    }
+
+    fn run_autonomous(&mut self, cycles: u32, apple: &mut AppleBus<'_>) {
+        self.cpu.clock(cycles, apple.apple_hz());
+    }
+
     fn io_read(&mut self, lo: u8, ctx: &mut CardCtx) -> u8 {
-        self.catch_up(ctx.cycles);
         self.cpu.io_read(lo).unwrap_or(ctx.floating_bus)
     }
 
-    fn io_write(&mut self, lo: u8, value: u8, ctx: &mut CardCtx) {
-        self.catch_up(ctx.cycles);
+    fn io_write(&mut self, lo: u8, value: u8, _ctx: &mut CardCtx) {
         self.cpu.io_write(lo, value);
     }
 
-    fn update(&mut self, _cycles: u64, ctx: &mut CardCtx) {
-        self.catch_up(ctx.cycles);
-    }
-
-    fn reset(&mut self, power_cycle: bool, ctx: &mut CardCtx) {
+    fn reset(&mut self, power_cycle: bool, _ctx: &mut CardCtx) {
         if power_cycle {
             self.cpu.power_on();
-            self.synced = ctx.cycles;
         } else {
-            self.catch_up(ctx.cycles);
             self.cpu.reset();
         }
     }
 
     fn save(&self) -> Vec<u8> {
-        let mut out = self.synced.to_le_bytes().to_vec();
-        out.extend(self.cpu.save());
-        out
+        self.cpu.save()
     }
 
     fn load(&mut self, state: &[u8]) -> bool {
-        let Some((synced, cpu)) = state.split_first_chunk() else {
-            return false;
-        };
-        let ok = self.cpu.load(cpu);
-        if ok {
-            self.synced = u64::from_le_bytes(*synced);
-        }
-        ok
+        self.cpu.load(state)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const HZ: u32 = 1_020_484;
 
     /// A card running `code` from RAM, ROM off.
     fn card(code: &[u8]) -> AppliCardCpu {
@@ -342,7 +318,7 @@ mod tests {
         c.io_write(1, 0x41);
         assert_eq!(c.io_read(2), Some(0x80), "Z80 has not read yet");
         assert_eq!(c.io_read(3), Some(0));
-        c.clock(100);
+        c.clock(100, HZ);
         assert_eq!(c.io_read(2), Some(0));
         assert_eq!(c.io_read(3), Some(0x80));
         assert_eq!(c.io_read(0), Some(0x42));
@@ -379,9 +355,9 @@ mod tests {
         // NMI handler at $66: LD A,$99; OUT ($00),A; HALT
         let mut c = card(&[0x76]);
         c.hw.ram[0x66..0x6B].copy_from_slice(&[0x3E, 0x99, 0xD3, 0x00, 0x76]);
-        c.clock(10);
+        c.clock(10, HZ);
         c.io_read(7);
-        c.clock(20);
+        c.clock(20, HZ);
         assert_eq!(c.io_read(0), Some(0x99));
         c.io_write(5, 0);
         assert_eq!((c.z80.pc, c.rom_mapped()), (0, true));
@@ -390,15 +366,15 @@ mod tests {
     #[test]
     fn clock_keeps_the_remainder() {
         let (mut a, mut b) = (card(&[0x18, 0xFE]), card(&[0x18, 0xFE]));
-        a.clock(100_000);
-        (0..100_000).for_each(|_| b.clock(1));
-        assert_eq!((a.z80.r, a.owed), (b.z80.r, b.owed));
+        a.clock(100_000, HZ);
+        (0..100_000).for_each(|_| b.clock(1, HZ));
+        assert_eq!((a.z80.r, a.clock), (b.z80.r, b.clock));
     }
 
     #[test]
     fn embedded_rom_boots_until_it_waits_for_the_6502() {
         let mut c = AppliCardCpu::default();
-        c.clock(3_000_000);
+        c.clock(3_000_000, HZ);
         assert_eq!(c.io_read(3), Some(0x80), "PC={:04X}", c.z80.pc);
     }
 
@@ -406,13 +382,13 @@ mod tests {
     fn save_state_in_the_middle_continues_identically() {
         let mut a = card(ECHO);
         a.io_write(1, 1);
-        a.clock(7);
+        a.clock(7, HZ);
         let mut b = AppliCardCpu::default();
         assert!(b.load(&a.save()));
         for c in [&mut a, &mut b] {
-            c.clock(1000);
+            c.clock(1000, HZ);
             c.io_write(1, 9);
-            c.clock(1000);
+            c.clock(1000, HZ);
         }
         assert_eq!(a.save(), b.save());
         assert_eq!(b.io_read(0), Some(10));
