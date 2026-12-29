@@ -165,6 +165,21 @@ pub fn drive_text(n: usize, d: &DriveStatus, sector: Option<u8>) -> String {
     )
 }
 
+/// What sets the machine apart from its normal running, if anything.
+pub fn mode_label(s: &EmuStatus) -> Option<&str> {
+    if s.paused {
+        Some("PAUSED")
+    } else if s.debugger_active {
+        Some("DEBUGGER")
+    } else if s.full_speed {
+        Some("MAX SPEED")
+    } else if s.speed_label != "1.0x" && !s.speed_label.is_empty() {
+        Some(&s.speed_label)
+    } else {
+        None
+    }
+}
+
 /// Window title, like AppleWin's `GetAppModeTitle` text: model, mode, speed.
 pub fn title(s: &EmuStatus) -> String {
     let mut t = format!("AppleII-Rust - {}", s.model);
@@ -173,26 +188,10 @@ pub fn title(s: &EmuStatus) -> String {
     if !s.video.is_empty() {
         t.push_str(&format!(" - {}", s.video));
     }
-    if s.paused {
-        t.push_str(" - PAUSED");
-    } else if s.debugger_active {
-        t.push_str(" - DEBUGGER");
-    } else if s.full_speed {
-        t.push_str(" - MAX SPEED");
-    } else if s.speed_label != "1.0x" && !s.speed_label.is_empty() {
-        t.push_str(&format!(" - {}", s.speed_label));
+    if let Some(mode) = mode_label(s) {
+        t.push_str(&format!(" - {mode}"));
     }
     t
-}
-
-/// One-line status bar text.
-pub fn status_line(s: &EmuStatus) -> String {
-    let audio = if s.underruns > 0 {
-        format!("  audio underruns: {}", s.underruns)
-    } else {
-        String::new()
-    };
-    format!("{:.2} MHz  {}{audio}", s.mhz, s.video)
 }
 
 #[cfg(test)]

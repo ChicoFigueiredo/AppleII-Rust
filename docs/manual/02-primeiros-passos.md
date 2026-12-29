@@ -36,7 +36,7 @@ Os botões da esquerda correspondem às teclas F1 a F8, como no AppleWin:
 | F7 | Debug | Entra no depurador (ou sai dele) |
 | F8 | Config | Abre a janela de configuração |
 
-Ao lado de cada botão de drive há um LED: apagado (motor desligado), verde (lendo) ou vermelho (gravando). O menu do drive oferece "Insert disk image..." e "Eject".
+Cada botão mostra o ícone, o atalho e o nome; numa janela baixa fica só o ícone, e o nome aparece ao parar o mouse em cima. No canto do botão de drive há um LED: anel vazio (motor desligado), disco verde (lendo), disco âmbar com barra (lendo um disco protegido) ou quadrado vermelho (gravando). O filete embaixo do botão indica o que está ligado: Ajuda, depurador ou configuração aberta (verde) e pausa (âmbar). O menu do drive oferece "Insert disk image..." e "Eject".
 
 A linha de status mostra o Modelo, a velocidade, o estado de pausa e o estado dos drives (trilha e atividade). O título da janela repete as informações principais. Na tela cheia a barra e a linha de status ficam ocultas.
 
