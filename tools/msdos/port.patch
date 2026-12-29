@@ -316,3 +316,29 @@ index 641a362..c1bac65 100644
  
  MSG_DRIVES:
          .byte   $0D
+diff --git a/build.py b/build.py
+index 78469d8..b943fa9 100644
+--- a/build.py
++++ b/build.py
+@@ -74,7 +74,7 @@ UTILITIES = [
+     ('FIND',    ['FIND', 'FINDMES'],                                        'EXE'),
+     ('SORT',    ['SORT', 'SORTMES'],                                        'EXE'),
+     ('FC',      ['FC', 'FCMES'],                                            'EXE'),
+-    ('RECOVER', ['RECOVER', 'RECMES'],                                      'EXE'),
++    ('RECOVER', ['RECOVER', 'RECMES'],                                      'COM'),
+     ('FORMAT',  ['FORMAT', 'FORMES', 'OEMFOR'],                             'COM'),
+     ('DISKCOPY',['DISKCOPY', 'DISKMES'],                                    'COM'),
+ ]
+diff --git a/dos/source/PRINT.ASM b/dos/source/PRINT.ASM
+index a24801b..a199266 100644
+--- a/dos/source/PRINT.ASM
++++ b/dos/source/PRINT.ASM
+@@ -1252,7 +1252,7 @@ TRANSIENT:
+ ;       INT     21H
+ 
+ DOSVER_LOW      EQU  0136H   ;1.54 in hex
+-DOSVER_HIGH     EQU  0200H   ;2.00 in hex
++DOSVER_HIGH     EQU  020BH   ;2.11 in hex
+         MOV     AH,GET_VERSION
+         INT     21H
+         XCHG    AH,AL           ;Turn it around to AH.AL
