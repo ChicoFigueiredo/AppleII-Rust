@@ -117,11 +117,13 @@ icon     = 2.0                  # traço dos ícones na grade de 24
 [size]
 rail_width        = 64.0        # antes 104
 key               = [52.0, 44.0]   # tecla da barra (largura, altura)
-key_compact_h     = 32.0        # altura quando falta espaço (some a legenda F-n)
+key_compact_h     = 26.0        # altura quando falta espaço (some a legenda F-n)
+key_icon_compact  = 20.0
+key_gap_compact   = [2.0, 4.0]  # entre teclas, entre grupos
 key_icon          = 24.0        # 24 px em 100%, 48 px em 200%
 key_gap           = 4.0
 key_group_gap     = 12.0
-lamp              = 8.0         # LED na tecla de drive/impressora
+lamp              = 10.0        # LED na tecla de drive/impressora
 status_height     = 26.0
 status_icon       = 16.0
 control_height    = 28.0        # botões, campos, combos

@@ -271,9 +271,9 @@ rasterizados de novo no tamanho exato em pixels, nunca ampliados.
 |---|---|---|---|
 | Barra de teclas (largura) | 64 | 64 | 128 |
 | Tecla | 52 x 44 | 52 x 44 | 104 x 88 |
-| Tecla compacta (altura) | 32 | 32 | 64 |
+| Tecla compacta (altura / ícone) | 26 / 20 | 26 / 20 | 52 / 40 |
 | Ícone da tecla | 24 | 24 | 48 |
-| Lâmpada na tecla | 8 | 8 | 16 |
+| Lâmpada na tecla | 10 | 10 | 20 |
 | Barra de estado (altura) | 26 | 26 | 52 |
 | Ícones da barra de estado, de página e de ação | 16 | 16 | 32 |
 | Botão, campo, combo (altura) | 28 | 28 | 56 |
@@ -286,7 +286,8 @@ rasterizados de novo no tamanho exato em pixels, nunca ampliados.
 Janela de 1280x720 em 100%: a barra de 64 pt deixa 1216 x 694 para a tela, que em escala livre
 ocupa 1012 x 694 (1,81x) e em escala inteira 560 x 384 (1x).
 Com 1280x720 em 200% a área útil é de 640 x 360 pt: as teclas passam à altura compacta de
-32 pt, somem as legendas `F-n` (ficam no tooltip) e, se ainda faltar, a barra rola; janelas
+26 pt com ícone de 20, somem as legendas `F-n` (ficam no tooltip) e os espaços caem para 2 e 4;
+as 11 teclas ocupam 324 pt e cabem nos 334 disponíveis. Se ainda faltar, a barra rola. Janelas
 limitam-se a `área - 16 pt` e rolam o corpo, mantendo título e rodapé fixos.
 
 ## 7. Movimento
