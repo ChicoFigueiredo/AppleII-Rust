@@ -228,7 +228,7 @@ impl Board {
             self.snoop(addr, false, 0);
         }
         match lo >> 4 {
-            0 => self.keyboard.read_data(),
+            0 => self.keyboard.read_data(self.cycles),
             1 => self.read_c01x(lo, addr),
             3 => self.speaker_toggle(),
             7 => self.c07x_read(lo),

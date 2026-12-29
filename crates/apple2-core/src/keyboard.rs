@@ -10,6 +10,54 @@ use crate::Model;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
+/// Longest interval between two `$C000` reads of a program that is waiting for a key, in
+/// cycles. Measured on CP/M 2.20/2.23, dBase II, WordStar 3.0 and CalcStar: 15 to 262.
+const WAIT_LOOP_CYCLES: u64 = 400;
+/// Consecutive reads that close before the program counts as waiting (a SoftCard BIOS call
+/// made while the program is busy reads two or three times).
+const WAIT_LOOP_READS: u8 = 16;
+/// Longest a pasted character is held for a program that never waits in a loop (5 s).
+const MAX_HOLD_CYCLES: u64 = 5_000_000;
+
+/// Paste pacing for programs on an alternate CPU (CP/M on the SoftCard, #109). They check the
+/// keyboard while they are busy and throw away what they find (the CP/M BDOS keeps a single
+/// character; CalcStar flushes it), so the next pasted character is presented only when the
+/// program is waiting for a key.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct PasteGate {
+    /// An alternate CPU ran since the last reset.
+    on: bool,
+    /// The front of the paste queue is presented.
+    open: bool,
+    /// Consecutive close reads seen.
+    reads: u8,
+    last_read: u64,
+    /// First read that found the gate closed.
+    since: Option<u64>,
+}
+
+impl PasteGate {
+    /// A keyboard data read at cycle `now`; true if the pasted character can be presented.
+    fn read(&mut self, now: u64) -> bool {
+        if !self.on || self.open {
+            return true;
+        }
+        let since = *self.since.get_or_insert(now);
+        let close = now.saturating_sub(self.last_read) <= WAIT_LOOP_CYCLES;
+        self.reads = if close { self.reads + 1 } else { 0 };
+        self.last_read = now;
+        self.open = self.reads >= WAIT_LOOP_READS || now.saturating_sub(since) >= MAX_HOLD_CYCLES;
+        self.open
+    }
+
+    /// Closes the gate behind a consumed character.
+    fn close(&mut self) {
+        self.open = false;
+        self.reads = 0;
+        self.since = None;
+    }
+}
+
 /// Cursor/edit keys that AppleWin maps from virtual keys (Keyboard.cpp:36-41 `asciicode`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavKey {
@@ -34,6 +82,8 @@ pub struct Keyboard {
     any_key_down: bool,
     /// Clipboard characters still to deliver (AppleWin's `lptstr` cursor), CRLF already collapsed.
     paste: VecDeque<u8>,
+    #[serde(default)]
+    gate: PasteGate,
     /// `Pravets::g_CapsLockAllowed` (Pravets 8A 8-bit keyboard mode, set by writes to $C060).
     pravets_8bit: bool,
     /// `Pravets::P8Shift`.
@@ -49,6 +99,7 @@ impl Default for Keyboard {
             tk3000_mode: false,
             any_key_down: false,
             paste: VecDeque::new(),
+            gate: PasteGate::default(),
             pravets_8bit: false,
             pravets_shift: false,
         }
@@ -69,6 +120,12 @@ impl Keyboard {
         self.keycode = 0;
         self.strobe = false;
         self.pravets_8bit = false;
+        self.gate = PasteGate::default();
+    }
+
+    /// An alternate CPU is running: pace pasting until the next reset.
+    pub(crate) fn pace_paste(&mut self) {
+        self.gate.on = true;
     }
 
     pub fn set_caps_lock(&mut self, on: bool) {
@@ -296,18 +353,25 @@ impl Keyboard {
         self.strobe = strobe;
     }
 
-    /// `KeybReadData` ($C000-$C00F read).
-    pub fn read_data(&self) -> u8 {
+    /// `KeybReadData` ($C000-$C00F read) at cycle `now`.
+    pub fn read_data(&mut self, now: u64) -> u8 {
         match self.paste.front() {
-            Some(c) => 0x80 | c,
+            Some(c) if self.gate.read(now) => 0x80 | c,
+            Some(_) => self.keycode, // held back, and typed keys stay hidden behind the paste
             None => self.keycode | if self.strobe { 0x80 } else { 0 },
         }
     }
 
     /// `KeybClearStrobe`: clears the strobe and consumes one pasted character, returned with bit 7
-    /// set (0 if nothing was being pasted).
+    /// set (0 if nothing was being pasted, or the next character is not presented yet).
     pub fn clear_strobe(&mut self) -> u8 {
         self.strobe = false;
+        if self.gate.on {
+            if !self.gate.open {
+                return 0;
+            }
+            self.gate.close();
+        }
         self.paste.pop_front().map_or(0, |c| 0x80 | c)
     }
 
