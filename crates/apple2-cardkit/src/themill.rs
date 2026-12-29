@@ -22,7 +22,7 @@ pub static THE_MILL: Module = Module {
     card_names: &["The Mill"],
     cli_names: &["themill"],
     slots: Slots::PERIPHERAL,
-    unique: Unique::No,
+    unique: Unique::Machine,
     listed: true,
     options: &[OptionDesc {
         key: "mapping",
