@@ -112,3 +112,7 @@ fi
 
 echo "Pronto: AppleII-Rust instalado em $prefixo/bin/apple2-rust"
 echo "Abra pelo menu de aplicativos (Jogos ou Emuladores)$([ "$icone" = 1 ] && [ -n "$mesa" ] && echo ' ou pelo ícone na área de trabalho')."
+case ":$PATH:" in
+  *":$prefixo/bin:"*) ;;
+  *) echo "Para chamar apple2-rust no terminal, ponha $prefixo/bin no PATH." ;;
+esac

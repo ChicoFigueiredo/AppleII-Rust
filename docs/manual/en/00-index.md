@@ -1,6 +1,6 @@
 # AppleII-Rust Manual
 
-[Versão em português](../00-indice.md)
+This manual also exists [in Portuguese](../00-indice.md). In the program, Help follows the language of the interface.
 
 This is the user manual for **AppleII-Rust**, a Rust rewrite of the Apple II emulator [AppleWin](https://github.com/AppleWin/AppleWin) for Windows, Linux and macOS. The structure follows the AppleWin help file (CHM), adapted to what this program really does. Where an AppleWin feature does not exist here yet, the text says so plainly. The full list is in "Differences from AppleWin".
 
