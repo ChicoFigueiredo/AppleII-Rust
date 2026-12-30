@@ -1,6 +1,6 @@
 # Diferenças em relação ao AppleWin
 
-O objetivo do projeto é a paridade com o AppleWin atual nas três plataformas. Esta página é a lista honesta do que ainda falta ou é diferente. Ela descreve o estado deste código na 0.3.0-alpha.1 e nas mudanças ainda não lançadas que estão no [CHANGELOG](../../CHANGELOG.md). A 0.3.0-alpha.1 é um marco de desenvolvimento, sem pacotes publicados. Os números e as provas estão na pasta `docs/conformance` do repositório (veja `relatorio-final.md` e `gaps-and-known-limitations.md`); aqui fica o que importa para quem usa o programa.
+O objetivo do projeto é a paridade com o AppleWin atual nas três plataformas. Esta página é a lista honesta do que ainda falta ou é diferente. Ela descreve a versão 0.3.0-alpha.2, um pré-lançamento com pacote só para Linux; as novidades estão no [CHANGELOG](../../CHANGELOG.md). Os números e as provas estão na pasta `docs/conformance` do repositório (veja `relatorio-final.md` e `gaps-and-known-limitations.md`); aqui fica o que importa para quem usa o programa.
 
 ## O que foi medido contra o AppleWin
 

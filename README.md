@@ -8,7 +8,7 @@ Emulador de Apple II escrito em Rust, para **Linux, Windows e macOS**. É uma re
 |---|---|
 | ![Tela Máquinas, com o desenho da placa-mãe e da placa AD8088](docs/imagens/maquinas.png) | ![MS-DOS 2.11 no prompt C>](docs/imagens/ms-dos.png) |
 
-**Versão atual do código: 0.3.0-alpha.1**, em desenvolvimento. A última release publicada, a v0.1.0, é bem mais antiga: para ter o que está descrito aqui, compile o código (abaixo). As novidades estão no [CHANGELOG](CHANGELOG.md).
+**Versão atual: [0.3.0-alpha.2](https://github.com/ChicoFigueiredo/AppleII-Rust/releases/tag/v0.3.0-alpha.2)**, um pré-lançamento com pacote pronto só para Linux x86_64; nos outros sistemas, compile o código (abaixo). As novidades estão no [CHANGELOG](CHANGELOG.md).
 
 ## Instalar no Linux
 

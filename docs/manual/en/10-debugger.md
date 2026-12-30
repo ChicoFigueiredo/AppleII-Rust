@@ -4,7 +4,7 @@ The debugger is a port of the AppleWin debugger (`Debugger/*.cpp`): command cons
 
 ## Entering and leaving
 
-- **F7** (the Debug button) enters the debugger, and **F7** again leaves it. If there are breakpoints, the program leaves in single-step mode (`stepping`).
+- **F7** (the Debug button) enters the debugger, and **F7** again leaves it. If there are breakpoints, the program leaves in single-step mode (`stepping`): the screen, the keyboard and the mouse go back to the Apple II, the **Debug** key stays lit, and the debugger comes back when a breakpoint stops the machine.
 - Inside the debugger, the keyboard goes to the console. Emulation stops.
 - **Ctrl+F11** runs one instruction.
 - Other ways out, which stay in stepping mode:

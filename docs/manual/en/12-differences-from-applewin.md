@@ -1,6 +1,6 @@
 # Differences from AppleWin
 
-The goal of the project is parity with the current AppleWin on all three platforms. This page is the honest list of what is still missing or different. It describes the state of this code in 0.3.0-alpha.1 and in the unreleased changes listed in the [CHANGELOG](../../../CHANGELOG.md) (in Portuguese). 0.3.0-alpha.1 is a development milestone, with no published packages. The numbers and the evidence are in the `docs/conformance` folder of the repository (see `relatorio-final.md` and `gaps-and-known-limitations.md`, both in Portuguese); here is what matters to people who use the program.
+The goal of the project is parity with the current AppleWin on all three platforms. This page is the honest list of what is still missing or different. It describes version 0.3.0-alpha.2, a pre-release with a package for Linux only; what is new is in the [CHANGELOG](../../../CHANGELOG.md) (in Portuguese). The numbers and the evidence are in the `docs/conformance` folder of the repository (see `relatorio-final.md` and `gaps-and-known-limitations.md`, both in Portuguese); here is what matters to people who use the program.
 
 ## What was measured against AppleWin
 

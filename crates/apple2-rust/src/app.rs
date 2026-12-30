@@ -800,7 +800,8 @@ impl App {
                 self.input.joy.set_mouse_button(usize::from(idx), pressed);
                 self.update_joy();
             }
-        } else if pressed && over_screen && !self.mods.control_key() {
+        } else if pressed && over_screen && !self.mods.control_key() && !self.status.debugger_active
+        {
             // The AppleMouse card takes the mouse before the joystick does.
             if self.status.mouse_available {
                 self.set_mouse_capture(true);
@@ -956,12 +957,17 @@ impl App {
                 self.last_title = t;
             }
         }
+        if self.status.debugger_active {
+            self.set_mouse_capture(false);
+            self.set_joy_cursor(false);
+        }
         self.leave_by_the_edge();
         let (Some(gfx), Some(state)) = (self.gfx.as_mut(), self.egui_state.as_mut()) else {
             return;
         };
         self.ui.mouse = MouseState {
-            usable: self.status.mouse_available || self.input.joy.using_mouse(),
+            usable: !self.status.debugger_active
+                && (self.status.mouse_available || self.input.joy.using_mouse()),
             captured: self.mouse_captured || self.joy_cursor,
             over_screen: matches!((self.cursor, self.ui.screen_rect), (Some((x, y)), Some(r)) if r.contains(egui::pos2(x, y))),
         };
@@ -1478,12 +1484,11 @@ impl ApplicationHandler<UserEvent> for App {
         let mut egui_wants_keys = false;
         // egui counts the central panel as its own area and "consumes" every click on it, so a
         // button or wheel event over the bare Apple screen is ours whatever egui says.
-        let to_the_apple = matches!(
-            event,
-            WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. }
-        ) && (self.mouse_captured
-            || self.joy_cursor
-            || self.pointer_on_bare_screen());
+        let to_the_apple =
+            matches!(
+                event,
+                WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. }
+            ) && (self.mouse_captured || self.joy_cursor || self.pointer_on_bare_screen());
         if let (Some(state), Some(window)) = (self.egui_state.as_mut(), self.window.as_ref()) {
             let r = state.on_window_event(window, &event);
             if r.repaint {

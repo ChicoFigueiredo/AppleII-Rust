@@ -2,10 +2,18 @@
 
 ## Não lançado
 
+Nada por enquanto.
+
+## v0.3.0-alpha.2 — 2026-12-30 (pré-lançamento)
+
+Correções da revisão do código, mais as Máquinas salvas, os dois idiomas e o MS-DOS. Pacote só para Linux x86_64, montado e testado fora da CI. A interface foi conferida em janela no Linux; no Windows 11 (VM), antes das correções desta lista; no macOS, ainda não.
+
 ### Adicionado
+- **Voltar no tempo no depurador**: `REWIND [n]` e `STEPBACK [n]` voltam `n` instruções, e `REPLAY` anda para a frente até a mais nova já gravada. O histórico existe só enquanto o depurador (F7) está em uso, com até 64 MB, e a máquina rodando livre não paga nada por ele. Na repetição, impressora, serial e rede não repetem o que já fizeram. O AppleWin não tem esses comandos.
+- **Mira do mouse** ("Show crosshairs in window's frame" / mira na borda da janela) na Carta de mouse: a opção agora desenha a mira. Vem desligada, como no AppleWin.
 - **Máquinas salvas** (#126): a primeira tecla da barra, **Machines** / **Máquinas**, abre a lista de configurações com nome (Modelo, memória, Cartas com opções e ROMs, discos). Dá para criar, renomear, duplicar, apagar, colocar e tirar Cartas, escolher os discos e trocar de máquina. A configuração que já existia vira "My Apple II" / "Meu Apple II", e vêm seis prontas. Cada uma é um arquivo TOML na pasta `machines/`, ao lado do `settings.toml`.
 - **Desenho da placa-mãe na tela Máquinas** (#130): a placa do Modelo (a do ][ / ][ Plus ou a do //e, com o slot auxiliar) aparece vista de cima, com cada Carta encaixada no seu slot. Clicar no slot ou na Carta mostra o nome, o desenho maior e o que ela faz, e dali se coloca, troca ou tira a Carta e se escolhem os discos. Cada Carta do catálogo tem desenho próprio. A lista de slots continua na aba **List** / **Lista**, e é o que aparece quando falta espaço.
-- **Português e inglês** (#125): menus, Configuração, avisos, erros, dicas, discos e Central de Impressoras nos dois idiomas. Em **Configuration** > **Interface** (ou **Configuração**) há a opção **Language** / **Idioma**: seguir o sistema (padrão), Português ou English. Vale na hora, sem reiniciar o Apple II, e é gravada com **OK** ou **Apply** (chave `language` de `[misc]`). Na barra em português, as teclas de estado são **Salvar** e **Carregar**. A folha de rosto do PDF sai no idioma escolhido; o que o Apple II imprimiu não muda. O manual da Ajuda (F1) ainda só existe em português, e em inglês a Ajuda avisa. Nomes de Cartas e de modelos, opções da linha de comando, chaves de configuração e logs não são traduzidos.
+- **Português e inglês** (#125): menus, Configuração, avisos, erros, dicas, discos e Central de Impressoras nos dois idiomas. Em **Configuration** > **Interface** (ou **Configuração**) há a opção **Language** / **Idioma**: seguir o sistema (padrão), Português ou English. Vale na hora, sem reiniciar o Apple II, e é gravada com **OK** ou **Apply** (chave `language` de `[misc]`). Na barra em português, as teclas de estado são **Salvar** e **Carregar**. A folha de rosto do PDF sai no idioma escolhido; o que o Apple II imprimiu não muda. Nomes de Cartas e de modelos, opções da linha de comando, chaves de configuração e logs não são traduzidos.
 - **Disco base de MS-DOS 2.0 e impressora no DOS** (#137): `assets/msdos/msdos-base.hdv.gz` dá a partida direto em `C>` só com material MIT e um carregador próprio; `PRN`, `LPT1`, Ctrl-P e a INT 17h imprimem na impressora virtual com 8 bits (PC437), e o `PRINT` imprime em segundo plano ([docs/cartas/ad8088.md](docs/cartas/ad8088.md#disco-base)).
 - **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
 - **Disco base do MS-DOS no programa** (#138): na tela Máquinas, a máquina com a AD8088 e o disco rígido 1 vazio oferece **Colocar o disco do MS-DOS** / **Insert the MS-DOS disk**. O programa trabalha numa cópia em `msdos/MS-DOS.hdv` na pasta de dados, criada ao gravar a máquina e nunca sobrescrita.
@@ -17,6 +25,12 @@
 - O que vem da linha de comando sobre o hardware (Cartas, discos, Modelo, 50/60 Hz) deixa de ser gravado no `settings.toml`: vale só para aquela execução.
 
 ### Corrigido
+- **O mouse nunca era capturado na janela**: o clique sobre a tela do Apple II se perdia na interface, e por isso a Carta de mouse e o joystick pelo mouse não funcionavam. A roda do mouse no depurador tinha o mesmo defeito.
+- Carta de mouse: com "Restrict mouse to Apple window" desligada, o ponteiro sai pela borda da janela e volta, como no AppleWin; ligada, ele fica preso até Ctrl+clique. A opção era gravada e não fazia nada.
+- **Criar disco novo** com 800 KB, 5 MB ou 32 MB criava o arquivo e depois o mandava ao drive de disquete, que o recusava. Agora ele vai para o disco rígido 1 ou 2, e o botão diz para onde. Sem Carta de disco rígido, a janela avisa antes de criar.
+- **Com um breakpoint armado, não dava para usar o Apple II**: ao sair do depurador (F7 ou `G`), a tela e o teclado continuavam no depurador. Agora voltam para o Apple II até o breakpoint parar a máquina, como no AppleWin.
+- Breakpoints de memória do depurador não viam os acessos do disco rígido por DMA. Agora param, com a mensagem "HDD DMA to/from memory".
+- `--help` não listava as opções próprias deste programa (`--headless-frames`, `--dump-screen`, `--type` e outras) e dizia que `-conf` só aceitava INI.
 - `install.sh` do pacote Linux não sobrescreve mais, ao atualizar, um disco de exemplo em que o usuário gravou.
 - Em compilação de depuração, o contador de ciclos estourava perto do limite de 64 bits (`extreme_counters_survive`); agora dá a volta, como na compilação de release (#124). Essa compilação passou a usar otimização leve, porque sem ela o emulador mal chegava a 1 MHz.
 - `-sN <carta>` apagava as opções salvas quando o slot já tinha aquela Carta (impressora, memória da AD8088, discos do Disk II) (#127).

@@ -133,7 +133,10 @@ pub struct EmuStatus {
     pub model: String,
     pub video: String,
     pub underruns: u64,
+    /// Stopped at the debugger's prompt: it has the screen, the keyboard and the mouse.
     pub debugger_active: bool,
+    /// Running under the debugger (breakpoints or a trace file): the Apple has them.
+    pub stepping: bool,
     pub debugger_available: bool,
     pub mouse_available: bool,
     /// Mouse card state, `None` without one.
@@ -631,11 +634,10 @@ impl Emulator {
     }
 
     pub fn render(&mut self) -> &Frame {
-        if self.debugger.mode != RunMode::Running && self.debugger.output_view.is_none() {
+        // AppleWin shows the Apple while stepping (`ContinueExecution`: VideoPresentScreen).
+        if self.debugger.mode == RunMode::Debug && self.debugger.output_view.is_none() {
             let grid = self.debugger.render(&self.machine);
-            let blink = (self.machine.frames() / 16).is_multiple_of(2)
-                || self.debugger.mode == RunMode::Debug;
-            render_grid(&grid, blink, &mut self.frame);
+            render_grid(&grid, true, &mut self.frame);
         } else {
             if self.debugger.mode != RunMode::Running {
                 self.video.redraw(&self.machine);
@@ -676,7 +678,8 @@ impl Emulator {
             model: format!("{:?}", self.settings.machine.model),
             video: self.video.description(),
             underruns: self.underruns,
-            debugger_active: self.debugger.mode != RunMode::Running,
+            debugger_active: self.debugger.mode == RunMode::Debug,
+            stepping: self.debugger.mode == RunMode::Stepping,
             debugger_available: true,
             mouse_available: self.mouse.available(),
             mouse: self.mouse.status(&self.machine),

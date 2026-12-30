@@ -39,9 +39,9 @@ Combinado com o usuário em 2026-10-19: Opus supervisiona e revisa, agentes Sonn
 2. **Onda 2**: frontend (shell, render, áudio, entrada), configuração e CLI, save-state YAML, UI do debugger, CI e empacotamento para Windows, Linux e macOS, testes de integração com imagens reais (DOS 3.3 e ProDOS dando boot).
 3. **Revisão final** e publicação.
 
-## Situação em 29/12/2026
+## Situação em 30/12/2026
 
-- As ondas 1 e 2 estão na `main`. A única publicação no GitHub é a `v0.1.0` (20/10/2026). A `v0.3.0-alpha.1` é só uma tag, um marco de desenvolvimento sem pacotes publicados.
+- As ondas 1 e 2 estão na `main`. No GitHub estão publicadas a `v0.1.0` (20/10/2026) e o pré-lançamento `v0.3.0-alpha.2` (30/12/2026, pacote só para Linux). A `v0.3.0-alpha.1` é só uma tag, um marco de desenvolvimento sem pacotes publicados.
 - Depois das ondas entraram a impressora virtual, a interface redesenhada, as Cartas com processador próprio (épico #113, ainda aberto), as máquinas salvas, a interface em português e inglês e o disco base do MS-DOS.
 - O que falta está em [pendencias.md](pendencias.md).
 

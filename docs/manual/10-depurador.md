@@ -4,7 +4,7 @@ O depurador é um porte do depurador do AppleWin (`Debugger/*.cpp`): console de 
 
 ## Entrando e saindo
 
-- **F7** (botão Depurar) entra no depurador e **F7** de novo sai. Se houver breakpoints, o programa sai em modo de "passo a passo" (`stepping`).
+- **F7** (botão Depurar) entra no depurador e **F7** de novo sai. Se houver breakpoints, o programa sai em modo de "passo a passo" (`stepping`): a tela, o teclado e o mouse voltam para o Apple II, a tecla **Depurar** continua acesa, e o depurador reaparece quando um breakpoint para a máquina.
 - Dentro do depurador, o teclado vai para o console. A emulação fica parada.
 - **Ctrl+F11** executa uma instrução.
 - Outras formas de sair, que continuam em modo passo a passo:
