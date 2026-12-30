@@ -83,7 +83,7 @@ Limitations: the ThunderClock Plus exists in the library, but there is no way to
 ## Debugger
 
 - The keyboard shortcuts of the AppleWin debugger (arrows, Tab, Space to step, Shift+Space to step out of a subroutine, Ctrl+Space to step over, Ctrl+digits as bookmarks, mouse wheel, Home/End, Page Up/Down) exist. Ctrl+F11 as a step is an extension. The paging of long console output (`...press SPACE continue, ESC skip...`) was not ported: the console can be scrolled.
-- The command names and syntax are AppleWin's. `ME` (memory editor) is not implemented in AppleWin either. In this program, memory breakpoints do not see hard disk DMA, `TL` acts like `T`, and `CODE1`, `DATA1`, `SOURCE1`, `SOURCE2`, `BPEDIT` and `SYNC` are accepted with no effect (see "Debugger").
+- The command names and syntax are AppleWin's. `ME` (memory editor) is not implemented in AppleWin either. In this program, `TL` acts like `T`, and `CODE1`, `DATA1`, `SOURCE1`, `SOURCE2`, `BPEDIT` and `SYNC` are accepted with no effect (see "Debugger").
 
 ## Files and settings
 

@@ -83,7 +83,7 @@ Limitações: o ThunderClock Plus existe na biblioteca, mas não há como escolh
 ## Depurador
 
 - Os atalhos de teclado do depurador do AppleWin (setas, Tab, Espaço para passo, Shift+Espaço para sair de sub-rotina, Ctrl+Espaço para passar sobre, Ctrl+números como marcadores, roda do mouse, Home/End, Page Up/Down) existem. Ctrl+F11 como passo é uma extensão. A paginação de saída longa do console (`...press SPACE continue, ESC skip...`) não foi portada: o console é rolável.
-- Os nomes e a sintaxe dos comandos são os do AppleWin. `ME` (editor de memória) também não é implementado no AppleWin. Neste programa, os breakpoints de memória não veem o DMA do disco rígido, `TL` age como `T`, e `CODE1`, `DATA1`, `SOURCE1`, `SOURCE2`, `BPEDIT` e `SYNC` são aceitos sem efeito (veja "Depurador").
+- Os nomes e a sintaxe dos comandos são os do AppleWin. `ME` (editor de memória) também não é implementado no AppleWin. Neste programa, `TL` age como `T`, e `CODE1`, `DATA1`, `SOURCE1`, `SOURCE2`, `BPEDIT` e `SYNC` são aceitos sem efeito (veja "Depurador").
 
 ## Arquivos e configuração
 

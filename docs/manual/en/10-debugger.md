@@ -81,7 +81,7 @@ Breakpoints can be disabled and enabled again without losing their definition.
 | `BPX address[,len]` (or `BP`) | Stops when the PC is in the range |
 | `BPR register [op] value` | Stops when a register satisfies the comparison |
 | `BPA address[,len]` | "Smart" breakpoint: on `$C0xx`, an I/O one; elsewhere, PC and memory |
-| `BPM address[,len]` | Stops on any CPU access (read or write) to memory; hard disk DMA does not count |
+| `BPM address[,len]` | Stops on any access (read or write) to memory, by the CPU or by hard disk DMA |
 | `BPMR`, `BPMW` | Reads only, writes only |
 | `BPIO $C0xx` | Access to an I/O address |
 | `BPV line[,len]` | Vertical position of the video scanner (disables itself when hit) |
@@ -91,6 +91,8 @@ Breakpoints can be disabled and enabled again without losing their definition.
 | `BRK [0\|1\|2\|3\|all] [on\|off]` | Stops on BRK or invalid opcodes |
 | `BRKOP opcode` | Stops on an opcode |
 | `BRKINT [on\|off]` | Stops right after an interrupt |
+
+For hard disk DMA, reading a block writes to memory (`BPM` and `BPMW`) and writing a block reads from memory (`BPM` and `BPMR`). Only `=` breakpoints (an address or a range) count. The stop comes after the instruction that started the transfer, with one line per chunk hit, split at 256-byte pages (up to three per block): `HDD DMA to memory $2000-20FF` or `HDD DMA from memory ...`. If the chunk hit is the last one, the disk is not busy after the transfer, as in AppleWin. A transfer that falls on I/O (or, when reading, on ROM) always stops while the debugger is following execution, even with no breakpoint at that address: `HDD DMA to I/O memory or ROM at $C000` or `HDD DMA from I/O memory at $C000`.
 
 Comparison operators: `=` (equal), `!` (different), `<`, `>`, `<=` and `>=`. Registers: `A`, `X`, `Y`, `PC`, `S` and `P`.
 
