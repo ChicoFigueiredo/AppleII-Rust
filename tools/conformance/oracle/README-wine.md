@@ -18,7 +18,7 @@ para ler `source/CmdLine.cpp` e afins.
 | `xsendkey.py` | injeta teclas X11 via XTest (ctypes, so libX11/libXtst); substitui o `xdotool`, que nao esta instalado |
 
 Tudo que e grande fica em `/mnt/d/Chico/AppleRust/target/conformance-cache/oracle/`
-(fora do Git, compartilhado entre worktrees): zip, `app/`, `wineprefix/`,
+(fora do Git, compartilhado entre worktrees; a variavel `ORACLE_ROOT` troca o local): zip, `app/`, `wineprefix/`,
 `work/<nome>/`, `out/<nome>/`.
 
 ## Uso

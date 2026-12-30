@@ -86,6 +86,7 @@ const SAME_EVERYWHERE: &[(&str, &str)] = &[
     ("Backspace", "keys as written on the keyboard"),
     ("Break", "keys as written on the keyboard"),
     ("Caps", "keys as written on the keyboard"),
+    ("Space", "keys as written on the keyboard"),
     ("Espaço", "the Portuguese manual is parsed by this word"),
     ("Apple2", "model identifiers of the engine"),
     ("Apple2Plus", "model identifiers of the engine"),

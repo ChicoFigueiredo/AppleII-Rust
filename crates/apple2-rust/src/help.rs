@@ -1,5 +1,5 @@
-//! In-app help (AppleWin opens its CHM on F1): the user manual from `docs/manual/*.md`,
-//! embedded with `include_str!`, rendered with egui.
+//! In-app help (AppleWin opens its CHM on F1): the user manual from `docs/manual/*.md` and its
+//! English version from `docs/manual/en/*.md`, embedded with `include_str!`, rendered with egui.
 //!
 //! The Markdown understood is a small subset, enough for the manual: `#` headings, paragraphs,
 //! `-`/`*` and `1.` lists, fenced code blocks, pipe tables and
@@ -12,7 +12,7 @@ use crate::theme::{font, palette, radius, size, space};
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Color32, Context, RichText, ScrollArea, TextStyle, Ui};
 
-/// The manual, in reading order. The first line of every file is its `#` title.
+/// The Portuguese manual, in reading order. The first line of every file is its `#` title.
 pub const MANUAL: &[&str] = &[
     include_str!("../../../docs/manual/00-indice.md"),
     include_str!("../../../docs/manual/01-introducao.md"),
@@ -32,6 +32,29 @@ pub const MANUAL: &[&str] = &[
     include_str!("../../../docs/manual/15-depuracao-dap-vscode.md"),
     include_str!("../../../docs/manual/16-depuracao-temporal.md"),
     include_str!("../../../docs/manual/17-impressora-virtual.md"),
+];
+
+/// The English manual: the same chapters as [`MANUAL`], in the same order and with the same blocks,
+/// so that a change of language keeps the page.
+pub const MANUAL_EN: &[&str] = &[
+    include_str!("../../../docs/manual/en/00-index.md"),
+    include_str!("../../../docs/manual/en/01-introduction.md"),
+    include_str!("../../../docs/manual/en/02-getting-started.md"),
+    include_str!("../../../docs/manual/en/03-keyboard-and-shortcuts.md"),
+    include_str!("../../../docs/manual/en/04-joystick-and-mouse.md"),
+    include_str!("../../../docs/manual/en/05-disk-images.md"),
+    include_str!("../../../docs/manual/en/06-cards-by-slot.md"),
+    include_str!("../../../docs/manual/en/07-configuration.md"),
+    include_str!("../../../docs/manual/en/08-command-line.md"),
+    include_str!("../../../docs/manual/en/09-save-states.md"),
+    include_str!("../../../docs/manual/en/10-debugger.md"),
+    include_str!("../../../docs/manual/en/11-troubleshooting.md"),
+    include_str!("../../../docs/manual/en/12-differences-from-applewin.md"),
+    include_str!("../../../docs/manual/en/13-credits-and-license.md"),
+    include_str!("../../../docs/manual/en/14-lab.md"),
+    include_str!("../../../docs/manual/en/15-dap-debugging-vscode.md"),
+    include_str!("../../../docs/manual/en/16-time-travel-debugging.md"),
+    include_str!("../../../docs/manual/en/17-virtual-printer.md"),
 ];
 
 /// A block of the Markdown subset.
@@ -382,7 +405,8 @@ pub fn search(docs: &[Doc], query: &str, limit: usize) -> Vec<Hit> {
 /// The egui help window.
 pub struct HelpViewer {
     pub open: bool,
-    docs: Vec<Doc>,
+    docs_en: Vec<Doc>,
+    docs_pt: Vec<Doc>,
     page: usize,
     query: String,
     scroll_to: Option<usize>,
@@ -398,7 +422,8 @@ impl HelpViewer {
     pub fn new() -> Self {
         HelpViewer {
             open: false,
-            docs: MANUAL.iter().map(|m| parse(m)).collect(),
+            docs_en: MANUAL_EN.iter().map(|m| parse(m)).collect(),
+            docs_pt: MANUAL.iter().map(|m| parse(m)).collect(),
             page: 0,
             query: String::new(),
             scroll_to: None,
@@ -410,12 +435,16 @@ impl HelpViewer {
         self.open = !self.open;
     }
 
+    /// The manual in the current language.
     pub fn docs(&self) -> &[Doc] {
-        &self.docs
+        match lang::current() {
+            Lang::En => &self.docs_en,
+            Lang::Pt => &self.docs_pt,
+        }
     }
 
     fn go(&mut self, page: usize, block: Option<usize>) {
-        self.page = page.min(self.docs.len().saturating_sub(1));
+        self.page = page.min(self.docs().len().saturating_sub(1));
         self.scroll_to = block;
     }
 
@@ -478,7 +507,7 @@ impl HelpViewer {
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 if self.query.trim().is_empty() {
-                    for (p, doc) in self.docs.iter().enumerate() {
+                    for (p, doc) in self.docs().iter().enumerate() {
                         if list_item(ui, p == self.page, None, &doc.title, "").clicked() {
                             jump = Some((p, 0));
                         }
@@ -493,14 +522,14 @@ impl HelpViewer {
                     }
                     return;
                 }
-                let hits = search(&self.docs, &self.query, 60);
+                let hits = search(self.docs(), &self.query, 60);
                 ui.horizontal(|ui| {
                     ui.add_space(space::MD);
                     hint(ui, lang::current().search_results(hits.len()));
                 });
                 ui.add_space(space::XS);
                 for h in hits {
-                    let title = &self.docs[h.page].title;
+                    let title = &self.docs()[h.page].title;
                     if list_item(ui, false, None, title, &h.snippet)
                         .on_hover_text(&h.snippet)
                         .clicked()
@@ -515,15 +544,10 @@ impl HelpViewer {
     }
 
     fn content(&mut self, ui: &mut Ui) {
-        let Some(doc) = self.docs.get(self.page) else {
+        let target = self.scroll_to.take();
+        let Some(doc) = self.docs().get(self.page) else {
             return;
         };
-        // Shown in Portuguese only: say so to who reads the interface in English.
-        if lang::current() == Lang::En {
-            hint(ui, lang::current().manual_untranslated());
-            ui.add_space(space::SM);
-        }
-        let target = self.scroll_to.take();
         ScrollArea::vertical()
             .id_salt(("help_body", self.page))
             .auto_shrink(false)
@@ -635,7 +659,7 @@ fn table(ui: &mut Ui, index: usize, rows: &[Vec<String>]) -> egui::Response {
 
 /// `F1`, `Ctrl+F3` / `Ctrl+F4`...: keys and what separates them, if the cell is nothing else.
 fn keys(cell: &str) -> Option<Vec<(String, bool)>> {
-    const NAMES: [&str; 14] = [
+    const NAMES: [&str; 15] = [
         "Ctrl",
         "Shift",
         "Alt",
@@ -649,6 +673,7 @@ fn keys(cell: &str) -> Option<Vec<(String, bool)>> {
         "Pause",
         "Backspace",
         "Break",
+        "Space",
         "Espaço",
     ];
     let is_key = |k: &str| {
@@ -930,6 +955,33 @@ mod tests {
             .any(|h| docs[h.page].title == "Teclado e atalhos"));
         let cmd = search(&docs, "headless-frames", 5);
         assert!(!cmd.is_empty());
+
+        let docs: Vec<Doc> = MANUAL_EN.iter().map(|m| parse(m)).collect();
+        assert!(docs.iter().all(|d| d.title != "?"));
+        assert!(search(&docs, "scroll lock", 50)
+            .iter()
+            .any(|h| docs[h.page].title == "Keyboard and shortcuts"));
+        assert!(!search(&docs, "headless-frames", 5).is_empty());
+    }
+
+    /// The page and the place in it survive a change of language only if both manuals match.
+    #[test]
+    fn both_manuals_have_the_same_shape() {
+        fn shape(b: &Block) -> String {
+            match b {
+                Block::Heading { level, .. } => format!("h{level}"),
+                Block::Paragraph(_) => "p".into(),
+                Block::List { ordered, items } => format!("list {ordered} {}", items.len()),
+                Block::Code(_) => "code".into(),
+                Block::Table(rows) => format!("table {}x{}", rows.len(), rows[0].len()),
+            }
+        }
+        assert_eq!(MANUAL.len(), MANUAL_EN.len());
+        for (pt, en) in MANUAL.iter().zip(MANUAL_EN) {
+            let (pt, en) = (parse(pt), parse(en));
+            let shapes = |d: &Doc| d.blocks.iter().map(shape).collect::<Vec<_>>();
+            assert_eq!(shapes(&pt), shapes(&en), "{} / {}", pt.title, en.title);
+        }
     }
 
     #[test]

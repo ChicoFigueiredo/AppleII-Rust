@@ -4,11 +4,11 @@
 apple2-rust [opções] [arquivo...]
 ```
 
-A linha de comando segue a do AppleWin (`ProcessCmdLine`), com as grafias de um só hífen. As opções sobrepõem a configuração salva apenas naquela execução. Os cartões inseridos com `-sN` valem antes das opções de cada cartão, então `-s6 diskii -s6d1 x.dsk` funciona em qualquer ordem.
+A linha de comando segue a do AppleWin (`ProcessCmdLine`), com as grafias de um só hífen. As opções sobrepõem a configuração salva apenas naquela execução. As Cartas inseridas com `-sN` valem antes das opções de cada Carta, então `-s6 diskii -s6d1 x.dsk` funciona em qualquer ordem.
 
 O que a linha de comando diz sobre o hardware (Cartas e suas opções, discos, discos rígidos, Modelo, 50 ou 60 Hz, ROMs, Carta AUX) vale só naquela vez: não é gravado no `settings.toml` nem na máquina salva. O que você mudar na tela durante a execução continua sendo gravado. Opções que não são hardware (vídeo, som, janela, controles) não entram nessa regra: se o programa salvar a configuração durante a execução, o valor passado pode ficar gravado.
 
-Argumentos que não começam com `-` são tratados como arquivos a abrir: um arquivo que termina em `.star` ou `.yaml` (como `.aws.yaml`) é carregado como save-state, qualquer outro é inserido no drive 1 (e a Máquina reinicia).
+Argumentos que não começam com `-` são tratados como arquivos a abrir: um arquivo que termina em `.star`, `.aws` ou `.yaml` (como `.aws.yaml`) é carregado como save-state, qualquer outro é inserido no drive 1 (e a Máquina reinicia).
 
 No Windows, a pasta do programa tem dois executáveis. O `apple2-rust.exe` é o do duplo clique: abre só a janela, sem console. O `apple2-rust.com` é o mesmo programa para o terminal. Digitando `apple2-rust` (sem extensão) no `cmd` ou no PowerShell, o Windows escolhe o `.com`: o terminal espera o programa terminar, e a saída de `--help`, `--version` e `--dump-text` pode ir para um arquivo (`> saida.txt`) ou para outro programa (`| more`). Chamando `apple2-rust.exe` direto no terminal, a ajuda aparece no console, mas não pode ser redirecionada.
 
@@ -146,9 +146,9 @@ Veja "Cartas por slot".
 |---|---|
 | `-load-state arquivo` | Carrega um save-state ao iniciar |
 | `-load-state-ignore-hdc-fw` | Ao carregar, ignora o firmware do HDC (testes) |
-| `-power-on` | Liga a Máquina imediatamente |
+| `-power-on` | Aceita por compatibilidade; o programa já liga a Máquina ao abrir |
 | `-current-dir dir` | Diretório inicial |
-| `-conf arquivo` | Configuração INI alternativa (veja "Diferenças em relação ao AppleWin") |
+| `-conf arquivo` | Outra configuração: um TOML deste programa (usado e regravado no lugar do padrão) ou um `.ini`/`.reg` do AppleWin (importado só para aquela execução) |
 | `-noreg` | Não registra tipos de arquivo (Windows; sem efeito aqui) |
 | `-l`, `-log` | Escreve um arquivo de log |
 | `-debugger-auto-run arquivo` | Executa um script do depurador ao entrar nele |
@@ -171,7 +171,7 @@ Estas opções existem só no AppleII-Rust, não no AppleWin. Servem para testes
 | `--dump-window arquivo` | Com janela: salva o PNG após alguns Quadros e sai |
 | `--window-frames N` | Quadros que `--dump-window` aguarda (padrão 120) |
 
-No modo sem janela (`--headless-frames`) as configurações do usuário são ignoradas: o resultado é reproduzível, bom para integração contínua.
+No modo sem janela (`--headless-frames`) as configurações do usuário são ignoradas, a não ser que você passe `-conf`: o resultado é reproduzível, bom para integração contínua.
 
 ## Exemplos
 

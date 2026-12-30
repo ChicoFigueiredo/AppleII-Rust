@@ -2,6 +2,8 @@
 
 O crate `apple2-rewind` deixa o depurador voltar no tempo: retroceder uma instrução, voltar N instruções ou reexecutar adiante com as mesmas teclas. **É uma extensão do AppleII-Rust; o AppleWin não tem isso, e por isso os comandos `REWIND`, `STEPBACK` e `REPLAY` têm nomes nossos.**
 
+**Por enquanto é só uma biblioteca.** O programa `apple2-rust` ainda não usa este crate: os comandos abaixo não funcionam no console do depurador (F7).
+
 ## Como funciona
 
 Uma `Timeline` conduz a Máquina no lugar do frontend (`step`, `run_cycles`, `run_frame`) e guarda duas coisas:
@@ -13,7 +15,7 @@ Voltar para a instrução `t` restaura o checkpoint mais recente até `t` e reex
 
 ## Comandos do depurador
 
-Eles ficam em `apple2_rewind::commands::execute`, que o frontend chama no lugar de `Debugger::execute`. Os números são hexadecimais, como em todo o depurador.
+Eles ficam em `apple2_rewind::commands::execute`, que um frontend precisa chamar no lugar de `Debugger::execute`. Os números são hexadecimais, como em todo o depurador.
 
 | Comando | Efeito |
 | --- | --- |
@@ -41,4 +43,4 @@ A rede do Uthernet, a porta serial real do SSC, a impressora, o mouse e o relóg
 ## Limitações
 
 - O conteúdo das imagens de disco não volta no tempo (só qual imagem estava montada); uma gravação do programa no disco continua no arquivo.
-- Não há tecla no frontend: a integração é pelos comandos do depurador. (A tecla era opcional e foi deixada de fora para não mexer nos arquivos do frontend.)
+- O frontend ainda não está ligado ao crate: não há tecla nem comando na janela do emulador. Hoje quem usa a `Timeline` são os testes do crate.

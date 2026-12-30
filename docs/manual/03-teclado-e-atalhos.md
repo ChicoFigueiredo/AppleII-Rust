@@ -19,7 +19,7 @@ Num Apple II real você liga o equipamento com um disco no drive. Sem disco, o m
 
 O teclado numérico só chega ao Apple se a emulação de joystick não estiver usando o teclado (veja "Joystick e mouse").
 
-**Caps Lock.** Ao iniciar, o Caps Lock do Apple começa ligado (desligado com `-capslock=off`), qualquer que seja o estado do PC. O programa supõe o Caps Lock do PC desligado ao iniciar: o primeiro toque deixa o do Apple ligado e o segundo o desliga, como no AppleWin. O indicador "A" (ligado) ou "a" aparece na linha de status (não existe no ][ e no ][+). Minúsculas só existem em Modelos //e, //e Enhanced e clones do //e, não no ][ nem no ][+.
+**Caps Lock.** Ao iniciar, o Caps Lock do Apple começa ligado (desligado com `-capslock=off`), qualquer que seja o estado do PC. O programa supõe o Caps Lock do PC desligado ao iniciar: o primeiro toque deixa o do Apple ligado e o segundo o desliga, como no AppleWin. A linha de status mostra um ícone com o texto "Caps", destacado quando ligado e apagado quando desligado (não existe no ][ e no ][+). Minúsculas só existem em Modelos //e, //e Enhanced e clones do //e, não no ][ nem no ][+.
 
 ## Atalhos do emulador
 
@@ -32,7 +32,7 @@ O teclado numérico só chega ao Apple se a emulação de joystick não estiver 
 | Ctrl+F3 / Ctrl+F4 | Menu do drive 1 / 2 (inserir ou ejetar) |
 | F5 | Troca os discos dos drives 1 e 2 |
 | F6 | Alterna janela e tela cheia |
-| Alt+Enter | Alterna janela e tela cheia (com `-alt-enter=open-apple-enter`, ou desligando "Alt+Enter toggles full-screen", vira Open Apple + Return no Apple) |
+| Alt+Enter | Alterna janela e tela cheia (com `-alt-enter=open-apple-enter`, ou desligando "Alt+Enter alterna a tela cheia", vira Open Apple + Return no Apple) |
 | Ctrl+F6 | Alterna entre janela 1x e 2x |
 | F7 | Entra e sai do depurador |
 | Ctrl+F11 | No depurador: executa uma instrução (passo) |
@@ -53,15 +53,15 @@ O teclado numérico só chega ao Apple se a emulação de joystick não estiver 
 | Ctrl+Print Screen | Copia o texto da tela (40 ou 80 colunas, incluindo a memória auxiliar, e a página 2) para a área de transferência |
 | Shift+Insert ou Ctrl+Shift+V | Cola o texto da área de transferência (Ctrl+V sozinho envia ^V ao Apple) |
 
-Os atalhos F1 a F8 são os mesmos botões da barra; F11 e F12 são os botões **Save state** e **Load state**. As teclas com auto-repetição do sistema não disparam o atalho de novo.
+No depurador, Ctrl+0, Ctrl+1 e Ctrl+3 não mudam a velocidade (Ctrl+número são marcadores). Os atalhos F1 a F8 são os mesmos botões da barra; F11 e F12 são os botões **Salvar** e **Carregar**. As teclas com auto-repetição do sistema não disparam o atalho de novo.
 
 ### Modo F9
 
-F9 percorre os tipos de vídeo: monocromático (cor própria), Color (Composite Idealized), Color (RGB Card/Monitor), Color (Composite Monitor), TV colorida, TV preto e branco, âmbar, verde e branco. Isso permite trocar o monitor sem abrir a configuração.
+F9 percorre os tipos de vídeo: Monocromático (personalizado), Colorido (composto idealizado), Colorido (Carta RGB/monitor), Colorido (monitor composto), TV colorida, TV preto e branco, Monocromático (âmbar), (verde) e (branco). Isso permite trocar o monitor sem abrir a configuração.
 
 ### Velocidade máxima
 
-Scroll Lock mantém a velocidade máxima enquanto está pressionado, ou liga e desliga se a opção "ScrollLock Toggle" estiver marcada (sem limite de ritmo). Nesse modo o som fica mudo e o vídeo é atualizado apenas uma vez por Quadro do relógio real; efeitos que mudam o modo de vídeo no meio do Quadro (demos com "split screen") não aparecem direito. Com a opção "Enhanced Speed" de acesso ao disco (padrão), a emulação também acelera sozinha enquanto o motor do Disk II está ligado.
+Scroll Lock mantém a velocidade máxima enquanto está pressionado, ou liga e desliga se a opção "Scroll Lock liga e desliga a velocidade máxima" estiver marcada (sem limite de ritmo). Nesse modo o som fica mudo e o vídeo é atualizado apenas uma vez por Quadro do relógio real; efeitos que mudam o modo de vídeo no meio do Quadro (demos com "split screen") não aparecem direito. Com a opção "Acesso acelerado ao disquete (todos os drives)" marcada (padrão), a emulação também acelera sozinha enquanto o motor do Disk II está ligado.
 
 ### Colar texto
 
@@ -71,7 +71,7 @@ No CP/M da Z80 SoftCard, depois que o Z80 rodou, cada tecla colada só é entreg
 
 ### Captura de tela
 
-Print Screen grava a imagem de 560x384 no diretório atual como `AppleWin_0000.png`, `AppleWin_0001.png` e assim por diante (o primeiro nome livre). A mensagem aparece na linha de status.
+Print Screen grava a imagem de 560x384 no diretório atual. O nome é o da última imagem de disquete inserida, seguido de um número de nove dígitos (`meu-disco_000000000.png`, `meu-disco_000000001.png` e assim por diante; o primeiro nome livre). Sem disquete, o nome é `AppleWin_ScreenShot_000000000.png`. Inserir ou ejetar um disquete recomeça a contagem. A mensagem aparece na linha de status.
 
 ## Teclas do sistema (Windows)
 
@@ -79,4 +79,4 @@ O AppleWin intercepta Alt+Tab, Alt+Esc, Alt+Espaço e Ctrl+Esc no Windows. Este 
 
 ## Teclados não americanos
 
-Como o AppleWin, o port entrega o caractere que o seu layout define para AltGr + tecla (`@` no alemão, `/` no ABNT2, `[` no italiano), sem precisar de opção. Só a combinação que o layout não define (AltGr+A no layout americano) é descartada; para que ela digite a tecla base, ligue `-altgr-sends-wmchar` (ou "AltGr sends characters" na página Input da configuração). Caracteres acima de `$7F` (`€`, `°`, `ã`) seguem a regra do modelo: a //e não clone os descarta. Como o Alt direito também é a Solid Apple, a combinação pode ser percebida pelo programa do Apple como um botão pressionado. Veja "Solução de problemas".
+Como o AppleWin, o port entrega o caractere que o seu layout define para AltGr + tecla (`@` no alemão, `/` no ABNT2, `[` no italiano), sem precisar de opção. Só a combinação que o layout não define (AltGr+A no layout americano) é descartada; para que ela digite a tecla base, ligue `-altgr-sends-wmchar` (ou "AltGr envia caracteres" na página Entrada da configuração). Caracteres acima de `$7F` (`€`, `°`, `ã`) seguem a regra do modelo: a //e não clone os descarta. Como o Alt direito também é a Solid Apple, a combinação pode ser percebida pelo programa do Apple como um botão pressionado. Veja "Solução de problemas".

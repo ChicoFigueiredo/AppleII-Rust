@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the release archive for one platform. Run from the repo root.
 #   packaging/package.sh <linux|windows|macos> <version> <dir-with-apple2-rust[.exe]>
-# Output: dist/apple2-rust-<version>-{linux-x64.tar.gz | windows-x64.zip | macos-universal.zip}
+# Output: ${DIST:-dist}/apple2-rust-<version>-{linux-x64.tar.gz | windows-x64.zip | macos-universal.zip}
 # Nothing is needed at runtime besides the executable (ROMs and symbols are embedded); disks/
 # is a convenience, like AppleWin's Master.dsk.
 set -euo pipefail
@@ -9,8 +9,8 @@ set -euo pipefail
 os=$1; ver=${2#v}; bindir=$3
 icons=packaging/icons
 id=io.github.chicofigueiredo.appleii-rust
-mkdir -p dist
-dist=$(pwd)/dist
+mkdir -p "${DIST:-dist}"
+dist=${DIST:-$(pwd)/dist}
 
 zip_dir() { # zip_dir <parent> <name> <out.zip>
   if command -v zip >/dev/null; then (cd "$1" && zip -qry "$3" "$2")
@@ -18,7 +18,7 @@ zip_dir() { # zip_dir <parent> <name> <out.zip>
 }
 
 copy_common() { # copy_common <dir>
-  cp LICENSE README.md "$1/"
+  cp LICENSE README.md README.en.md "$1/"
   # Licencas de terceiros (tools/package/licenses.sh); em dry-runs sem a ferramenta, segue sem elas.
   if [ -n "${THIRD_PARTY_LICENSES:-}" ]; then cp "$THIRD_PARTY_LICENSES" "$1/THIRD-PARTY-LICENSES.html"; fi
   mkdir -p "$1/disks"

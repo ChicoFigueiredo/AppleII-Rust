@@ -4,7 +4,9 @@
 
 O AppleII-Rust é software livre, distribuído sob a **GNU General Public License, versão 2 ou, a seu critério, qualquer versão posterior (GPL-2.0-or-later)**. O texto completo está no arquivo `LICENSE` do repositório. O programa é distribuído na esperança de ser útil, mas sem nenhuma garantia, nem mesmo a garantia implícita de comercialização ou adequação a um fim específico.
 
-O AppleII-Rust é uma obra derivada do **AppleWin**, que também é GPL. Todo o comportamento de emulação foi portado a partir do código-fonte do AppleWin, e cada módulo cita o arquivo de origem. As ROMs e os recursos copiados do AppleWin têm o mesmo tratamento do projeto original.
+O AppleII-Rust é uma obra derivada do **AppleWin**, que também é GPL. O comportamento de emulação herdado do AppleWin foi portado a partir do código-fonte dele, e cada módulo portado cita o arquivo de origem. O que o AppleWin não tem, como a impressora virtual, a PCPI Appli-Card e a ALF AD8088, é deste projeto. As ROMs e os recursos copiados do AppleWin têm o mesmo tratamento do projeto original.
+
+O disco base de MS-DOS 2.0 (`assets/msdos/msdos-base.hdv.gz`) traz só material sob a licença MIT; os autores e os textos estão em [assets/msdos/LICENSES.md](../../assets/msdos/LICENSES.md).
 
 ## A equipe do AppleWin
 

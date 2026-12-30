@@ -12,7 +12,7 @@ fail=0
 ok()  { echo "PASS  $*"; }
 bad() { echo "FAIL  $*"; fail=1; }
 
-for f in apple2-rust LICENSE README.md THIRD-PARTY-LICENSES.html install.sh \
+for f in apple2-rust LICENSE README.md README.en.md THIRD-PARTY-LICENSES.html install.sh \
          share/applications/io.github.chicofigueiredo.appleii-rust.desktop \
          share/mime/packages/io.github.chicofigueiredo.appleii-rust.xml \
          share/icons/hicolor/256x256/apps/io.github.chicofigueiredo.appleii-rust.png; do
