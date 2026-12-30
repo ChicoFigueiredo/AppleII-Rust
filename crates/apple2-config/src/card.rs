@@ -429,7 +429,7 @@ pub enum SlotCardSpec {
     },
     GenericClock,
     MouseInterface {
-        #[serde(default = "yes")]
+        #[serde(default)]
         show_crosshair: bool,
         #[serde(default)]
         restrict_to_window: bool,
@@ -550,7 +550,7 @@ impl SlotCardSpec {
             },
             C::GenericClock => S::GenericClock,
             C::MouseInterface => S::MouseInterface {
-                show_crosshair: true,
+                show_crosshair: false,
                 restrict_to_window: false,
             },
             C::Z80 => S::Z80,

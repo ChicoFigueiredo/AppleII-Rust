@@ -49,7 +49,7 @@ With the mouse card inserted (usually in slot 4):
 
 The card options (**Configuration** > **Slots** > **Options...**):
 
-- **Show crosshairs in window's frame** (`show_crosshair`): while the mouse is captured, four marks around the screen show the column and the row of the Apple pointer. Where there is no frame, the mark is just inside the edge of the screen.
+- **Show crosshairs in window's frame** (`show_crosshair`, off by default): while the mouse is captured, four marks around the screen show the column and the row of the Apple pointer. Where there is no frame, the mark is just inside the edge of the screen.
 - **Restrict mouse to Apple window** (`restrict_to_window`, off by default): the pointer does not leave by the sides; only **Ctrl+click** or **Shift+click** (or losing focus) releases it.
 
 AppleWin's two options ("Mouse crosshair" and "Mouse restrict to window") of an imported `.ini` or `.reg` go to the mouse card.

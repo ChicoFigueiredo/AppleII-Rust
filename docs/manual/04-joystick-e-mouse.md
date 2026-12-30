@@ -49,7 +49,7 @@ Com a Carta de mouse inserida (normalmente no slot 4):
 
 As opções da Carta (**Configuração** > **Slots** > **Opções...**):
 
-- **Mostrar mira na moldura da janela** (`show_crosshair`): com o mouse capturado, quatro marcas em volta da tela mostram a coluna e a linha do ponteiro do Apple. Onde não há moldura, a marca fica por dentro da borda da tela.
+- **Mostrar mira na moldura da janela** (`show_crosshair`, desligada de fábrica): com o mouse capturado, quatro marcas em volta da tela mostram a coluna e a linha do ponteiro do Apple. Onde não há moldura, a marca fica por dentro da borda da tela.
 - **Prender o mouse na janela do Apple** (`restrict_to_window`, desligada de fábrica): o ponteiro não sai pelos lados; só **Ctrl+clique** ou **Shift+clique** (ou a perda do foco) o libera.
 
 As duas opções do AppleWin ("Mouse crosshair" e "Mouse restrict to window") de um `.ini` ou `.reg` importado vão para a Carta de mouse.
