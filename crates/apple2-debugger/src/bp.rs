@@ -233,6 +233,14 @@ impl Breakpoint {
         }
     }
 
+    /// `_CheckBreakpointRange` (:1343), for a DMA chunk within one page: only `=` breakpoints
+    /// match, and the prefix is checked at the chunk's first address.
+    pub fn check_range(&self, start: u16, size: u16, pg: &PagingView) -> bool {
+        let (a, v) = (u32::from(self.address), u32::from(start));
+        let overlap = (v >= a && v < a + self.length) || (a >= v && a < v + u32::from(size));
+        self.op == Op::Eq && overlap && self.prefix_ok(v, pg)
+    }
+
     /// `_CheckBreakpointValue` (:1301): does `v` satisfy the comparison.
     pub fn check_value(&self, v: u32, pg: &PagingView) -> bool {
         let a = self.address as u32;

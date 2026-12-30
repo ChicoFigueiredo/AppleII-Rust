@@ -30,7 +30,7 @@ pub use irq::{Interrupts, IrqSource};
 pub use keyboard::NavKey;
 pub use machine::{Machine, MachineState, StateError};
 pub use model::Model;
-pub use observer::{AccessKind, AccessObserver};
+pub use observer::{AccessKind, AccessObserver, DmaEvent};
 pub use ram_init::{RamInit, RandomSource};
 pub use scheduler::{EventId, Scheduler, SyncEvent};
 pub use video_mode::VideoMode;

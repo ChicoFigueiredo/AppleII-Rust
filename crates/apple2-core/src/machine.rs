@@ -169,6 +169,7 @@ impl Board {
             memory,
             opcode_pc,
             opcode,
+            observer,
             ..
         } = self;
         let irq_on_last_cycle = scheduler.update(n, |id, _cycles| {
@@ -200,6 +201,7 @@ impl Board {
                             interrupts,
                             ops: &mut slots.ops,
                             memory,
+                            observer,
                         };
                         return card.on_event(token, &mut ctx);
                     }
@@ -244,6 +246,7 @@ impl Board {
             interrupts,
             cycles,
             memory,
+            observer,
             ..
         } = self;
         let card = slots.cards.get_mut(slot as usize)?.as_deref_mut()?;
@@ -258,6 +261,7 @@ impl Board {
             interrupts,
             ops: &mut slots.ops,
             memory,
+            observer,
         };
         let r = f(card, &mut ctx);
         self.flush_card_ops();

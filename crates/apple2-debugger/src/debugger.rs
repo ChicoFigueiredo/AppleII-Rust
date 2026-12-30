@@ -1,13 +1,13 @@
 //! The debugger state machine (Debug.cpp): modes, stepping, stop reasons, breakpoint checks, trace
 //! output and the disassembly window arithmetic. Commands live in `cmd_*.rs`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::rc::Rc;
 
-use apple2_cards::breakpoint::{Breakpoint, BPTYPE_MEM, BPTYPE_PC};
+use apple2_cards::breakpoint::{Breakpoint, BPTYPE_DMA, BPTYPE_MEM, BPTYPE_PC};
 use apple2_cards::BreakpointCard;
-use apple2_core::{AccessKind, AccessObserver, Machine};
+use apple2_core::{AccessKind, AccessObserver, DmaEvent, Machine};
 
 use crate::assembler::Assembler;
 use crate::bp::*;
@@ -65,6 +65,22 @@ pub mod hit {
     pub const PC_FLOATING_OR_IO: u32 = 1 << 6;
     pub const INTERRUPT: u32 = 1 << 7;
     pub const VIDEO_POS: u32 = 1 << 8;
+    pub const DMA_TO_IO: u32 = 1 << 9;
+    pub const DMA_FROM_IO: u32 = 1 << 10;
+    pub const DMA_TO_MEM: u32 = 1 << 11;
+    pub const DMA_FROM_MEM: u32 = 1 << 12;
+}
+
+/// `NUM_BREAK_ON_DMA`: a misaligned 512-byte block touches 3 pages.
+const MAX_DMA_HITS: usize = 3;
+
+/// A DMA chunk that matched a memory breakpoint (`DebugBreakOnDMA`).
+#[derive(Clone, Copy)]
+struct DmaHit {
+    bp: usize,
+    start: u16,
+    end: u16,
+    to_memory: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,6 +172,13 @@ struct ObsShared {
     /// bit 0: watch reads, bit 1: watch writes, per address.
     watch: RefCell<Vec<u8>>,
     log: RefCell<Vec<(u16, u8, AccessKind)>>,
+    /// An instruction is being single-stepped (`MODE_STEPPING`): DMA is checked only then.
+    stepping: Cell<bool>,
+    /// The valid memory breakpoints, with their numbers.
+    dma_bps: RefCell<Vec<(usize, crate::bp::Breakpoint)>>,
+    dma: RefCell<Vec<DmaHit>>,
+    /// Address and direction (to memory) of a DMA refused at I/O space or ROM.
+    dma_refused: Cell<Option<(u16, bool)>>,
 }
 
 struct Obs(Rc<ObsShared>);
@@ -170,6 +193,43 @@ impl AccessObserver for Obs {
                 l.push((addr, value, kind));
             }
         }
+    }
+
+    /// `DebuggerCheckMemBreakpoints` / `DebuggerBreakOnDmaToOrFromIoMemory` (Debug.cpp:1382,
+    /// :1565): the first matching breakpoint; no hit count, and `stop` is not looked at.
+    fn dma(&mut self, ev: DmaEvent) -> bool {
+        let s = &self.0;
+        if !s.stepping.get() {
+            return false;
+        }
+        if ev.refused {
+            s.dma_refused.set(Some((ev.addr, ev.to_memory)));
+            return false;
+        }
+        let pg = PagingView {
+            memmode: ev.memmode,
+            aux_bank_plus1: u32::from(ev.aux_bank) + 1,
+        };
+        let found = s.dma_bps.borrow().iter().find_map(|(i, b)| {
+            let way = match b.source {
+                Source::MemRw => true,
+                Source::MemRead => !ev.to_memory,
+                Source::MemWrite => ev.to_memory,
+                _ => false,
+            };
+            (way && b.check_range(ev.addr, ev.len, &pg)).then_some(*i)
+        });
+        let Some(bp) = found else { return false };
+        let mut hits = s.dma.borrow_mut();
+        if hits.len() < MAX_DMA_HITS {
+            hits.push(DmaHit {
+                bp,
+                start: ev.addr,
+                end: ev.addr + (ev.len - 1),
+                to_memory: ev.to_memory,
+            });
+        }
+        true
     }
 }
 
@@ -380,6 +440,12 @@ impl Debugger {
         let mut w = self.shared.watch.borrow_mut();
         w.clear();
         w.resize(0x10000, 0);
+        *self.shared.dma_bps.borrow_mut() = self
+            .breakpoints
+            .iter_set()
+            .filter(|(_, b)| b.valid() && b.source.is_mem())
+            .map(|(i, b)| (i, b.clone()))
+            .collect();
         for (_, b) in self.breakpoints.iter_set() {
             if !b.valid() || !b.source.is_mem() || b.op != Op::Eq {
                 continue;
@@ -783,33 +849,64 @@ impl Debugger {
                 let old_pc = m.cpu().pc;
                 let len = self.instr_len(m, old_pc);
                 self.shared.log.borrow_mut().clear();
+                self.shared.dma.borrow_mut().clear();
+                self.shared.dma_refused.set(None);
+                self.shared.stepping.set(true);
                 let intr = self.single_step(m);
+                self.shared.stepping.set(false);
                 if intr && self.break_on_interrupt {
                     hits |= hit::INTERRUPT;
                 }
                 self.hit_id = None;
                 hits |= self.check_bus_hits(m, old_pc, len);
                 hits |= self.check_breakpoints_reg(m) | self.check_breakpoints_video(m);
+                if let Some((_, to_memory)) = self.shared.dma_refused.get() {
+                    hits |= if to_memory {
+                        hit::DMA_TO_IO
+                    } else {
+                        hit::DMA_FROM_IO
+                    };
+                }
+                for h in self.shared.dma.borrow().iter() {
+                    hits |= if h.to_memory {
+                        hit::DMA_TO_MEM
+                    } else {
+                        hit::DMA_FROM_MEM
+                    };
+                }
                 // the instruction at the new PC is checked for memory hits on the next iteration
             }
             let pc = m.cpu().pc;
             if Some(pc) == self.step_until || hits != 0 {
                 let until = Some(pc) == self.step_until;
-                let reason = self.stop_reason_text(m, hits, until);
-                // `g_InterceptBreakpointsCB`: a Breakpoint Card that took over interception gets
-                // the hit and the debugger keeps running (Debug.cpp:9185, :9218).
-                let hit = self.intercept_breakpoint(m, hits, until);
-                let intercepted = Self::report_to_breakpoint_card(m, hit);
-                let id = match self.hit_id {
-                    Some(i) => {
-                        format!("{CHC_DEFAULT}[{CHC_ARG_SEP}B#{CHC_NUM_HEX}{i:X}{CHC_DEFAULT}]")
-                    }
-                    None => format!("{CHC_DEFAULT}[{CHC_ARG_SEP}B#{CHC_NUM_HEX}-{CHC_DEFAULT}]"),
-                };
-                self.console.print(&format!(
-                    "{CHC_INFO}Stop reason: {id} {CHC_DEFAULT}{reason}"
-                ));
-                self.stop_reason = Some(reason);
+                let mut intercepted = false;
+                self.stop_reason = None;
+                // DMA hits on memory alone have no main line, only one per chunk (below).
+                let dma_mem = hit::DMA_TO_MEM | hit::DMA_FROM_MEM;
+                if until || hits & !dma_mem != 0 {
+                    let reason = self.stop_reason_text(m, hits, until);
+                    // `g_InterceptBreakpointsCB`: a Breakpoint Card that took over interception
+                    // gets the hit and the debugger keeps running (Debug.cpp:9185, :9218).
+                    let hit = self.intercept_breakpoint(m, hits, until);
+                    intercepted = Self::report_to_breakpoint_card(m, hit);
+                    self.print_stop_reason(self.hit_id, reason);
+                }
+                let dma = std::mem::take(&mut *self.shared.dma.borrow_mut());
+                for h in dma {
+                    let way = if h.to_memory { "to" } else { "from" };
+                    let reason = format!(
+                        "HDD DMA {way} memory {CHC_ARG_SEP}${CHC_ADDRESS}{:04X}{CHC_ARG_SEP}-{CHC_ADDRESS}{:04X}",
+                        h.start, h.end
+                    );
+                    self.print_stop_reason(Some(h.bp), reason);
+                    let bp = Breakpoint {
+                        kind: BPTYPE_DMA,
+                        addr_start: h.start,
+                        addr_end: h.end,
+                        access: u8::from(h.to_memory),
+                    };
+                    intercepted = Self::report_to_breakpoint_card(m, bp);
+                }
                 self.hit_id = None;
                 if !intercepted {
                     self.steps = 0;
@@ -825,6 +922,18 @@ impl Debugger {
             self.calc_top_bot(m);
         }
         m.cycles() - start
+    }
+
+    /// Prints a "Stop reason" line with its breakpoint number; `stop_reason` keeps the first.
+    fn print_stop_reason(&mut self, bp: Option<usize>, reason: String) {
+        let id = match bp {
+            Some(i) => format!("{CHC_DEFAULT}[{CHC_ARG_SEP}B#{CHC_NUM_HEX}{i:X}{CHC_DEFAULT}]"),
+            None => format!("{CHC_DEFAULT}[{CHC_ARG_SEP}B#{CHC_NUM_HEX}-{CHC_DEFAULT}]"),
+        };
+        self.console.print(&format!(
+            "{CHC_INFO}Stop reason: {id} {CHC_DEFAULT}{reason}"
+        ));
+        self.stop_reason.get_or_insert(reason);
     }
 
     /// The `INTERCEPTBREAKPOINT` AppleWin builds next to the stop reason (Debug.cpp:9128-9170).
@@ -927,6 +1036,13 @@ impl Debugger {
                 "Video scanner position matches at vpos=${:04X}",
                 m.video_position().0
             )
+        } else if hits & (hit::DMA_TO_IO | hit::DMA_FROM_IO) != 0 {
+            let at = self.shared.dma_refused.get().map_or(0, |(a, _)| a);
+            if hits & hit::DMA_TO_IO != 0 {
+                format!("HDD DMA to I/O memory or ROM at {CHC_ARG_SEP}${CHC_ADDRESS}{at:04X}")
+            } else {
+                format!("HDD DMA from I/O memory at {CHC_ARG_SEP}${CHC_ADDRESS}{at:04X} ")
+            }
         } else {
             "Unknown!".into()
         }

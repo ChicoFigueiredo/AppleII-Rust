@@ -18,6 +18,7 @@
 use crate::autonomous::AppleBus;
 use crate::irq::{Interrupts, IrqSource};
 use crate::memory::Memory;
+use crate::observer::{AccessObserver, DmaEvent};
 use crate::scheduler::EventId;
 use std::any::Any;
 
@@ -94,6 +95,7 @@ pub struct CardCtx<'a> {
     pub(crate) interrupts: &'a mut Interrupts,
     pub(crate) ops: &'a mut Vec<CardOp>,
     pub(crate) memory: &'a mut Memory,
+    pub(crate) observer: &'a mut Option<Box<dyn AccessObserver>>,
 }
 
 impl CardCtx<'_> {
@@ -116,6 +118,31 @@ impl CardCtx<'_> {
             self.memory.write(addr, value);
         }
         ok
+    }
+
+    /// Tells the observer about the DMA of `len` bytes (within one page) about to run; true if a
+    /// breakpoint matched.
+    pub fn dma_chunk(&mut self, addr: u16, len: u16, to_memory: bool) -> bool {
+        self.dma_event(addr, len, to_memory, false)
+    }
+
+    /// Tells the observer that a DMA was refused at `addr` (I/O space, or ROM as destination).
+    pub fn dma_refused(&mut self, addr: u16, to_memory: bool) {
+        self.dma_event(addr, 0, to_memory, true);
+    }
+
+    fn dma_event(&mut self, addr: u16, len: u16, to_memory: bool, refused: bool) -> bool {
+        let Some(o) = self.observer.as_mut() else {
+            return false;
+        };
+        o.dma(DmaEvent {
+            addr,
+            len,
+            to_memory,
+            refused,
+            memmode: self.memory.memmode(),
+            aux_bank: self.memory.aux_bank(),
+        })
     }
 
     /// ][/][+ only: mirror CPU writes to RAM into aux RAM (VidHD's `memVidHD`, see
