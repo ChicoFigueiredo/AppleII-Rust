@@ -1476,6 +1476,14 @@ impl ApplicationHandler<UserEvent> for App {
             Route::Unknown => return,
         }
         let mut egui_wants_keys = false;
+        // egui counts the central panel as its own area and "consumes" every click on it, so a
+        // button or wheel event over the bare Apple screen is ours whatever egui says.
+        let to_the_apple = matches!(
+            event,
+            WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. }
+        ) && (self.mouse_captured
+            || self.joy_cursor
+            || self.pointer_on_bare_screen());
         if let (Some(state), Some(window)) = (self.egui_state.as_mut(), self.window.as_ref()) {
             let r = state.on_window_event(window, &event);
             if r.repaint {
@@ -1485,6 +1493,7 @@ impl ApplicationHandler<UserEvent> for App {
             egui_wants_keys = r.consumed && self.egui_ctx.wants_keyboard_input()
                 || theme::widgets::dialog_open(&self.egui_ctx);
             if r.consumed
+                && !to_the_apple
                 && !matches!(
                     event,
                     WindowEvent::KeyboardInput { .. }
