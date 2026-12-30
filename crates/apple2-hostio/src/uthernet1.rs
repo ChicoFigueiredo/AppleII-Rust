@@ -73,6 +73,8 @@ pub struct Uthernet1Snapshot {
 
 pub struct Uthernet1 {
     backend: Box<dyn NetworkBackend>,
+    /// The real backend while a rewind replay runs on a [`NullNetwork`].
+    parked: Option<Box<dyn NetworkBackend>>,
     ia_mac: [u8; 6],
     hash_mask: [u32; 2],
     recv_broadcast: bool,
@@ -103,6 +105,7 @@ impl Uthernet1 {
     pub fn new(backend: Box<dyn NetworkBackend>) -> Self {
         let mut c = Uthernet1 {
             backend,
+            parked: None,
             ia_mac: [0; 6],
             hash_mask: [0; 2],
             recv_broadcast: false,
@@ -502,6 +505,10 @@ impl Card for Uthernet1 {
 
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
+    }
+
+    fn set_replaying(&mut self, on: bool) {
+        crate::network::park(&mut self.backend, &mut self.parked, on);
     }
 
     fn io_read(&mut self, lo: u8, _ctx: &mut CardCtx) -> u8 {

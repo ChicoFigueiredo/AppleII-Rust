@@ -249,6 +249,8 @@ pub struct Uthernet2Snapshot {
 
 pub struct Uthernet2 {
     backend: Box<dyn NetworkBackend>,
+    /// The real backend while a rewind replay runs on a `NullNetwork`.
+    parked: Option<Box<dyn NetworkBackend>>,
     virtual_dns: bool,
     mode_register: u8,
     data_address: u16,
@@ -263,6 +265,7 @@ impl Uthernet2 {
     pub fn new(backend: Box<dyn NetworkBackend>, virtual_dns: bool) -> Self {
         let mut c = Uthernet2 {
             backend,
+            parked: None,
             virtual_dns,
             mode_register: 0,
             data_address: 0,
@@ -716,6 +719,7 @@ impl Uthernet2 {
             SN_MR_IPRAW => self.sockets[i].set_status(SR_IPRAW),
             SN_MR_MACRAW if !dns => self.sockets[i].set_status(SR_MACRAW),
             SN_MR_TCP => self.sockets[i].set_status(SR_INIT),
+            SN_MR_UDP if self.replaying() => self.sockets[i].set_status(SR_UDP),
             SN_MR_UDP => {
                 // Bind to the requested port when it is set, else any port (AppleWin uses the latter).
                 let port = self.reg_word(i, SN_PORT0);
@@ -743,6 +747,11 @@ impl Uthernet2 {
         self.reset_rx_tx_buffers(i);
     }
 
+    /// Parked while the machine re-executes the past: the network stays untouched.
+    fn replaying(&self) -> bool {
+        self.parked.is_some()
+    }
+
     /// `resolveDNS` (:1012-1037): 0.0.0.0 signals failure.
     fn resolve_dns(&mut self, i: usize) {
         let base = self.sockets[i].register_address;
@@ -755,7 +764,11 @@ impl Uthernet2 {
             ip = match self.dns_cache.get(&name) {
                 Some(ip) => *ip,
                 None => {
-                    let ip = host_by_name(&name);
+                    let ip = if self.parked.is_some() {
+                        [0; 4]
+                    } else {
+                        host_by_name(&name)
+                    };
                     self.dns_cache.insert(name, ip);
                     ip
                 }
@@ -772,6 +785,10 @@ impl Uthernet2 {
             return;
         }
         let dest = SocketAddr::from((Ipv4Addr::from(self.dest_ip(i)), self.reg_word(i, SN_DPORT0)));
+        if self.replaying() {
+            self.sockets[i].set_status(SR_SYNSENT);
+            return;
+        }
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             let _ = tx.send(TcpStream::connect_timeout(&dest, CONNECT_TIMEOUT));
@@ -783,6 +800,10 @@ impl Uthernet2 {
     /// Extension: `LISTEN` on `Sn_PORT`.
     fn listen_socket(&mut self, i: usize) {
         if self.sockets[i].status != SR_INIT {
+            return;
+        }
+        if self.replaying() {
+            self.sockets[i].set_status(SR_LISTEN);
             return;
         }
         let port = self.reg_word(i, SN_PORT0);
@@ -987,6 +1008,10 @@ impl Card for Uthernet2 {
 
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
+    }
+
+    fn set_replaying(&mut self, on: bool) {
+        crate::network::park(&mut self.backend, &mut self.parked, on);
     }
 
     /// `IO_C0` (:1411-1465): only A0 and A1 are decoded.

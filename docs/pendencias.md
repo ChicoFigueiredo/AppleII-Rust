@@ -38,7 +38,6 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 - #116: Módulos de Carta. Falta o CA-05, medir o desempenho com a máquina ociosa (o cenário `cpu` oscilou de -10% a 0% com a máquina carregada). O épico #113 continua aberto.
 - Idiomas (#134, continuação da #125): o manual da Ajuda já tem versão em inglês (`docs/manual/en/`). Faltam os avisos do spool da impressora e o título automático dos Trabalhos, os detalhes de erro que vêm dos outros crates, o Tipo de vídeo na barra de estado e a conferência do PDF com folha de rosto em inglês.
-- Depuração temporal (`apple2-rewind`): a biblioteca passa nos testes dela, mas o programa não a usa; `REWIND`, `STEPBACK` e `REPLAY` não funcionam no depurador (F7).
 
 ## Cartas e emulação
 

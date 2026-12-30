@@ -435,6 +435,8 @@ pub struct ParallelPrinterCard {
     is_open: bool,
     inactivity: u64,
     last_error: Option<String>,
+    /// Rewind replay: the paper already has these bytes.
+    replaying: bool,
 }
 
 impl ParallelPrinterCard {
@@ -446,6 +448,7 @@ impl ParallelPrinterCard {
             is_open: false,
             inactivity: 0,
             last_error: None,
+            replaying: false,
         }
     }
 
@@ -603,7 +606,14 @@ impl Card for ParallelPrinterCard {
         Some(self)
     }
 
+    fn set_replaying(&mut self, on: bool) {
+        self.replaying = on;
+    }
+
     fn io_read(&mut self, _lo: u8, _ctx: &mut CardCtx) -> u8 {
+        if self.replaying {
+            return 0xFF;
+        }
         if let Some(v) = &mut self.virtual_out {
             v.touch();
         }
@@ -612,6 +622,9 @@ impl Card for ParallelPrinterCard {
     }
 
     fn io_write(&mut self, lo: u8, value: u8, ctx: &mut CardCtx) {
+        if self.replaying {
+            return;
+        }
         if lo == 0 {
             if let Some(v) = &mut self.virtual_out {
                 // The card's firmware: its slot ROM page or the shared $C800-$CFFF space.
@@ -644,11 +657,17 @@ impl Card for ParallelPrinterCard {
     }
 
     fn reset(&mut self, _power_cycle: bool, _ctx: &mut CardCtx) {
+        if self.replaying {
+            return;
+        }
         self.close_print();
         self.close_virtual(CloseReason::Reset);
     }
 
     fn update(&mut self, cycles: u64, ctx: &mut CardCtx) {
+        if self.replaying {
+            return;
+        }
         if let Some(v) = &mut self.virtual_out {
             // The frame length tells the video standard, and so the CPU clock.
             let standard = if ctx.cycles_per_frame == VideoStandard::Pal.cycles_per_frame() {

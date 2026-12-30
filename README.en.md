@@ -114,7 +114,7 @@ The core knows nothing about windows, sound, files or the computer's clock: give
 | `apple2-printer` | virtual printers, PDF and print archive |
 | `apple2-config` | configuration and command line |
 | `apple2-savestate` | save-states, in AppleWin's YAML format |
-| `apple2-debugger`, `apple2-dap`, `apple2-rewind` | debugger, VS Code connection and time travel (the last one not yet connected to the program) |
+| `apple2-debugger`, `apple2-dap`, `apple2-rewind` | debugger, VS Code connection and time travel |
 | `apple2-lab` | Assembly lab ([chapter 14](docs/manual/en/14-lab.md)) |
 | `apple2-conformance`, `apple2-bench` | comparison with AppleWin and performance measurement |
 | `apple2-rust` | the program: window, bar, sound, controllers and screens (`winit`, `wgpu`, `egui`, `cpal`, `gilrs`) |

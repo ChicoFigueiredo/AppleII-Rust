@@ -54,6 +54,7 @@ impl Debugger {
                 self.console.print(&format!("{CHC_INFO}Run script: "));
                 self.console.print(&format!("{CHC_PATH}{name}"));
                 let text = String::from_utf8_lossy(&b).into_owned();
+                self.scripts_run += 1;
                 self.run_script_text(m, &text);
             }
             Err(_) => {

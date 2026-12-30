@@ -68,6 +68,10 @@ Values are hexadecimal. The evaluator accepts registers (`A`, `X`, `Y`, `PC`, `S
 
 Example: `R PC FA62` sets the program counter to $FA62; `G C600 D000,3000` runs in stepping mode until PC = $C600 or until the PC leaves the range $D000-$FFFF.
 
+## Going back in time
+
+While the debugger is in use, the program records what the machine does and you can go back. The commands are **AppleII-Rust extensions** (AppleWin does not have them): `STEPBACK [n]` and `REWIND [n]` go back `n` instructions (1 if omitted) and `REPLAY` runs again up to the newest point. For example, `BPMW 400`, `G` and, when it stops, `REWIND 100` (256 instructions: numbers are hexadecimal). The reach is "since you opened the debugger". Details and limits in [chapter 16](16-time-travel-debugging.md).
+
 ## Disassembler and mini-assembler
 
 `U address` disassembles. `A [address]` enters the mini-assembler; the following lines are instructions. `Z` and `X` mark bytes as data or code (`B` lists the data ranges). `DB`, `DW`, `ASC`, `DF` and `DA` define data (bytes, words, text, Applesoft floating point numbers, addresses). The assembler knows the 65C02 set when the CPU is a 65C02.

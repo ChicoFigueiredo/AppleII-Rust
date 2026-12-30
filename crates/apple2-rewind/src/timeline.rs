@@ -1,7 +1,7 @@
 //! The [`Timeline`]: checkpoints + input log + replay.
 
-use crate::snapshot::{apply_pages, decode, diff_pages, encode};
-use apple2_core::Machine;
+use crate::snapshot::{apply_pages, decode, diff_pages, encode, state_hash};
+use apple2_core::{Machine, NavKey};
 use apple2_storage::disk2::Disk2Card;
 use std::collections::VecDeque;
 use std::fmt;
@@ -46,6 +46,8 @@ impl RewindConfig {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     Key(u8),
+    /// Cursor and edit keys.
+    KeyNav(NavKey),
     Paste(String),
     AnyKeyDown(bool),
     CapsLock(bool),
@@ -176,6 +178,8 @@ pub struct Timeline {
     ev: usize,
     head_instr: u64,
     last_cycles: u64,
+    /// `Machine::steps` already accounted for.
+    last_steps: u64,
     frames_since_cp: u32,
     replaying: bool,
 }
@@ -195,8 +199,18 @@ fn mounts_of(m: &Machine) -> Vec<(u8, usize, String)> {
     v
 }
 
+impl Event {
+    /// Does to the machine what the event says, without recording it.
+    pub fn apply(&self, m: &mut Machine) -> Result<(), RewindError> {
+        apply_event(m, self)
+    }
+}
+
 fn apply_event(m: &mut Machine, e: &Event) -> Result<(), RewindError> {
     match e {
+        Event::KeyNav(k) => {
+            m.key_press_nav(*k);
+        }
         Event::Key(k) => {
             m.key_press(*k);
         }
@@ -242,6 +256,7 @@ impl Timeline {
             ev: 0,
             head_instr: 0,
             last_cycles: m.cycles(),
+            last_steps: m.steps(),
             frames_since_cp: 0,
             replaying: false,
         };
@@ -379,8 +394,16 @@ impl Timeline {
         if self.checkpoints.len() < 2 {
             return;
         }
-        if matches!(self.checkpoints[1].payload, Payload::Delta { .. }) {
-            let blob = self.blob_at(1);
+        if let Payload::Delta { pages } = &self.checkpoints[1].payload {
+            // The oldest is full and about to go: patch its blob instead of copying it.
+            let pages = pages.clone();
+            let Payload::Full(mut blob) = std::mem::replace(
+                &mut self.checkpoints[0].payload,
+                Payload::Delta { pages: Vec::new() },
+            ) else {
+                unreachable!("the oldest checkpoint is always full")
+            };
+            apply_pages(&mut blob, &pages);
             self.checkpoints[1].payload = Payload::Full(blob);
         }
         self.checkpoints.pop_front();
@@ -401,6 +424,35 @@ impl Timeline {
     }
 
     // ---- cursor / divergence ----
+
+    fn mark(&mut self, m: &Machine) {
+        self.last_cycles = m.cycles();
+        self.last_steps = m.steps();
+    }
+
+    /// The machine ran some instructions by itself (the debugger's `T` or `G`): only
+    /// [`Machine::step`] was called since the last record, so they can be replayed.
+    pub fn advance(&mut self, m: &Machine) {
+        let n = m.steps().wrapping_sub(self.last_steps);
+        if n == 0 {
+            return;
+        }
+        self.ensure_live();
+        self.instr += n;
+        self.head_instr = self.instr;
+        self.mark(m);
+        let last = self.checkpoints.back().map_or(0, |c| c.instr);
+        if self.instr - last >= self.cfg.max_instrs_between_checkpoints.max(1) {
+            self.checkpoint(m);
+        }
+    }
+
+    /// Makes the cursor an exact point to come back to, if it is the live head.
+    pub fn checkpoint_now(&mut self, m: &Machine) {
+        if !self.is_behind_head() {
+            self.checkpoint(m);
+        }
+    }
 
     /// Drops everything after the cursor so new input can be recorded (a "divergence").
     fn ensure_live(&mut self) {
@@ -434,7 +486,7 @@ impl Timeline {
         self.ensure_live();
         self.instr += 1;
         self.head_instr = self.instr;
-        self.last_cycles = m.cycles();
+        self.mark(m);
         self.checkpoint(m);
     }
 
@@ -451,7 +503,7 @@ impl Timeline {
         self.instr += 1;
         self.apply_pending(m)?;
         self.head_instr = self.head_instr.max(self.instr);
-        self.last_cycles = m.cycles();
+        self.mark(m);
         if !self.is_behind_head() {
             let last = self.checkpoints.back().map_or(0, |c| c.instr);
             if self.instr - last >= self.cfg.max_instrs_between_checkpoints.max(1) {
@@ -466,9 +518,16 @@ impl Timeline {
     /// One instruction. Behind the head this replays the logged inputs.
     pub fn step(&mut self, m: &mut Machine) -> Result<u32, RewindError> {
         self.resync(m);
+        let replay = self.is_behind_head();
+        if replay {
+            m.set_replaying(true);
+        }
         let c = m.step();
-        self.after_step(m)?;
-        Ok(c)
+        let r = self.after_step(m);
+        if replay {
+            m.set_replaying(false);
+        }
+        r.map(|()| c)
     }
 
     /// Like [`Timeline::step`], but `f` performs the step (a debugger `T`). `f` must execute
@@ -528,19 +587,24 @@ impl Timeline {
 
     // ---- inputs ----
 
-    /// Applies `e` to the machine and logs it. Behind the head this starts a new future.
+    /// Applies `e` to the machine and logs it. Behind the head this starts a new future, unless
+    /// the event changes nothing (a key release, say): then it is dropped.
     pub fn input(&mut self, m: &mut Machine, e: Event) -> Result<(), RewindError> {
         self.resync(m);
-        self.ensure_live();
+        let before = self.is_behind_head().then(|| state_hash(m));
         let entry = Entry {
             instr: self.instr,
             cycle: m.cycles(),
             event: e,
         };
         apply_event(m, &entry.event)?;
+        if before.is_some_and(|h| h == state_hash(m)) {
+            return Ok(());
+        }
+        self.ensure_live();
         self.log.push_back(entry);
         self.ev = self.log_end();
-        self.last_cycles = m.cycles();
+        self.mark(m);
         Ok(())
     }
 
@@ -646,6 +710,7 @@ impl Timeline {
             })?;
         let continue_forward = target >= self.instr && self.checkpoints[idx].instr <= self.instr;
         self.replaying = true;
+        m.set_replaying(true);
         let r = (|| {
             if !continue_forward {
                 self.restore(m, idx)?;
@@ -658,19 +723,20 @@ impl Timeline {
             }
             Ok(())
         })();
+        m.set_replaying(false);
         self.replaying = false;
-        self.last_cycles = m.cycles();
+        self.mark(m);
         r
     }
 
-    /// Reverse step: goes back `n` instructions.
+    /// Reverse step: goes back `n` instructions, or fails without moving if fewer are kept.
     pub fn step_back(&mut self, m: &mut Machine, n: u64) -> Result<(), RewindError> {
-        let target = self.instr.saturating_sub(n);
-        if target < self.oldest_instr() {
+        let target = self.instr.checked_sub(n);
+        let Some(target) = target.filter(|t| *t >= self.oldest_instr()) else {
             return Err(RewindError::OutOfRange {
                 oldest: self.oldest_instr(),
             });
-        }
+        };
         self.rewind_to_instr(m, target)
     }
 
@@ -686,6 +752,7 @@ impl Timeline {
                 oldest: self.oldest_instr(),
             })?;
         self.replaying = true;
+        m.set_replaying(true);
         let r = (|| {
             self.restore(m, start)?;
             self.apply_pending(m)?;
@@ -698,7 +765,9 @@ impl Timeline {
             }
             Ok(if m.cycles() > cycle { last } else { self.instr })
         })();
+        m.set_replaying(false);
         self.replaying = false;
+        self.mark(m);
         let target = r?;
         self.rewind_to_instr(m, target)
     }

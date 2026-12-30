@@ -1,46 +1,56 @@
 # Depuração temporal (rewind)
 
-O crate `apple2-rewind` deixa o depurador voltar no tempo: retroceder uma instrução, voltar N instruções ou reexecutar adiante com as mesmas teclas. **É uma extensão do AppleII-Rust; o AppleWin não tem isso, e por isso os comandos `REWIND`, `STEPBACK` e `REPLAY` têm nomes nossos.**
-
-**Por enquanto é só uma biblioteca.** O programa `apple2-rust` ainda não usa este crate: os comandos abaixo não funcionam no console do depurador (F7).
+O depurador (F7) volta no tempo: desfaz uma instrução, volta N instruções ou reexecuta adiante com as mesmas teclas. **É uma extensão do AppleII-Rust; o AppleWin não tem isso, e por isso os comandos `REWIND`, `STEPBACK` e `REPLAY` têm nomes nossos.**
 
 ## Como funciona
 
-Uma `Timeline` conduz a Máquina no lugar do frontend (`step`, `run_cycles`, `run_frame`) e guarda duas coisas:
+A gravação começa quando você abre o depurador e é descartada quando você sai dele e a Máquina volta a rodar solta; fora do depurador não há custo nenhum. Se você sair com breakpoints ativos, o depurador continua conduzindo a Máquina e a gravação continua. São guardadas duas coisas:
 
-- **Checkpoints incrementais.** Um a cada N Quadros, e pelo menos um a cada 50.000 instruções quando a Máquina só anda por passos. A cada K checkpoints há um com o estado completo; os outros guardam só as páginas de 256 bytes da RAM que mudaram, mais o resto do estado (que é pequeno).
-- **Um log de entradas:** teclas, colagem de texto, botões, paddles, reset, troca de disco e o fim de cada lote de execução, cada uma com a contagem de instruções e o Ciclo em que aconteceu.
+- **Checkpoints incrementais.** Um a cada `T`, `P` ou Space, e pelo menos um a cada 50.000 instruções durante o `G`. A cada 16 checkpoints há um com o estado completo; os outros guardam só as páginas de 256 bytes da RAM que mudaram, mais o resto do estado (que é pequeno).
+- **Um log de entradas:** teclas, colagem de texto, botões, paddles, reset e o fim de cada lote de execução, cada uma com a contagem de instruções em que aconteceu.
 
-Voltar para a instrução `t` restaura o checkpoint mais recente até `t` e reexecuta até lá, reaplicando as entradas do log. Como o núcleo é determinístico (ADR 0001), o estado fica idêntico ao original. Os testes percorrem 1000 passos de ida e volta, no boot e num programa que lê o teclado, e comparam o hash do estado em cada passo.
+Voltar para a instrução `t` restaura o checkpoint mais recente até `t` e reexecuta até lá, reaplicando as entradas do log. Como o núcleo é determinístico (ADR 0001), o estado fica idêntico ao original, inclusive nas cartas com CPU própria.
 
 ## Comandos do depurador
 
-Eles ficam em `apple2_rewind::commands::execute`, que um frontend precisa chamar no lugar de `Debugger::execute`. Os números são hexadecimais, como em todo o depurador.
+Os números são hexadecimais, como em todo o depurador.
 
 | Comando | Efeito |
 | --- | --- |
-| `REWIND n` | volta `n` instruções (1 se omitido) |
-| `STEPBACK [n]` | passo reverso; sozinho, volta uma instrução |
+| `REWIND [n]` | volta `n` instruções (1 se omitido) |
+| `STEPBACK [n]` | o mesmo, como passo reverso |
 | `REPLAY` | reexecuta adiante, com as entradas do log, até o ponto mais novo |
-| `T [n]` | o `T` normal, mas registrado, para poder ser desfeito |
+| `HELP REWIND` | ajuda de cada um |
 
-Qualquer outro comando que altere a Máquina (por exemplo `0300:EA`, ou `G`) abre uma "lacuna": dali para trás o histórico continua alcançável, mas a reexecução nunca atravessa a lacuna.
+Um exemplo, para achar quem escreveu errado na tela:
 
-Se você voltar e então der uma entrada nova (uma tecla), o futuro antigo é descartado e um novo começa.
+```
+BPMW 400        para quando alguém escrever em $400
+G
+STEPBACK 10     volta 16 instruções antes da escrita
+T               e anda para a frente de novo, olhando
+REPLAY          volta ao ponto onde o breakpoint parou
+```
+
+Os comandos não funcionam dentro de scripts (`RUN`). Depois de voltar, se a instrução sob o cursor acerta um breakpoint, o primeiro `G` ou `T` para nela de novo; o seguinte executa.
+
+O que altera a Máquina por fora da execução (por exemplo `300:EA`, `R`, `OUT`, o mouse numa carta de mouse) abre uma "lacuna": o estado de antes continua alcançável, mas a reexecução não atravessa a lacuna. Trocar de disquete ou de disco rígido, religar a Máquina, carregar um estado, rodar um script que escreve e executa, ou uma carta Breakpoint interceptando os breakpoints recomeçam a gravação do zero.
+
+Se você voltar e então der uma entrada nova (uma tecla) ou executar uma instrução, o futuro antigo é descartado e um novo começa.
 
 ## Limites
 
-`RewindConfig` define o limite de RAM (`max_ram_bytes`, com `with_ram_mb`) e o de número de checkpoints (`max_checkpoints`). Ao passar de qualquer um deles, o checkpoint **mais antigo** é descartado (o seguinte vira completo), e com ele o trecho do log que ficou para trás. Voltar além do mais antigo devolve o erro `OutOfRange`.
+A gravação usa no máximo 64 MB (e 1024 checkpoints). Ao passar disso, o checkpoint **mais antigo** é descartado, e com ele o trecho do log que ficou para trás. Com muita RAM (RamWorks III de 8 MB) cabem menos pontos, e o alcance diminui. Pedir mais do que há responde `Out of range`, com o intervalo gravado, e não muda nada.
 
-## Recursos externos: suspensos, não registrados
+## Recursos externos: parados durante o replay
 
-A rede do Uthernet, a porta serial real do SSC, a impressora, o mouse e o relógio do ThunderClock dependem do computador hospedeiro. Nós os **suspendemos** durante o replay, em vez de gravar o tráfego deles. Gravar pacotes e bytes seria caro, refletiria o hospedeiro daquele momento e não poderia ser reproduzido numa outra máquina. Na prática:
+Durante a reexecução, a impressora não imprime de novo, a porta serial do SSC não envia nem recebe e o Uthernet não toca na rede. O relógio do ThunderClock continua sendo o do computador. Na prática:
 
 - o estado interno dessas cartas é restaurado como o de qualquer outra;
-- o que chega de fora durante um replay não é gravado, e o frontend não deve alimentar essas cartas enquanto `Timeline::is_replaying()` for verdadeiro nem enquanto o cursor estiver atrás do ponto mais novo;
-- `Timeline::suspended_cards` lista as cartas afetadas, para o frontend avisar o usuário.
+- o que chegou de fora pela serial ou pela rede não é gravado, então um programa que leu esses dados pode reexecutar de outro jeito;
+- conexões TCP e UDP do Uthernet II não sobrevivem à volta;
+- se depois de voltar você executar de novo para a frente (e não com `REPLAY`), é execução nova: a impressora imprime outra vez.
 
 ## Limitações
 
-- O conteúdo das imagens de disco não volta no tempo (só qual imagem estava montada); uma gravação do programa no disco continua no arquivo.
-- O frontend ainda não está ligado ao crate: não há tecla nem comando na janela do emulador. Hoje quem usa a `Timeline` são os testes do crate.
+- **O conteúdo das imagens de disco não volta no tempo.** O que o programa gravou no disquete ou no disco rígido continua no arquivo; reexecutar repete as mesmas gravações. Para depurar um programa que grava, use uma cópia da imagem.

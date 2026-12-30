@@ -241,6 +241,9 @@ impl Debugger {
         }
         for i in 1..=a.n() {
             let up = a.text(i).to_ascii_uppercase();
+            if self.help_time_command(&up) {
+                continue;
+            }
             // exact command first, then category (unique prefix)
             if let crate::commands::Found::One(c) = crate::commands::find_command(&up) {
                 if COMMANDS.iter().any(|e| e.name.eq_ignore_ascii_case(&up)) {
