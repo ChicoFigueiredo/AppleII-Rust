@@ -1177,6 +1177,12 @@ impl DiskImage {
         let mut grew = false;
         if idx == woz::TMAP_TRACK_EMPTY {
             idx = self.next_free_index(&l);
+            // A damaged file: no room for this track's record. Leave the image alone.
+            if usize::from(idx) >= woz::MAX_QUARTER_TRACKS_5_25
+                || l.trks_size < woz::MAX_QUARTER_TRACKS_5_25 * 8
+            {
+                return;
+            }
             self.tmap_assign(&l, quarter, idx);
             let ext = (nibbles + woz::BLOCK_SIZE - 1) & !(woz::BLOCK_SIZE - 1);
             // Pad so that the new bits start on a block boundary.

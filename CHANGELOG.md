@@ -30,6 +30,7 @@ Correções da revisão do código, mais as Máquinas salvas, os dois idiomas e 
 - **Criar disco novo** com 800 KB, 5 MB ou 32 MB criava o arquivo e depois o mandava ao drive de disquete, que o recusava. Agora ele vai para o disco rígido 1 ou 2, e o botão diz para onde. Sem Carta de disco rígido, a janela avisa antes de criar.
 - **Com um breakpoint armado, não dava para usar o Apple II**: ao sair do depurador (F7 ou `G`), a tela e o teclado continuavam no depurador. Agora voltam para o Apple II até o breakpoint parar a máquina, como no AppleWin.
 - Breakpoints de memória do depurador não viam os acessos do disco rígido por DMA. Agora param, com a mensagem "HDD DMA to/from memory".
+- Gravar numa imagem WOZ2 danificada (tabela de trilhas incompleta) derrubava o programa. Agora a imagem fica como estava. O teste que deforma imagens já provocava a falha, mas não a acusava.
 - `--help` não listava as opções próprias deste programa (`--headless-frames`, `--dump-screen`, `--type` e outras) e dizia que `-conf` só aceitava INI.
 - `install.sh` do pacote Linux não sobrescreve mais, ao atualizar, um disco de exemplo em que o usuário gravou.
 - Em compilação de depuração, o contador de ciclos estourava perto do limite de 64 bits (`extreme_counters_survive`); agora dá a volta, como na compilação de release (#124). Essa compilação passou a usar otimização leve, porque sem ela o emulador mal chegava a 1 MHz.
