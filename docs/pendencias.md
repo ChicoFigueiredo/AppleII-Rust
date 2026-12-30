@@ -38,10 +38,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 - #116: Módulos de Carta. Falta o CA-05, medir o desempenho com a máquina ociosa (o cenário `cpu` oscilou de -10% a 0% com a máquina carregada). O épico #113 continua aberto.
 - Idiomas (#134, continuação da #125): o manual da Ajuda já tem versão em inglês (`docs/manual/en/`). Faltam os avisos do spool da impressora e o título automático dos Trabalhos, os detalhes de erro que vêm dos outros crates, o Tipo de vídeo na barra de estado e a conferência do PDF com folha de rosto em inglês.
-- Carta de mouse: "Show crosshairs in window's frame" e "Restrict mouse to Apple window" aparecem nas opções e são gravadas, mas nenhum código as usa.
 - Depuração temporal (`apple2-rewind`): a biblioteca passa nos testes dela, mas o programa não a usa; `REWIND`, `STEPBACK` e `REPLAY` não funcionam no depurador (F7).
-- `--help`: a linha de `-conf` só fala de INI (aceita também TOML e `.reg`) e faltam as opções próprias deste programa (`--headless-frames`, `--dump-screen`, `--type` e outras).
-- "Create new disk" do menu do drive: os tamanhos de 800 KB, 5 MB e 32 MB são criados e depois enviados ao drive de disquete, que não os aceita (visto no código, não executado). O certo é ligá-los como disco rígido.
 
 ## Cartas e emulação
 

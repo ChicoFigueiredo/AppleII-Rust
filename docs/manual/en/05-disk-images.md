@@ -64,13 +64,13 @@ A WOZ disk that identifies itself as a 13-sector disk (DOS 3.2) makes the Disk I
 
 ## Creating images
 
-In the drive menu, **Create new disk...** creates an image, asks for the file name and, with **Create and insert**, puts it in the drive. The types are:
+In the drive menu, **Create new disk...** creates an image, asks for the file name and, with **Create and insert**, puts it in the drive (for sizes above 140 KB the button is **Create on hard disk N**; see below). The types are:
 
 - **Blank data disk**: empty and not bootable, `.dsk` file.
 - **DOS 3.3 system disk**: `.dsk` file, 140 KB only.
 - **ProDOS disk**: `.po` file, with the volume `BLANK`. The files `PRODOS`, `BASIC.SYSTEM`, `QUIT.SYSTEM` and `BITSY.BOOT` are copied only if you check them in **Configuration** > **Advanced** > **New disk images**; they are unchecked by default.
 
-The blank disk and the ProDOS disk also offer 800 KB, 5 MB and 32 MB. These sizes do not fit in a floppy drive: the file is created, and you plug it in as a hard disk in the **Hard disks** section of the same menu.
+The blank disk and the ProDOS disk also offer 800 KB, 5 MB and 32 MB. These sizes do not fit in a floppy drive: the image (`.hdv` for the blank disk, `.po` for ProDOS) is plugged in as a hard disk in the first free unit of the first hard disk controller, without restarting the machine. With no controller in a slot, or with all 8 units in use, the **Create** button is greyed out, the menu says what is missing and no file is created.
 
 An empty file (zero bytes) with the extension `.dsk`, `.do`, `.nib` or `.woz`, given on the command line, becomes a blank image of that type. A name that does not exist is not created.
 

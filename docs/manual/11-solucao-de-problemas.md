@@ -49,7 +49,7 @@ Use o escalonamento inteiro (opção "Escala em números inteiros" na configura�
 
 ## O mouse não sai da janela
 
-Quando a Carta de mouse está inserida, o clique na tela captura o cursor. Pressione **Ctrl+clique** (ou Shift+clique) para liberá-lo.
+Quando a Carta de mouse está inserida, o clique na tela captura o cursor. Pressione **Ctrl+clique** (ou Shift+clique) para liberá-lo. Com a opção "Prender o mouse na janela do Apple" desligada, ele também sai empurrando além da borda, se o programa do Apple ligou o mouse (veja "Joystick e mouse").
 
 ## Uthernet não funciona
 

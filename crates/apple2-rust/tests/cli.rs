@@ -126,3 +126,40 @@ fn version_prints_and_exits() {
         assert!(out.contains("apple2-rust"), "{flag}: {out}");
     }
 }
+
+/// Every flag the parser and the shell match must be in `--help`. The flags are read from the
+/// sources, so that there is no second list to keep up to date.
+#[test]
+fn help_lists_every_flag() {
+    let parser = include_str!("../../apple2-config/src/cmdline.rs");
+    let start = parser.find("pub fn parse<").unwrap();
+    let end = parser.find("fn implicit_fullscreen").unwrap();
+    let shell = include_str!("../src/main.rs");
+    let help = apple2_config::cmdline::HELP;
+    // whole flags only: "-h" must not be found inside "-h1"
+    let listed = |flag: &str| {
+        help.match_indices(flag).any(|(i, _)| {
+            let next = help[i + flag.len()..].chars().next();
+            flag.ends_with('=') || !next.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+    };
+    let mut missing = Vec::new();
+    for src in [&parser[start..end], shell] {
+        // the odd pieces of a split on quotes are the string literals
+        for lit in src.split('"').skip(1).step_by(2) {
+            // "-s" and "-no-joystick" are prefixes: the parser reads a slot / device after them
+            if !lit.starts_with('-') || lit.contains(' ') || ["-s", "-no-joystick"].contains(&lit) {
+                continue;
+            }
+            // "-alt-enter=open-apple-enter" is listed as "-alt-enter=<a|open-apple-enter>"
+            let ok = listed(lit)
+                || lit.split_once('=').is_some_and(|(flag, value)| {
+                    !value.is_empty() && listed(&format!("{flag}=")) && help.contains(value)
+                });
+            if !ok {
+                missing.push(lit);
+            }
+        }
+    }
+    assert!(missing.is_empty(), "not in --help: {missing:?}");
+}

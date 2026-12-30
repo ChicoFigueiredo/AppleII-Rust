@@ -42,11 +42,17 @@ The mouse position inside the Apple picture becomes the joystick position (the w
 
 With the mouse card inserted (usually in slot 4):
 
-- Click on the Apple screen to **capture** the mouse: the computer's cursor is locked and hidden, and relative movements go to the card.
-- **Ctrl+click** or **Shift+click** releases the mouse. In programs such as GEOS, which hold the cursor, this is how you get the system pointer back.
+- Click on the Apple screen to **capture** the mouse: the computer's cursor is hidden, and relative movements go to the card.
+- When the Apple program has turned the mouse on and you push its pointer past a limit, the capture ends by itself and the computer's pointer appears just outside that side of the screen. Going back to the screen captures the mouse again, without a click, and the Apple pointer goes to the point of entry. If the system does not let the program move the pointer, it appears where it was: leave the screen and come back.
+- **Ctrl+click** or **Shift+click** releases the mouse, and only another click captures it again; the same happens when the window loses focus.
 - The computer's mouse buttons are the card's buttons.
 
-The options to show a crosshair in the window frame and to restrict the mouse to the window exist in the card settings (`show_crosshair` and `restrict_to_window`), but they have no effect yet.
+The card options (**Configuration** > **Slots** > **Options...**):
+
+- **Show crosshairs in window's frame** (`show_crosshair`): while the mouse is captured, four marks around the screen show the column and the row of the Apple pointer. Where there is no frame, the mark is just inside the edge of the screen.
+- **Restrict mouse to Apple window** (`restrict_to_window`, off by default): the pointer does not leave by the sides; only **Ctrl+click** or **Shift+click** (or losing focus) releases it.
+
+AppleWin's two options ("Mouse crosshair" and "Mouse restrict to window") of an imported `.ini` or `.reg` go to the mouse card.
 
 ## 4Play and SNES MAX
 

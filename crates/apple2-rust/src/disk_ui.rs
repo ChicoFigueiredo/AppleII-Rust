@@ -120,6 +120,60 @@ pub fn format_recent(list: &[PathBuf]) -> String {
         .join("\n")
 }
 
+/// Where a new image goes: a 5.25" drive only takes the 140K floppy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Destination {
+    Floppy(usize),
+    HardDisk { slot: usize, unit: usize },
+}
+
+/// Why a hard disk image has nowhere to go (then no file is created).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoDestination {
+    NoController,
+    UnitsFull,
+}
+
+/// The drive of the menu for a floppy; else the first free unit of the first hard disk
+/// controller of `settings`.
+pub fn destination(
+    settings: &Settings,
+    size: usize,
+    drive: usize,
+) -> Result<Destination, NoDestination> {
+    if size <= FLOPPY_SIZE {
+        return Ok(Destination::Floppy(drive));
+    }
+    let (slot, images) = hdd_controller(settings).ok_or(NoDestination::NoController)?;
+    let unit = images
+        .iter()
+        .position(Option::is_none)
+        .ok_or(NoDestination::UnitsFull)?;
+    Ok(Destination::HardDisk { slot, unit })
+}
+
+/// The name the save dialog suggests.
+fn suggested_name(kind: NewDiskKind, to: Destination) -> String {
+    let ext = match (to, kind) {
+        (Destination::HardDisk { .. }, NewDiskKind::Blank) => "hdv",
+        _ => kind.extension(),
+    };
+    format!("NewDisk.{}", ext)
+}
+
+/// The first hard disk controller: its slot and units.
+fn hdd_controller(settings: &Settings) -> Option<(usize, &[Option<PathBuf>])> {
+    settings
+        .slots
+        .0
+        .iter()
+        .enumerate()
+        .find_map(|(i, c)| match c {
+            SlotCardSpec::GenericHdd { images, .. } => Some((i, &images[..])),
+            _ => None,
+        })
+}
+
 struct CreateState {
     kind: NewDiskKind,
     size: usize,
@@ -256,19 +310,43 @@ impl DiskUi {
                 }
             });
         let (kind, size) = (c.kind, c.size);
+        let dest = destination(settings, size, d);
+        if let Err(e) = dest {
+            hint(
+                ui,
+                match e {
+                    NoDestination::NoController => t.new_disk_needs_controller(),
+                    NoDestination::UnitsFull => t.new_disk_units_full(),
+                },
+            );
+        }
         ui.horizontal(|ui| {
-            if button(ui, ButtonKind::Primary, t.create_and_insert()).clicked() {
-                let name = format!("NewDisk.{}", kind.extension());
+            let label = match dest {
+                Ok(Destination::Floppy(_)) => t.create_and_insert().to_string(),
+                Ok(Destination::HardDisk { unit, .. }) => t.create_on_hard_disk(unit + 1),
+                Err(_) => t.create().to_string(),
+            };
+            let create = ui
+                .add_enabled_ui(dest.is_ok(), |ui| {
+                    button(ui, ButtonKind::Primary, &label).clicked()
+                })
+                .inner;
+            if let (true, Ok(to)) = (create, dest) {
                 let mut dlg = rfd::FileDialog::new()
                     .set_title(t.new_disk_image())
-                    .set_file_name(&name);
+                    .set_file_name(suggested_name(kind, to));
                 if let Some(dir) = &settings.storage.disk_dir {
                     dlg = dlg.set_directory(dir);
                 }
                 if let Some(path) = dlg.save_file() {
                     match write_new_disk(&path, kind, size, prodos_files(settings)) {
                         Ok(()) => {
-                            ev.push(UiEvent::InsertDisk { drive: d, path });
+                            ev.push(match to {
+                                Destination::Floppy(drive) => UiEvent::InsertDisk { drive, path },
+                                Destination::HardDisk { slot, unit } => UiEvent::ApplyLive(
+                                    Box::new(with_hdd(settings, slot, unit, Some(path))),
+                                ),
+                            });
                             self.note.clear();
                             *close = true;
                         }
@@ -368,16 +446,7 @@ fn drive_items(ui: &mut egui::Ui, d: usize, st: &DriveStatus, ev: &mut Vec<UiEve
 /// `HarddiskInterfaceCard::Insert`): it goes through `UiEvent::ApplyLive` and the machine keeps
 /// running (see [`crate::hotswap`]).
 fn hdd_section(ui: &mut egui::Ui, settings: &Settings, ev: &mut Vec<UiEvent>) {
-    let Some((slot, images)) = settings
-        .slots
-        .0
-        .iter()
-        .enumerate()
-        .find_map(|(i, c)| match c {
-            SlotCardSpec::GenericHdd { images, .. } => Some((i, images)),
-            _ => None,
-        })
-    else {
+    let Some((slot, images)) = hdd_controller(settings) else {
         return;
     };
     divider(ui);
@@ -540,5 +609,23 @@ mod tests {
             _ => unreachable!(),
         }
         assert_eq!(with_hdd(&t, 7, 2, None), s);
+    }
+
+    #[test]
+    fn large_new_disks_go_to_the_first_free_hard_disk_unit() {
+        let mut s = Settings::default();
+        s.slots.0[7] = SlotCardSpec::Empty;
+        let big = 819_200;
+        assert_eq!(destination(&s, FLOPPY_SIZE, 1), Ok(Destination::Floppy(1)));
+        assert_eq!(destination(&s, big, 0), Err(NoDestination::NoController));
+        s.slots.0[5] = SlotCardSpec::new(CardType::GenericHdd);
+        s.slots.0[7] = SlotCardSpec::new(CardType::GenericHdd);
+        let s = with_hdd(&s, 5, 0, Some("a.hdv".into()));
+        let to = destination(&s, big, 0).unwrap();
+        assert_eq!(to, Destination::HardDisk { slot: 5, unit: 1 });
+        assert_eq!(suggested_name(NewDiskKind::Blank, to), "NewDisk.hdv");
+        assert_eq!(suggested_name(NewDiskKind::ProDos, to), "NewDisk.po");
+        let full = (1..8).fold(s, |s, u| with_hdd(&s, 5, u, Some("b.hdv".into())));
+        assert_eq!(destination(&full, big, 0), Err(NoDestination::UnitsFull));
     }
 }

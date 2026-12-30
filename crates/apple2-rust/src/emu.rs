@@ -3,7 +3,7 @@
 //! it against the audio ring or a timer and talks to the UI through [`Shared`] and [`Command`]s.
 
 use crate::audio::AudioRing;
-use crate::backend::{Backend, BackendFactory, DiskSink, DriveStatus, MouseSink};
+use crate::backend::{Backend, BackendFactory, DiskSink, DriveStatus, MouseSink, MouseStatus};
 use crate::debug_view::render_grid;
 use crate::joy::{HostPads, JoyOutput};
 use crate::keymap::{DebugKey, KeyEvent};
@@ -131,6 +131,8 @@ pub struct EmuStatus {
     pub debugger_active: bool,
     pub debugger_available: bool,
     pub mouse_available: bool,
+    /// Mouse card state, `None` without one.
+    pub mouse: Option<MouseStatus>,
     /// Last user-visible message and a counter that changes whenever it does.
     pub message: String,
     pub message_seq: u64,
@@ -517,6 +519,7 @@ impl Emulator {
             debugger_active: self.debugger.mode != RunMode::Running,
             debugger_available: true,
             mouse_available: self.mouse.available(),
+            mouse: self.mouse.status(&self.machine),
             message: self.message.clone(),
             message_seq: self.message_seq,
             notice: self.notice.clone(),

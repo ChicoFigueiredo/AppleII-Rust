@@ -49,7 +49,7 @@ Use integer scaling (the "Integer scaling" option in the configuration) or choos
 
 ## The mouse does not leave the window
 
-When the Mouse card is plugged in, a click on the screen captures the pointer. Press **Ctrl+click** (or Shift+click) to release it.
+When the Mouse card is plugged in, a click on the screen captures the pointer. Press **Ctrl+click** (or Shift+click) to release it. With "Restrict mouse to Apple window" off, it also leaves when pushed past the edge, if the Apple program turned the mouse on (see "Joystick and mouse").
 
 ## Uthernet does not work
 

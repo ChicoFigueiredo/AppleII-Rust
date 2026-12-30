@@ -183,6 +183,20 @@ impl UiState {
                         Color32::WHITE,
                     );
                     self.screen_rect = Some(rect);
+                    let options = crate::mouse_capture::options(&self.applied);
+                    if let (true, true, Some(mouse)) =
+                        (options.crosshair, self.mouse.captured, &status.mouse)
+                    {
+                        for mark in crate::mouse_capture::crosshair(rect, avail, mouse) {
+                            ui.painter().rect(
+                                mark,
+                                0.0,
+                                Color32::WHITE,
+                                egui::Stroke::new(1.0_f32, Color32::BLACK),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                    }
                 }
             });
         if let Some(rect) = self.screen_rect {

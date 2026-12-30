@@ -10,6 +10,7 @@ use crate::input::{InputRouter, KeyCtx, Routed};
 use crate::joy::{mouse_to_paddle, JoyConfig};
 use crate::keymap::Mods;
 use crate::machines::Session;
+use crate::mouse_capture::{self, Follow};
 use crate::overlay::MouseState;
 use crate::pacing::Speed;
 use crate::printer_hub::{self, PrinterConfig, PrinterHub};
@@ -25,7 +26,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
+use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::ModifiersState;
@@ -136,6 +137,8 @@ struct App {
     cursor_hidden: bool,
     /// AppleMouse card capture (relative motion, cursor locked).
     mouse_captured: bool,
+    /// Mouse card not restricted to the window: the pointer leaves and comes back.
+    follow: Follow,
     /// Mouse-as-joystick capture (absolute position, cursor confined and hidden).
     joy_cursor: bool,
     last_copied_seq: u64,
@@ -239,6 +242,7 @@ impl App {
             last_cursor_move: Instant::now(),
             cursor_hidden: false,
             mouse_captured: false,
+            follow: Follow::default(),
             joy_cursor: false,
             last_copied_seq: 0,
             scale_toggle: false,
@@ -636,7 +640,86 @@ impl App {
     fn release_inputs(&mut self) {
         self.release_keys();
         self.set_mouse_capture(false);
+        self.follow.disable();
         self.set_joy_cursor(false);
+    }
+
+    /// The card's mouse follows the pointer out of the screen and back: not restricted to the
+    /// window, and the Apple is running.
+    fn mouse_follows(&self) -> bool {
+        !mouse_capture::options(&self.settings).restrict
+            && !self.status.paused
+            && !self.status.debugger_active
+    }
+
+    /// A push past the card's limit ends the capture, with the pointer just outside that side
+    /// of the screen (`UpdateMouseInAppleViewport`).
+    fn leave_by_the_edge(&mut self) {
+        if !self.mouse_captured || !self.mouse_follows() {
+            return;
+        }
+        let Some(mouse) = self.status.mouse else {
+            return;
+        };
+        let (Some(out), Some(screen)) = (self.follow.edge(&mouse), self.ui.screen_rect) else {
+            return;
+        };
+        let to = mouse_capture::exit_point(screen, &mouse, out);
+        let ppp = self.egui_ctx.pixels_per_point();
+        let warp = |w: &Window| {
+            // refused by some systems: the pointer then shows where it was
+            let _ = w.set_cursor_position(PhysicalPosition::new(to.x * ppp, to.y * ppp));
+        };
+        // Wayland only takes the position while the pointer is locked, the others once free
+        if let Some(w) = &self.window {
+            warp(w);
+        }
+        self.set_mouse_capture(false);
+        if let Some(w) = &self.window {
+            warp(w);
+        }
+        self.cursor = Some((to.x, to.y));
+        for button in 0..2 {
+            self.emu.send(Command::MouseButton {
+                button,
+                down: false,
+            });
+        }
+    }
+
+    /// The free pointer moved (`inside`: over the Apple screen): coming back captures it again,
+    /// with the card's position where the pointer entered.
+    fn come_back(&mut self, inside: bool) {
+        if !self.follow.pointer(inside) || !self.mouse_follows() || !self.main_focused {
+            return;
+        }
+        let (Some(mouse), Some(screen), Some((x, y))) =
+            (self.status.mouse, self.ui.screen_rect, self.cursor)
+        else {
+            return;
+        };
+        self.follow.captured(&mouse);
+        self.set_mouse_capture(true);
+        let (px, py) = mouse_capture::entry_position(screen, egui::pos2(x, y), &mouse);
+        self.emu.send(Command::MouseMove {
+            dx: px - mouse.position.0,
+            dy: py - mouse.position.1,
+        });
+    }
+
+    /// The pointer is over the screen with nothing of ours on top of it.
+    fn pointer_on_bare_screen(&self) -> bool {
+        self.cursor_over_screen()
+            && self.ui.drive_menu.is_none()
+            && !self.ui.settings.open
+            && !self.ui.machines.open
+            && !self.help.open
+            && !theme::widgets::dialog_open(&self.egui_ctx)
+            && self.cursor.is_some_and(|(x, y)| {
+                self.egui_ctx
+                    .layer_id_at(egui::pos2(x, y))
+                    .is_none_or(|l| l.order == egui::Order::Background)
+            })
     }
 
     fn set_mouse_capture(&mut self, on: bool) {
@@ -703,6 +786,7 @@ impl App {
         if self.mouse_captured {
             if pressed && release {
                 self.set_mouse_capture(false); // AppleWin: Ctrl/Shift+click releases the mouse
+                self.follow.disable();
             } else {
                 self.emu.send(Command::MouseButton {
                     button: idx,
@@ -720,6 +804,9 @@ impl App {
             // The AppleMouse card takes the mouse before the joystick does.
             if self.status.mouse_available {
                 self.set_mouse_capture(true);
+                if let Some(mouse) = self.status.mouse {
+                    self.follow.captured(&mouse);
+                }
             } else if self.input.joy.using_mouse() {
                 self.set_joy_cursor(true); // this click only captures, as in AppleWin
                 self.mouse_joy_position();
@@ -815,13 +902,12 @@ impl App {
     fn redraw(&mut self) {
         self.poll_benchmark();
         theme::choose(&self.egui_ctx, self.theme());
-        let (Some(window), Some(gfx), Some(state)) = (
-            self.window.clone(),
-            self.gfx.as_mut(),
-            self.egui_state.as_mut(),
-        ) else {
+        let Some(window) = self.window.clone() else {
             return;
         };
+        if self.gfx.is_none() || self.egui_state.is_none() {
+            return;
+        }
         let eligible = window.fullscreen().is_some()
             && !self.status.mouse_available
             && !self.mouse_captured
@@ -870,6 +956,10 @@ impl App {
                 self.last_title = t;
             }
         }
+        self.leave_by_the_edge();
+        let (Some(gfx), Some(state)) = (self.gfx.as_mut(), self.egui_state.as_mut()) else {
+            return;
+        };
         self.ui.mouse = MouseState {
             usable: self.status.mouse_available || self.input.joy.using_mouse(),
             captured: self.mouse_captured || self.joy_cursor,
@@ -1457,8 +1547,11 @@ impl ApplicationHandler<UserEvent> for App {
                 ));
                 if self.joy_cursor {
                     self.mouse_joy_position();
+                } else if !self.mouse_captured {
+                    self.come_back(self.pointer_on_bare_screen());
                 }
             }
+            WindowEvent::CursorLeft { .. } => self.come_back(false),
             WindowEvent::MouseInput { state, button, .. } => {
                 self.mouse_button(button, state == ElementState::Pressed)
             }

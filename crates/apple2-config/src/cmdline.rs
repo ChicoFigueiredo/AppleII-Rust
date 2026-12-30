@@ -911,7 +911,9 @@ pub fn split_command_line(line: &str) -> Vec<String> {
 
 /// `--help` text.
 pub const HELP: &str = "\
-Usage: apple2-rust [options]
+Usage: apple2-rust [options] [file...]
+
+A file is a disk for drive 1, or a save-state (.star, .aws, .yaml).
 
 Disks:
   -d1 <img> | -d2 <img>            Disk II drive 1/2 image in slot 6
@@ -947,7 +949,8 @@ State and files:
   -load-state <file>               Load a save-state
   -load-state-ignore-hdc-fw        (testing) ignore HDC firmware in the save-state
   -screenshot-and-exit <file>      (testing) save a screenshot and exit
-  -conf <file>                     Use this INI configuration file
+  -conf <file>                     Settings: this program's TOML, or an AppleWin .ini / .reg
+                                   (imported for this run only)
   -current-dir <dir>               Starting directory
   -noreg                           Do not register file types
   -l | -log                        Write a log
@@ -969,7 +972,8 @@ Input:
   -swap-buttons | -no-joystick1 | -no-joystick2 | -no-hook-alt
   -left-alt-control-buttons | -right-alt-control-buttons | -capslock=off
   -no-hook-system-key | -hook-alt-tab | -hook-altgr-control | -altgr-sends-wmchar | -no-di
-  -snes-max-alt-joy1|2 | -snes-max-user-joy1|2 <mapping-file>
+  -snes-max-alt-joy1 | -snes-max-alt-joy2
+  -snes-max-user-joy1 <mapping-file> | -snes-max-user-joy2 <mapping-file>
 
 Serial / printer:
   -ssc-tcp-port <port> | -dcd | -modem | -use-real-printer
@@ -977,7 +981,18 @@ Serial / printer:
 Debugging:
   -debugger-auto-run <script> | -alt-cpu-emu | -no-disk2-stepper-defer | -hdc-firmware-v1 | -hdc-firmware-v2
 
-  --help, --version
+Testing and automation (not in AppleWin):
+  --no-audio                       Do not open an audio device
+  --headless-frames <n>            Run n frames without a window, then exit
+  --dump-screen <file>             (headless) save the screen as PNG
+  --dump-text                      (headless) print the text screen
+  --type <text>                    Type text into the Apple (\\r or \\n is Return)
+  --type-at-frame <n>              Frame at which --type starts (default 180)
+  --dump-window <file>             Save a PNG of the window, then exit
+  --window-frames <n>              Frames --dump-window waits (default 120)
+
+  -h, -help, --help, -?            Print this help and exit
+  -V, -version, --version          Print the version and exit
 ";
 
 #[cfg(test)]
