@@ -354,6 +354,18 @@ texts! {
     create_and_insert =>
         "Create and insert",
         "Criar e inserir";
+    create =>
+        "Create",
+        "Criar";
+    create_on_hard_disk(n: usize) =>
+        "Create on hard disk {n}",
+        "Criar no disco rígido {n}";
+    new_disk_needs_controller =>
+        "For this size, first put a hard disk controller in a slot.",
+        "Para este tamanho, coloque antes uma controladora de disco rígido num slot.";
+    new_disk_units_full =>
+        "All hard disk units are in use: unplug one first.",
+        "Todas as unidades de disco rígido estão ocupadas: desconecte uma antes.";
     new_disk_image =>
         "New disk image",
         "Nova imagem de disco";

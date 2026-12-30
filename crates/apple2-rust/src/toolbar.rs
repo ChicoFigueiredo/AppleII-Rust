@@ -202,7 +202,7 @@ pub fn mode_label(s: &EmuStatus) -> Option<&str> {
     let t = lang::current();
     if s.paused {
         Some(t.paused())
-    } else if s.debugger_active {
+    } else if s.debugger_active || s.stepping {
         Some(t.debugger())
     } else if s.full_speed {
         Some(t.max_speed())

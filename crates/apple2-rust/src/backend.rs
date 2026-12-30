@@ -95,15 +95,44 @@ pub trait MouseSink {
         false
     }
     fn motion(&mut self, _machine: &mut Machine, _dx: i32, _dy: i32) {}
+    fn status(&self, _machine: &Machine) -> Option<MouseStatus> {
+        None
+    }
     fn button(&mut self, _machine: &mut Machine, _button: u8, _down: bool) {}
 }
 
 pub struct NullMouse;
 impl MouseSink for NullMouse {}
 
+/// What the window needs to know about the mouse card, published with every frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MouseStatus {
+    /// Card position and its X and Y clamps.
+    pub position: (i32, i32),
+    pub clamp: ((i32, i32), (i32, i32)),
+    /// The program turned the mouse on (SETMOUSE).
+    pub active: bool,
+    /// Side of each axis (-1/0/1) the last push past a clamp was on (`iOutOfBoundsX/Y`), and a
+    /// counter of such pushes.
+    pub out: (i32, i32),
+    pub out_count: u64,
+}
+
 /// `apple2_cards::MouseCard` in a slot.
 pub struct CardMouse {
-    pub slot: u8,
+    slot: u8,
+    out: (i32, i32),
+    out_count: u64,
+}
+
+impl CardMouse {
+    pub fn new(slot: u8) -> CardMouse {
+        CardMouse {
+            slot,
+            out: (0, 0),
+            out_count: 0,
+        }
+    }
 }
 
 impl MouseSink for CardMouse {
@@ -111,7 +140,25 @@ impl MouseSink for CardMouse {
         true
     }
     fn motion(&mut self, m: &mut Machine, dx: i32, dy: i32) {
-        apple2_cards::mouse::mouse_move(m, self.slot, dx, dy);
+        let out = m.with_card(self.slot, |c, ctx| {
+            c.as_any_mut()
+                .and_then(|a| a.downcast_mut::<apple2_cards::MouseCard>())
+                .map(|mouse| mouse.move_by(dx, dy, ctx))
+        });
+        if let Some(out) = out.flatten().filter(|o| *o != (0, 0)) {
+            self.out = out;
+            self.out_count += 1;
+        }
+    }
+    fn status(&self, m: &Machine) -> Option<MouseStatus> {
+        let c = m.card::<apple2_cards::MouseCard>(self.slot)?;
+        Some(MouseStatus {
+            position: c.position(),
+            clamp: c.clamp(),
+            active: c.mode() & apple2_cards::mouse::MODE_MOUSE_ON != 0,
+            out: self.out,
+            out_count: self.out_count,
+        })
     }
     fn button(&mut self, m: &mut Machine, button: u8, down: bool) {
         apple2_cards::mouse::mouse_button(m, self.slot, usize::from(button), down);
@@ -240,7 +287,7 @@ impl Backend for DefaultBackend {
             .iter()
             .position(|s| matches!(s, SlotCardSpec::MouseInterface { .. }))
         {
-            Some(slot) => Box::new(CardMouse { slot: slot as u8 }),
+            Some(slot) => Box::new(CardMouse::new(slot as u8)),
             None => Box::new(NullMouse),
         }
     }
@@ -254,7 +301,7 @@ impl Backend for DefaultBackend {
 
     fn mouse_for(&mut self, machine: &Machine, _settings: &Settings) -> Box<dyn MouseSink> {
         match crate::factory::slot_of::<apple2_cards::MouseCard>(machine) {
-            Some(slot) => Box::new(CardMouse { slot }),
+            Some(slot) => Box::new(CardMouse::new(slot)),
             None => Box::new(NullMouse),
         }
     }

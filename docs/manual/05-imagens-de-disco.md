@@ -64,13 +64,13 @@ Um disco WOZ que se identifica como de 13 setores (DOS 3.2) faz a Carta Disk II 
 
 ## Criando imagens
 
-No menu do drive, **Criar disco novo...** cria uma imagem, pede o nome do arquivo e, com **Criar e inserir**, a coloca no drive. Os tipos são:
+No menu do drive, **Criar disco novo...** cria uma imagem, pede o nome do arquivo e, com **Criar e inserir**, a coloca no drive (nos tamanhos acima de 140 KB, o botão é **Criar no disco rígido N**; veja abaixo). Os tipos são:
 
 - **Disco de dados vazio**: vazio e sem boot, arquivo `.dsk`.
 - **Disco de sistema DOS 3.3**: arquivo `.dsk`, só em 140 KB.
 - **Disco ProDOS**: arquivo `.po`, com o volume `BLANK`. Os arquivos `PRODOS`, `BASIC.SYSTEM`, `QUIT.SYSTEM` e `BITSY.BOOT` só são copiados se você os marcar em **Configuração** > **Avançado** > **Novas imagens de disco**; de fábrica estão desmarcados.
 
-O disco vazio e o ProDOS também oferecem 800 KB, 5 MB e 32 MB. Esses tamanhos não cabem num drive de disquete: o arquivo é criado, e você o liga como disco rígido na seção **Discos rígidos** do mesmo menu.
+O disco vazio e o ProDOS também oferecem 800 KB, 5 MB e 32 MB. Esses tamanhos não cabem num drive de disquete: a imagem (`.hdv` no disco vazio, `.po` no ProDOS) é ligada como disco rígido na primeira unidade livre da primeira controladora de disco rígido, sem reiniciar a Máquina. Sem controladora num slot, ou com as 8 unidades ocupadas, o botão **Criar** fica apagado, o menu diz o que falta e nenhum arquivo é criado.
 
 Um arquivo vazio (zero bytes) com a extensão `.dsk`, `.do`, `.nib` ou `.woz`, passado na linha de comando, vira uma imagem em branco desse tipo. Um nome que não existe não é criado.
 

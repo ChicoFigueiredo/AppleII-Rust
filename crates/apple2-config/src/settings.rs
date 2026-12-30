@@ -378,9 +378,6 @@ pub struct KeyboardSettings {
     pub hook_system_keys: bool,
     pub hook_alt_tab: bool,
     pub hook_altgr_control: bool,
-    /// "Mouse crosshair" / "Mouse restrict to window" (global mouse-interface options).
-    pub mouse_show_crosshair: bool,
-    pub mouse_restrict_to_window: bool,
 }
 
 impl Default for KeyboardSettings {
@@ -393,8 +390,6 @@ impl Default for KeyboardSettings {
             hook_system_keys: true,
             hook_alt_tab: false,
             hook_altgr_control: false,
-            mouse_show_crosshair: false,
-            mouse_restrict_to_window: false,
         }
     }
 }

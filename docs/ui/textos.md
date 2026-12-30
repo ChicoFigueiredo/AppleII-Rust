@@ -1,6 +1,6 @@
 # Textos da interface (issue #125)
 
-672 textos, cada um com um método em `crates/apple2-rust/src/lang.rs` (os dois idiomas lado a lado).
+676 textos, cada um com um método em `crates/apple2-rust/src/lang.rs` (os dois idiomas lado a lado).
 A tabela é por arquivo que usa o texto.
 
 - `{nome}` é um valor preenchido em tempo de execução; `\n` é quebra de linha e `\t` é tabulação.
@@ -121,6 +121,10 @@ Cuidados:
 | `create_disk_button` | disk_ui.rs | Create new disk... | Criar disco novo... |
 | `create_disk_title` | disk_ui.rs | Create new disk | Criar disco novo |
 | `create_and_insert` | disk_ui.rs | Create and insert | Criar e inserir |
+| `create` | disk_ui.rs | Create | Criar |
+| `create_on_hard_disk` | disk_ui.rs | Create on hard disk {n} | Criar no disco rígido {n} |
+| `new_disk_needs_controller` | disk_ui.rs | For this size, first put a hard disk controller in a slot. | Para este tamanho, coloque antes uma controladora de disco rígido num slot. |
+| `new_disk_units_full` | disk_ui.rs | All hard disk units are in use: unplug one first. | Todas as unidades de disco rígido estão ocupadas: desconecte uma antes. |
 | `new_disk_image` | disk_ui.rs | New disk image | Nova imagem de disco |
 | `cannot_create` | disk_ui.rs | Cannot create {path}: {e} | Não foi possível criar {path}: {e} |
 | `hard_disks` | disk_ui.rs | Hard disks (slot {slot}) | Discos rígidos (slot {slot}) |

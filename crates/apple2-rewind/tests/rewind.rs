@@ -2,7 +2,7 @@
 //! limits and the debugger commands.
 
 use apple2_core::{Machine, MachineConfig, Model};
-use apple2_debugger::Debugger;
+use apple2_debugger::{Debugger, RunMode};
 use apple2_rewind::{commands, state_hash, RewindConfig, RewindError, Timeline};
 
 fn boot_machine() -> Machine {
@@ -248,28 +248,93 @@ fn incremental_checkpoints_are_much_smaller_than_full_ones() {
     assert!(per_checkpoint < full, "{per_checkpoint} per checkpoint");
 }
 
+/// What a frontend does with one console line.
+fn command(tl: &mut Timeline, dbg: &mut Debugger, m: &mut Machine, line: &str) {
+    let before = state_hash(m);
+    let steps = m.steps();
+    dbg.execute(m, line);
+    dbg.run(m, 1_000_000); // "T n" leaves the debugger stepping
+    if let Some(r) = dbg.time_request.take() {
+        let _ = commands::perform(tl, dbg, m, r);
+    } else if m.steps() != steps {
+        tl.advance(m);
+        tl.checkpoint_now(m);
+    } else if state_hash(m) != before {
+        tl.note_external_change(m);
+    }
+}
+
 #[test]
 fn debugger_commands_rewind_and_stepback() {
     let mut m = boot_machine();
     let mut dbg = Debugger::new();
     dbg.initialize(&mut m);
     dbg.enter(&mut m);
+    dbg.time_travel = true;
     let mut tl = Timeline::new(&m, small_cfg());
-    commands::execute(&mut tl, &mut dbg, &mut m, "T 10");
+    command(&mut tl, &mut dbg, &mut m, "T 10");
     assert_eq!(tl.instr(), 0x10);
     let h = state_hash(&m);
-    commands::execute(&mut tl, &mut dbg, &mut m, "T 4");
-    commands::execute(&mut tl, &mut dbg, &mut m, "STEPBACK");
+    command(&mut tl, &mut dbg, &mut m, "T 4");
+    command(&mut tl, &mut dbg, &mut m, "STEPBACK");
     assert_eq!(tl.instr(), 0x13);
-    commands::execute(&mut tl, &mut dbg, &mut m, "REWIND 3");
+    command(&mut tl, &mut dbg, &mut m, "REWIND 3");
     assert_eq!(tl.instr(), 0x10);
     assert_eq!(state_hash(&m), h);
-    commands::execute(&mut tl, &mut dbg, &mut m, "REPLAY");
+    assert_eq!(dbg.mode, RunMode::Debug);
+    command(&mut tl, &mut dbg, &mut m, "replay");
     assert_eq!(tl.instr(), 0x14);
+    // further back than recorded: an error and nothing moves
+    let at_head = state_hash(&m);
+    command(&mut tl, &mut dbg, &mut m, "REWIND 100000");
+    assert_eq!(tl.instr(), 0x14);
+    assert_eq!(state_hash(&m), at_head);
     // a memory edit opens a gap but history before it is intact
-    commands::execute(&mut tl, &mut dbg, &mut m, "300:EA");
+    command(&mut tl, &mut dbg, &mut m, "300:EA");
     assert_eq!(m.peek(0x300), 0xEA);
-    commands::execute(&mut tl, &mut dbg, &mut m, "STEPBACK 2");
+    command(&mut tl, &mut dbg, &mut m, "STEPBACK 2");
     assert_eq!(tl.instr(), 0x13);
     assert_ne!(m.peek(0x300), 0xEA);
+}
+
+#[test]
+fn time_commands_need_a_frontend_and_leave_prefixes_alone() {
+    let mut m = boot_machine();
+    let mut dbg = Debugger::new();
+    dbg.initialize(&mut m);
+    dbg.enter(&mut m);
+    dbg.execute(&mut m, "STEPBACK");
+    assert!(dbg.time_request.is_none());
+    let said = |d: &Debugger| {
+        d.console.lines().any(|l| {
+            l.iter()
+                .map(|c| c.ch)
+                .collect::<String>()
+                .contains("not available")
+        })
+    };
+    assert!(said(&dbg));
+    // "R" stays AppleWin's register command
+    m.cpu_mut().a = 0;
+    dbg.execute(&mut m, "R A 5");
+    assert_eq!(m.cpu().a, 5);
+}
+
+#[test]
+fn steps_count_and_advance_replays_them() {
+    let mut m = key_counter_machine();
+    let mut tl = Timeline::new(&m, small_cfg());
+    let start = state_hash(&m);
+    for _ in 0..200 {
+        m.step();
+    }
+    tl.advance(&m);
+    assert_eq!(tl.instr(), 200);
+    let end = state_hash(&m);
+    tl.step_back(&mut m, 200).unwrap();
+    assert_eq!(state_hash(&m), start);
+    // an input that changes nothing does not throw the future away
+    tl.set_button(&mut m, 0, false).unwrap();
+    tl.replay_to_head(&mut m).unwrap();
+    assert_eq!(state_hash(&m), end);
 }

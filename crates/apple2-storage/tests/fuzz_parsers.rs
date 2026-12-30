@@ -161,7 +161,7 @@ fn exercise(name: &str, bytes: Vec<u8>) {
 
 fn run_fuzz(iterations: usize, seed: u64) {
     let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
+    let worker = std::thread::spawn(move || {
         let mut rng = Rng(seed);
         let seeds = seeds();
         assert!(seeds.len() >= 6, "seeds");
@@ -186,6 +186,10 @@ fn run_fuzz(iterations: usize, seed: u64) {
             Err(mpsc::RecvTimeoutError::Timeout) => panic!("an image took more than 20 s: hang"),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
+    }
+    // the panics are counted in the thread: without this its failure would go unseen
+    if let Err(e) = worker.join() {
+        std::panic::resume_unwind(e);
     }
 }
 

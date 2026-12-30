@@ -3,7 +3,7 @@
 //! it against the audio ring or a timer and talks to the UI through [`Shared`] and [`Command`]s.
 
 use crate::audio::AudioRing;
-use crate::backend::{Backend, BackendFactory, DiskSink, DriveStatus, MouseSink};
+use crate::backend::{Backend, BackendFactory, DiskSink, DriveStatus, MouseSink, MouseStatus};
 use crate::debug_view::render_grid;
 use crate::joy::{HostPads, JoyOutput};
 use crate::keymap::{DebugKey, KeyEvent};
@@ -14,9 +14,11 @@ use apple2_audio::{volume_gain, AudioBus, Mixer};
 use apple2_config::Settings;
 use apple2_core::Machine;
 use apple2_debugger::keys::{Key as DbgKey, KeyMods as DbgMods};
+use apple2_debugger::timetravel::TimeRequest;
 use apple2_debugger::{Debugger, RunMode};
 use apple2_hostio::{CaptureReceiver, ParallelPrinterCard};
 use apple2_printer::capture::CloseReason;
+use apple2_rewind::{state_hash, Event, RewindConfig, RewindError, Timeline};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -25,6 +27,9 @@ use std::time::{Duration, Instant};
 
 /// AppleWin's volume scale: 0 = loudest, `VOLUME_MAX` = silent.
 pub const VOLUME_MAX: u32 = 59;
+
+/// Memory for the debugger's time travel history (checkpoints and input log).
+const REWIND_RAM_MB: usize = 64;
 
 /// UI -> emulation thread.
 #[derive(Debug)]
@@ -128,9 +133,14 @@ pub struct EmuStatus {
     pub model: String,
     pub video: String,
     pub underruns: u64,
+    /// Stopped at the debugger's prompt: it has the screen, the keyboard and the mouse.
     pub debugger_active: bool,
+    /// Running under the debugger (breakpoints or a trace file): the Apple has them.
+    pub stepping: bool,
     pub debugger_available: bool,
     pub mouse_available: bool,
+    /// Mouse card state, `None` without one.
+    pub mouse: Option<MouseStatus>,
     /// Last user-visible message and a counter that changes whenever it does.
     pub message: String,
     pub message_seq: u64,
@@ -248,7 +258,25 @@ fn new_debugger(m: &mut Machine, auto_run: Option<&Path>) -> Debugger {
         script: auto_run.map(Path::to_path_buf),
     }));
     d.initialize(m);
+    d.time_travel = true;
     d
+}
+
+/// Disk images mounted: a change restarts the time travel history.
+fn mounted(m: &Machine) -> Vec<String> {
+    use apple2_storage::disk2::Disk2Card;
+    (0..8u8)
+        .filter_map(|s| m.card::<Disk2Card>(s))
+        .flat_map(|c| [c.pathname(0).to_string(), c.pathname(1).to_string()])
+        .collect()
+}
+
+/// A Breakpoint Card that takes over the debugger's hits changes the machine behind the history.
+fn intercepting(m: &Machine) -> bool {
+    (0..8u8).any(|s| {
+        m.card::<apple2_cards::BreakpointCard>(s)
+            .is_some_and(apple2_cards::BreakpointCard::intercepting)
+    })
 }
 
 /// Machine + everything driven synchronously. No threads, no clocks: tests and the headless
@@ -283,6 +311,10 @@ pub struct Emulator {
     host_pads: HostPads,
     /// Sector monitor: per drive, kept while the other drive is selected (`g_nSector`).
     sectors: [Option<u8>; 2],
+    /// History for `REWIND`/`STEPBACK`/`REPLAY`: only while the debugger is in use.
+    timeline: Option<Timeline>,
+    /// State hash before host changes the history has no event for (mouse, pads...).
+    unlogged: Option<u64>,
 }
 
 /// Writes the ROMs in use to the start-up log (stderr) and returns them.
@@ -353,6 +385,8 @@ impl Emulator {
             rom_report,
             host_pads: HostPads::default(),
             sectors: [None; 2],
+            timeline: None,
+            unlogged: None,
         };
         let mut startup_warnings = rom_warnings;
         startup_warnings.extend(slot_warnings);
@@ -441,21 +475,152 @@ impl Emulator {
     pub fn run_frame(&mut self) -> (u64, Vec<f32>) {
         self.show_host_io_errors();
         let cpf = self.cycles_per_frame();
+        self.sync_timeline();
         let cycles = match self.debugger.mode {
             RunMode::Running => self.video.run_frame(&mut self.machine),
-            RunMode::Stepping => self.debugger.run(&mut self.machine, cpf),
+            RunMode::Stepping => {
+                self.flush_unlogged();
+                let cycles = self.recording(|e| e.debugger.run(&mut e.machine, cpf));
+                // The debugger single-steps the machine, so no `Machine::run_frame` told the
+                // cards how many cycles ran: do it here (AppleWin's `CardManager::Update`). The
+                // frame sources do it themselves (`FrameSource::run_frame`).
+                if self.debugger.mode == RunMode::Stepping && cycles > 0 {
+                    self.input(Event::CardUpdate(cycles));
+                }
+                cycles
+            }
             RunMode::Debug => 0,
         };
-        // The debugger single-steps the machine, so no `Machine::run_frame` told the cards how many
-        // cycles ran: do it here (AppleWin's `CardManager::Update`). The frame sources do it
-        // themselves (`FrameSource::run_frame`).
-        if self.debugger.mode == RunMode::Stepping && cycles > 0 {
-            self.machine.update_cards(cycles);
-        }
         let audio = self.mixer.produce_machine(&mut self.machine);
         let (drive, sector) = self.disks.guest_sector(&self.machine);
         self.sectors[drive.min(1)] = sector;
         (cycles, audio)
+    }
+
+    /// The time travel history, while the debugger is in use.
+    pub fn timeline(&self) -> Option<&Timeline> {
+        self.timeline.as_ref()
+    }
+
+    /// Records only while the debugger is in use, so running free costs nothing.
+    fn sync_timeline(&mut self) {
+        if self.debugger.mode == RunMode::Running {
+            if self.timeline.take().is_some() {
+                self.unlogged = None;
+                // A rewind may have left old host controls in the machine.
+                self.push_host_pads();
+                self.machine.set_caps_lock(self.caps);
+            }
+        } else if self.timeline.is_none() {
+            self.unlogged = None;
+            let cfg = RewindConfig::default().with_ram_mb(REWIND_RAM_MB);
+            self.timeline = Some(Timeline::new(&self.machine, cfg));
+        }
+    }
+
+    /// Forgets the history and starts again from the current state.
+    fn restart_history(&mut self) {
+        self.timeline = None;
+        self.unlogged = None;
+        self.sync_timeline();
+    }
+
+    /// A host input: recorded while there is a history.
+    fn input(&mut self, e: Event) {
+        self.flush_unlogged();
+        let r = match &mut self.timeline {
+            Some(tl) => tl.input(&mut self.machine, e),
+            None => e.apply(&mut self.machine),
+        };
+        if let Err(e) = r {
+            self.say(e.to_string());
+        }
+    }
+
+    /// A change of the machine that has no [`Event`]: the history cannot replay across it.
+    fn unlogged_change(&mut self, f: impl FnOnce(&mut Self)) {
+        if self.timeline.is_some() && self.unlogged.is_none() {
+            self.unlogged = Some(state_hash(&self.machine));
+        }
+        f(self);
+    }
+
+    /// Called before anything that records or moves in time.
+    fn flush_unlogged(&mut self) {
+        if let (Some(before), Some(tl)) = (self.unlogged.take(), &mut self.timeline) {
+            if state_hash(&self.machine) != before {
+                tl.note_external_change(&self.machine);
+            }
+        }
+    }
+
+    /// Runs `f`, in which the debugger may execute instructions, and records them.
+    fn recording<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let reason = self.debugger.stop_reason.take();
+        let r = f(self);
+        let hit = self.debugger.stop_reason.is_some();
+        if !hit {
+            self.debugger.stop_reason = reason;
+        }
+        if hit && intercepting(&self.machine) {
+            self.restart_history();
+        } else if let Some(tl) = &mut self.timeline {
+            tl.advance(&self.machine);
+        }
+        r
+    }
+
+    /// Runs a debugger action (a key, the step button) and records what it did to the machine.
+    /// `may_write`: it can change the machine without executing instructions.
+    fn debugger_action(&mut self, may_write: bool, f: impl FnOnce(&mut Self)) {
+        self.sync_timeline();
+        self.flush_unlogged();
+        let recording = self.timeline.is_some();
+        let before = (recording && may_write).then(|| state_hash(&self.machine));
+        let steps = self.machine.steps();
+        let scripts = self.debugger.scripts_run;
+        let disks = mounted(&self.machine);
+        self.recording(f);
+        if let Some(request) = self.debugger.time_request.take() {
+            self.time_travel(request);
+        } else if recording {
+            let stepped = self.machine.steps() != steps;
+            let changed = !stepped && before.is_some_and(|h| h != state_hash(&self.machine));
+            // A script may mix writes and execution: that cannot be replayed.
+            let mixed = self.debugger.scripts_run != scripts && (stepped || changed);
+            if mixed || mounted(&self.machine) != disks {
+                self.restart_history();
+            } else if let Some(tl) = &mut self.timeline {
+                if stepped {
+                    // Every T or P is an exact point to come back to.
+                    tl.checkpoint_now(&self.machine);
+                } else if changed {
+                    tl.note_external_change(&self.machine);
+                }
+            }
+        }
+        self.sync_timeline();
+    }
+
+    /// Serves `REWIND`, `STEPBACK` and `REPLAY`.
+    fn time_travel(&mut self, request: TimeRequest) {
+        let Some(tl) = &mut self.timeline else {
+            return;
+        };
+        let r =
+            apple2_rewind::commands::perform(tl, &mut self.debugger, &mut self.machine, request);
+        match r {
+            Ok(()) => {
+                // Sound and picture of the other time are not to be heard or seen.
+                self.machine.drain_speaker_toggles().for_each(drop);
+                self.mixer.skip_to(self.machine.cycles());
+                self.video.reset();
+                self.video.redraw(&self.machine);
+            }
+            // The machine was left half restored.
+            Err(RewindError::Restore(_) | RewindError::Disk(_)) => self.restart_history(),
+            Err(RewindError::OutOfRange { .. } | RewindError::BeyondHead { .. }) => {}
+        }
     }
 
     /// The debugger (read-only access for the frontend and tests).
@@ -469,11 +634,10 @@ impl Emulator {
     }
 
     pub fn render(&mut self) -> &Frame {
-        if self.debugger.mode != RunMode::Running && self.debugger.output_view.is_none() {
+        // AppleWin shows the Apple while stepping (`ContinueExecution`: VideoPresentScreen).
+        if self.debugger.mode == RunMode::Debug && self.debugger.output_view.is_none() {
             let grid = self.debugger.render(&self.machine);
-            let blink = (self.machine.frames() / 16).is_multiple_of(2)
-                || self.debugger.mode == RunMode::Debug;
-            render_grid(&grid, blink, &mut self.frame);
+            render_grid(&grid, true, &mut self.frame);
         } else {
             if self.debugger.mode != RunMode::Running {
                 self.video.redraw(&self.machine);
@@ -514,9 +678,11 @@ impl Emulator {
             model: format!("{:?}", self.settings.machine.model),
             video: self.video.description(),
             underruns: self.underruns,
-            debugger_active: self.debugger.mode != RunMode::Running,
+            debugger_active: self.debugger.mode == RunMode::Debug,
+            stepping: self.debugger.mode == RunMode::Stepping,
             debugger_available: true,
             mouse_available: self.mouse.available(),
+            mouse: self.mouse.status(&self.machine),
             message: self.message.clone(),
             message_seq: self.message_seq,
             notice: self.notice.clone(),
@@ -538,6 +704,7 @@ impl Emulator {
         match self.backend.build_machine(&settings, &bus) {
             Ok(m) => {
                 self.machine = m;
+                self.timeline = None;
                 self.machine.set_caps_lock(self.caps);
                 self.mixer = Mixer::new(&bus);
                 self.bus = bus;
@@ -574,7 +741,7 @@ impl Emulator {
     }
 
     pub fn save_state(&mut self, path: &Path) {
-        self.disks.flush(&mut self.machine);
+        self.unlogged_change(|e| e.disks.flush(&mut e.machine));
         let r = crate::state_io::save_machine(&self.machine).and_then(|saved| {
             if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
                 std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -658,6 +825,7 @@ impl Emulator {
         // The virtual job belongs to the machine being replaced (ADR 0008).
         self.close_virtual_printer(CloseReason::StateLoaded);
         self.machine = machine;
+        self.timeline = None;
         self.push_host_pads();
         self.video.reset();
         Ok(loaded.warnings)
@@ -683,44 +851,51 @@ impl Emulator {
 
     /// Applies a UI command. Returns false on [`Command::Shutdown`].
     pub fn apply(&mut self, cmd: Command) -> bool {
+        // New media is not in the history: going back would write old tracks into it.
+        let new_media = matches!(
+            cmd,
+            Command::InsertDisk { .. }
+                | Command::DropDisk { .. }
+                | Command::EjectDisk { .. }
+                | Command::SwapDrives
+                | Command::SetHdd { .. }
+        );
         match cmd {
             Command::Key(k) => match k {
-                KeyEvent::Ascii(c) => {
-                    self.machine.key_press(c);
-                }
-                KeyEvent::Nav(n) => {
-                    self.machine.key_press_nav(n);
-                }
-                KeyEvent::OpenApple(d) => self.machine.set_open_apple(d),
-                KeyEvent::ClosedApple(d) => self.machine.set_closed_apple(d),
-                KeyEvent::AnyKeyDown(d) => self.machine.set_any_key_down(d),
+                KeyEvent::Ascii(c) => self.input(Event::Key(c)),
+                KeyEvent::Nav(n) => self.input(Event::KeyNav(n)),
+                KeyEvent::OpenApple(d) => self.input(Event::OpenApple(d)),
+                KeyEvent::ClosedApple(d) => self.input(Event::ClosedApple(d)),
+                KeyEvent::AnyKeyDown(d) => self.input(Event::AnyKeyDown(d)),
                 KeyEvent::CapsLock(on) => {
                     self.caps = on;
-                    self.machine.set_caps_lock(on);
+                    self.input(Event::CapsLock(on));
                 }
-                KeyEvent::ScrollLock(on) => self.machine.set_tk3000_mode(on),
+                KeyEvent::ScrollLock(on) => self.unlogged_change(|e| e.machine.set_tk3000_mode(on)),
                 KeyEvent::Reset => self.soft_reset(),
                 KeyEvent::Paste => {}
             },
             Command::Joy { index, out } => {
                 let i = index.min(1);
-                self.machine.set_paddle((i * 2) as u8, out.x);
-                self.machine.set_paddle((i * 2 + 1) as u8, out.y);
-                if i == 0 {
-                    self.machine.set_button(0, out.buttons[0]);
-                    self.machine.set_button(1, out.buttons[1]);
-                } else {
-                    self.machine.set_button(2, out.buttons[0]);
+                for (n, pos) in [(i * 2, out.x), (i * 2 + 1, out.y)] {
+                    self.input(Event::Paddle { n: n as u8, pos });
+                }
+                let buttons = if i == 0 { 2 } else { 1 };
+                for (b, down) in out.buttons.into_iter().take(buttons).enumerate() {
+                    self.input(Event::Button { n: i * 2 + b, down });
                 }
             }
-            Command::JoyAttached { index, attached } => {
-                self.machine.set_joystick_attached(index.min(1), attached)
-            }
+            Command::JoyAttached { index, attached } => self.input(Event::JoystickAttached {
+                n: index.min(1),
+                attached,
+            }),
             Command::HostPads(hp) => {
                 self.host_pads = hp;
-                self.push_host_pads();
+                self.unlogged_change(Self::push_host_pads);
             }
-            Command::JoyPb2Shift(v) => self.machine.board_mut().game.pb2_shift_mod = v,
+            Command::JoyPb2Shift(v) => {
+                self.unlogged_change(|e| e.machine.board_mut().game.pb2_shift_mod = v)
+            }
             Command::CopyScreenText => {
                 // Util_GetTextScreen: 40 or 80 columns (aux + main) and page 2, one line per row
                 self.copied_text =
@@ -736,9 +911,7 @@ impl Emulator {
                 };
                 self.say(joined);
             }
-            Command::Paste(t) => {
-                self.machine.paste(&t);
-            }
+            Command::Paste(t) => self.input(Event::Paste(t)),
             Command::Reset => self.soft_reset(),
             Command::PowerCycle => self.power_cycle(),
             Command::SetPaused(p) => self.paused = p,
@@ -753,10 +926,14 @@ impl Emulator {
             Command::ToggleFullSpeed => self.full_speed = !self.full_speed,
             Command::Step => {
                 if self.debugger.mode == RunMode::Debug {
-                    self.debugger.execute(&mut self.machine, "T");
+                    self.debugger_action(false, |e| {
+                        e.debugger.execute(&mut e.machine, "T");
+                    });
                 } else {
-                    self.video.step(&mut self.machine);
-                    self.mixer.produce_machine(&mut self.machine);
+                    self.unlogged_change(|e| {
+                        e.video.step(&mut e.machine);
+                        e.mixer.produce_machine(&mut e.machine);
+                    });
                 }
             }
             Command::SaveState(p) => self.save_state(&p),
@@ -770,14 +947,16 @@ impl Emulator {
                 if let Speed::Multiplier(_) = sp {
                     self.speed = sp;
                 }
-                apple2_storage::disk2::manager::set_enhance_disk(
-                    &mut self.machine,
-                    s.storage.enhance_disk_speed,
-                );
+                self.unlogged_change(|e| {
+                    apple2_storage::disk2::manager::set_enhance_disk(
+                        &mut e.machine,
+                        s.storage.enhance_disk_speed,
+                    );
+                });
                 self.settings = *s;
             }
             Command::SetWriteProtect { drive, on } => {
-                self.disks.set_write_protect(&mut self.machine, drive, on)
+                self.unlogged_change(|e| e.disks.set_write_protect(&mut e.machine, drive, on))
             }
             Command::SetVolume(v) => {
                 self.settings.sound.master_volume = v;
@@ -835,9 +1014,11 @@ impl Emulator {
             }
             Command::ToggleScanlines => self.video.toggle_scanlines(),
             Command::RockerSwitch => self.video.toggle_rocker_switch(),
-            Command::MouseMove { dx, dy } => self.mouse.motion(&mut self.machine, dx, dy),
+            Command::MouseMove { dx, dy } => {
+                self.unlogged_change(|e| e.mouse.motion(&mut e.machine, dx, dy))
+            }
             Command::MouseButton { button, down } => {
-                self.mouse.button(&mut self.machine, button, down)
+                self.unlogged_change(|e| e.mouse.button(&mut e.machine, button, down))
             }
             Command::ToggleDebugger => {
                 if self.debugger.mode == RunMode::Running {
@@ -847,19 +1028,26 @@ impl Emulator {
                 } else {
                     self.debugger.exit(&mut self.machine);
                 }
+                self.sync_timeline();
             }
             Command::Debug(k) => {
                 let (key, mods) = match k {
                     DebugKey::Char(c) => (DbgKey::Char(c), DbgMods::default()),
                     DebugKey::Press(key, mods) => (key, mods),
                 };
-                self.debugger.process_key(&mut self.machine, key, mods);
+                let may_write = mods.ctrl || matches!(key, DbgKey::Enter | DbgKey::Char(' '));
+                self.debugger_action(may_write, |e| {
+                    e.debugger.process_key(&mut e.machine, key, mods);
+                });
             }
             Command::Shutdown => {
                 self.shutdown_state();
                 self.disks.flush(&mut self.machine);
                 return false;
             }
+        }
+        if new_media {
+            self.restart_history();
         }
         true
     }
@@ -868,11 +1056,12 @@ impl Emulator {
         self.machine.power_cycle();
         self.mixer.reset();
         self.video.reset();
+        self.restart_history();
         self.say(lang::current().machine_rebooted());
     }
 
     fn soft_reset(&mut self) {
-        self.machine.reset();
+        self.input(Event::Reset);
         self.video.reset();
     }
 

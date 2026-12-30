@@ -183,6 +183,20 @@ impl UiState {
                         Color32::WHITE,
                     );
                     self.screen_rect = Some(rect);
+                    let options = crate::mouse_capture::options(&self.applied);
+                    if let (true, true, Some(mouse)) =
+                        (options.crosshair, self.mouse.captured, &status.mouse)
+                    {
+                        for mark in crate::mouse_capture::crosshair(rect, avail, mouse) {
+                            ui.painter().rect(
+                                mark,
+                                0.0,
+                                Color32::WHITE,
+                                egui::Stroke::new(1.0_f32, Color32::BLACK),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                    }
                 }
             });
         if let Some(rect) = self.screen_rect {
@@ -388,7 +402,7 @@ impl UiState {
         }
         let lit = match b {
             Button::Run if status.paused => Some(fixed::LAMP_AMBER),
-            Button::Debug if status.debugger_active => Some(fixed::LAMP_GREEN),
+            Button::Debug if status.debugger_active || status.stepping => Some(fixed::LAMP_GREEN),
             Button::Settings if self.settings.open => Some(fixed::LAMP_GREEN),
             Button::Machines if self.machines.open => Some(fixed::LAMP_GREEN),
             Button::Help if self.help_open => Some(fixed::LAMP_GREEN),

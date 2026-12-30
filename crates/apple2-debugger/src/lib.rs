@@ -31,6 +31,7 @@ pub mod keys;
 pub mod mem;
 pub mod opcodes;
 pub mod symbols;
+pub mod timetravel;
 
 pub use cmd_host::SourceState;
 pub use debugger::{upd, Debugger, RunMode, Update};

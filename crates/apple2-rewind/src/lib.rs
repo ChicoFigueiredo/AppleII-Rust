@@ -29,12 +29,17 @@
 //! not be replayed on a host without the same peer. Concretely:
 //!
 //! * the card state inside the machine *is* checkpointed and restored like any other state;
+//! * while a replay runs the cards are told so ([`apple2_core::Card::set_replaying`]): the
+//!   printer ignores writes and the serial and network cards neither send nor receive;
 //! * data that arrives from outside while a replay runs is not recorded; the frontend must not
 //!   pump host I/O while [`Timeline::is_replaying`] is true (and should not while the cursor is
 //!   behind the live head, see [`Timeline::is_behind_head`]);
 //! * [`Timeline::suspended_cards`] lists these cards so the UI can warn the user.
 //!
 //! # Limitations
+//!
+//! A frontend that steps the machine by itself (the debugger) records it with
+//! [`Timeline::advance`].
 //!
 //! Disk *mounts* are rewound (the log and checkpoints reopen the image path), but the contents
 //! of an image that the program wrote to are not: the image files are outside the Machine.

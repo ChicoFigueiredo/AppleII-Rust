@@ -114,11 +114,16 @@ pub const KEYS: &[RegKey] = &[
     k(C, "Autofire", "joystick.autofire", "bitmap of buttons"),
     k(C, "Swap buttons 0 and 1", "joystick.swap_buttons", ""),
     k(C, "Shift Key Mod", "joystick.shift_key_mod", ""),
-    k(C, "Mouse crosshair", "keyboard.mouse_show_crosshair", ""),
+    k(
+        C,
+        "Mouse crosshair",
+        "slots.N (MouseInterface).show_crosshair",
+        "",
+    ),
     k(
         C,
         "Mouse restrict to window",
-        "keyboard.mouse_restrict_to_window",
+        "slots.N (MouseInterface).restrict_to_window",
         "",
     ),
     k(C, "No-Slot clock", "machine.no_slot_clock", ""),

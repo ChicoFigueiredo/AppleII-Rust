@@ -42,11 +42,17 @@ A posição do mouse dentro da imagem do Apple vira a posição do joystick (a t
 
 Com a Carta de mouse inserida (normalmente no slot 4):
 
-- Clique sobre a tela do Apple para **capturar** o mouse: o cursor do computador fica preso e escondido, e os movimentos relativos vão para a Carta.
-- **Ctrl+clique** ou **Shift+clique** libera o mouse. Em programas como o GEOS, que seguram o cursor, esse é o jeito de recuperar o ponteiro do sistema.
+- Clique sobre a tela do Apple para **capturar** o mouse: o cursor do computador fica escondido, e os movimentos relativos vão para a Carta.
+- Quando o programa do Apple ligou o mouse e você empurra o ponteiro dele além de um limite, a captura termina sozinha e o ponteiro do computador aparece logo fora daquele lado da tela. Ao voltar para a tela, o mouse é capturado de novo, sem clique, e o ponteiro do Apple vai para o ponto de entrada. Se o sistema não deixar o programa mover o ponteiro, ele aparece onde estava: saia da tela e volte.
+- **Ctrl+clique** ou **Shift+clique** libera o mouse, e ele só volta com outro clique; o mesmo acontece quando a janela perde o foco.
 - Os botões do mouse do computador são os botões da Carta.
 
-As opções de mostrar uma cruz na moldura da janela e de restringir o mouse à janela existem nas configurações da Carta (`show_crosshair` e `restrict_to_window`), mas ainda não têm efeito.
+As opções da Carta (**Configuração** > **Slots** > **Opções...**):
+
+- **Mostrar mira na moldura da janela** (`show_crosshair`, desligada de fábrica): com o mouse capturado, quatro marcas em volta da tela mostram a coluna e a linha do ponteiro do Apple. Onde não há moldura, a marca fica por dentro da borda da tela.
+- **Prender o mouse na janela do Apple** (`restrict_to_window`, desligada de fábrica): o ponteiro não sai pelos lados; só **Ctrl+clique** ou **Shift+clique** (ou a perda do foco) o libera.
+
+As duas opções do AppleWin ("Mouse crosshair" e "Mouse restrict to window") de um `.ini` ou `.reg` importado vão para a Carta de mouse.
 
 ## 4Play e SNES MAX
 

@@ -230,18 +230,10 @@ pub fn settings_from_dump(dump: &RegDump) -> Settings {
         s.joystick.dongle = d;
     }
 
-    // Keyboard / mouse
+    // Keyboard
     set(
         &mut s.keyboard.scroll_lock_toggle,
         r.b(c, "ScrollLock Toggle"),
-    );
-    set(
-        &mut s.keyboard.mouse_show_crosshair,
-        r.b(c, "Mouse crosshair"),
-    );
-    set(
-        &mut s.keyboard.mouse_restrict_to_window,
-        r.b(c, "Mouse restrict to window"),
     );
 
     // Machine
@@ -351,6 +343,17 @@ pub fn settings_from_dump(dump: &RegDump) -> Settings {
                 }
                 _ => SlotCardSpec::default_for_slot(slot, s.machine.model),
             };
+        }
+    }
+    // AppleWin's mouse options are global; here they belong to the card. Absent means off.
+    for card in s.slots.0.iter_mut() {
+        if let SlotCardSpec::MouseInterface {
+            show_crosshair,
+            restrict_to_window,
+        } = card
+        {
+            *show_crosshair = r.b(c, "Mouse crosshair") == Some(true);
+            *restrict_to_window = r.b(c, "Mouse restrict to window") == Some(true);
         }
     }
     // Slot-0 Language Card on the //e is built in
@@ -576,5 +579,24 @@ mod tests {
                 interface: "eth9".into()
             }
         );
+    }
+
+    #[test]
+    fn mouse_options_reach_the_mouse_card() {
+        for on in [false, true] {
+            let v = u8::from(on);
+            let s = import_ini(&format!(
+                "[Configuration]\nMouse crosshair={v}\nMouse restrict to window={v}\n\
+                 [Configuration\\Slot 4]\nCard type={}\n",
+                CardType::MouseInterface.value()
+            ));
+            assert_eq!(
+                s.slots.0[4],
+                SlotCardSpec::MouseInterface {
+                    show_crosshair: on,
+                    restrict_to_window: on,
+                }
+            );
+        }
     }
 }

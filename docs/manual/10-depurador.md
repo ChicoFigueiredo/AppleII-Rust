@@ -4,7 +4,7 @@ O depurador é um porte do depurador do AppleWin (`Debugger/*.cpp`): console de 
 
 ## Entrando e saindo
 
-- **F7** (botão Depurar) entra no depurador e **F7** de novo sai. Se houver breakpoints, o programa sai em modo de "passo a passo" (`stepping`).
+- **F7** (botão Depurar) entra no depurador e **F7** de novo sai. Se houver breakpoints, o programa sai em modo de "passo a passo" (`stepping`): a tela, o teclado e o mouse voltam para o Apple II, a tecla **Depurar** continua acesa, e o depurador reaparece quando um breakpoint para a máquina.
 - Dentro do depurador, o teclado vai para o console. A emulação fica parada.
 - **Ctrl+F11** executa uma instrução.
 - Outras formas de sair, que continuam em modo passo a passo:
@@ -68,6 +68,10 @@ Os valores são hexadecimais. O avaliador aceita registradores (`A`, `X`, `Y`, `
 
 Exemplo: `R PC FA62` põe o contador de programa em $FA62; `G C600 D000,3000` roda em passo a passo até PC = $C600 ou até o PC sair da faixa $D000-$FFFF.
 
+## Voltar no tempo
+
+Enquanto o depurador está em uso, o programa grava o que a Máquina faz e você pode voltar. Os comandos são **extensões do AppleII-Rust** (o AppleWin não os tem): `STEPBACK [n]` e `REWIND [n]` voltam `n` instruções (1 se omitido) e `REPLAY` reexecuta até o ponto mais novo. Por exemplo, `BPMW 400`, `G` e, quando parar, `REWIND 100` (256 instruções: os números são hexadecimais). O alcance é "desde que você abriu o depurador". Detalhes e limites no [capítulo 16](16-depuracao-temporal.md).
+
 ## Disassembler e mini-assembler
 
 `U endereço` desmonta. `A [endereço]` entra no mini-assembler; as linhas seguintes são instruções. `Z` e `X` marcam bytes como dados ou código (`B` lista os intervalos de dados). `DB`, `DW`, `ASC`, `DF` e `DA` definem dados (bytes, palavras, texto, números de ponto flutuante do Applesoft, endereços). O assembler conhece o conjunto 65C02 quando a CPU é um 65C02.
@@ -81,7 +85,7 @@ Os breakpoints podem ser desativados e reativados sem perder a definição.
 | `BPX endereço[,len]` (ou `BP`) | Para quando o PC está na faixa |
 | `BPR registrador [op] valor` | Para quando um registrador satisfaz a comparação |
 | `BPA endereço[,len]` | Breakpoint "inteligente": em `$C0xx`, de I/O; fora dali, de PC e de memória |
-| `BPM endereço[,len]` | Para em qualquer acesso (leitura ou escrita) da CPU à memória; o DMA do disco rígido não conta |
+| `BPM endereço[,len]` | Para em qualquer acesso (leitura ou escrita) à memória, da CPU ou do DMA do disco rígido |
 | `BPMR`, `BPMW` | Apenas leituras, apenas escritas |
 | `BPIO $C0xx` | Acesso a um endereço de I/O |
 | `BPV linha[,len]` | Posição vertical do scanner de vídeo (desativa-se ao acertar) |
@@ -91,6 +95,8 @@ Os breakpoints podem ser desativados e reativados sem perder a definição.
 | `BRK [0\|1\|2\|3\|all] [on\|off]` | Para em BRK ou opcodes inválidos |
 | `BRKOP opcode` | Para num opcode |
 | `BRKINT [on\|off]` | Para logo depois de uma interrupção |
+
+No DMA do disco rígido, a leitura de um bloco grava na memória (`BPM` e `BPMW`) e a gravação de um bloco lê da memória (`BPM` e `BPMR`). Só os breakpoints com `=` (um endereço ou uma faixa) valem. A parada vem depois da instrução que disparou a transferência, com uma linha por trecho atingido, dividido por página de 256 bytes (até três por bloco): `HDD DMA to memory $2000-20FF` ou `HDD DMA from memory ...`. Se o trecho atingido for o último, o disco não fica ocupado depois da transferência, como no AppleWin. Uma transferência que caia em I/O (ou, na leitura, em ROM) para sempre que o depurador está acompanhando a execução, mesmo sem breakpoint naquele endereço: `HDD DMA to I/O memory or ROM at $C000` ou `HDD DMA from I/O memory at $C000`.
 
 Operadores de comparação: `=` (igual), `!` (diferente), `<`, `>`, `<=` e `>=`. Registradores: `A`, `X`, `Y`, `PC`, `S` e `P`.
 

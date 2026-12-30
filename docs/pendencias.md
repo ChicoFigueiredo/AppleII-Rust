@@ -1,6 +1,6 @@
 # Pendências
 
-Estado em 29/12/2026, na `main`, depois da 0.3.0-alpha.1 (marco de desenvolvimento, sem pacotes publicados) e do que está em "Não lançado" no [CHANGELOG](../CHANGELOG.md). Os números de conformidade abaixo são os da medição descrita no [relatório final](conformance/relatorio-final.md). As diferenças em relação ao AppleWin que o usuário percebe estão em [manual/12-diferencas-em-relacao-ao-applewin.md](manual/12-diferencas-em-relacao-ao-applewin.md). A lista completa de FAIL, BLOCKED e UNVERIFIED, com a causa de cada um, está em [conformance/gaps-and-known-limitations.md](conformance/gaps-and-known-limitations.md); o panorama, em [conformance/relatorio-final.md](conformance/relatorio-final.md). Aqui ficam só as pendências técnicas.
+Estado em 30/12/2026, na 0.3.0-alpha.2 (pré-lançamento com pacote só para Linux; ver o [CHANGELOG](../CHANGELOG.md)). Os números de conformidade abaixo são os da medição descrita no [relatório final](conformance/relatorio-final.md). As diferenças em relação ao AppleWin que o usuário percebe estão em [manual/12-diferencas-em-relacao-ao-applewin.md](manual/12-diferencas-em-relacao-ao-applewin.md). A lista completa de FAIL, BLOCKED e UNVERIFIED, com a causa de cada um, está em [conformance/gaps-and-known-limitations.md](conformance/gaps-and-known-limitations.md); o panorama, em [conformance/relatorio-final.md](conformance/relatorio-final.md). Aqui ficam só as pendências técnicas.
 
 ## Defeitos conhecidos (FAIL)
 
@@ -13,7 +13,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 ## Não executado (BLOCKED)
 
-- Janela com a interface nova (0.3.0-alpha.1 em diante, inclusive a tela Máquinas): conferida num Windows 11 em VM em 29/12/2026 ([relatório](conformance/platform/relatorio-plataformas.md)); falta o macOS.
+- Janela com a interface nova (0.3.0-alpha.1 em diante, inclusive a tela Máquinas): conferida num Windows 11 em VM em 29/12/2026 ([relatório](conformance/platform/relatorio-plataformas.md)); as correções da 0.3.0-alpha.2 (captura do mouse, discos grandes, voltar no tempo) foram conferidas em janela só no Linux. Falta o macOS.
 - Som no Windows: na VM, o contador "falhas de áudio" foi de 2 a 27 em cerca de 5 minutos (cortes curtos, não contínuos); na segunda passada, com o MS-DOS, marcou 1 em cerca de 3 minutos. Falta saber se acontece num PC físico e ouvir o som.
 - macOS: tudo. Windows: DPI por monitor, áudio, gamepad, SmartScreen e GPU real (a suíte, o console e o pacote passaram numa VM Windows 11 em 28/12/2026). Roteiros em [conformance/manual-tests/plataformas.md](conformance/manual-tests/plataformas.md).
 - Hardware físico: gamepad, captura de mouse, som audível, serial real, pcap/Npcap, impressora, teclado regional. Roteiros em [conformance/manual-tests/](conformance/manual-tests/).
@@ -38,10 +38,6 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 - #116: Módulos de Carta. Falta o CA-05, medir o desempenho com a máquina ociosa (o cenário `cpu` oscilou de -10% a 0% com a máquina carregada). O épico #113 continua aberto.
 - Idiomas (#134, continuação da #125): o manual da Ajuda já tem versão em inglês (`docs/manual/en/`). Faltam os avisos do spool da impressora e o título automático dos Trabalhos, os detalhes de erro que vêm dos outros crates, o Tipo de vídeo na barra de estado e a conferência do PDF com folha de rosto em inglês.
-- Carta de mouse: "Show crosshairs in window's frame" e "Restrict mouse to Apple window" aparecem nas opções e são gravadas, mas nenhum código as usa.
-- Depuração temporal (`apple2-rewind`): a biblioteca passa nos testes dela, mas o programa não a usa; `REWIND`, `STEPBACK` e `REPLAY` não funcionam no depurador (F7).
-- `--help`: a linha de `-conf` só fala de INI (aceita também TOML e `.reg`) e faltam as opções próprias deste programa (`--headless-frames`, `--dump-screen`, `--type` e outras).
-- "Create new disk" do menu do drive: os tamanhos de 800 KB, 5 MB e 32 MB são criados e depois enviados ao drive de disquete, que não os aceita (visto no código, não executado). O certo é ligá-los como disco rígido.
 
 ## Cartas e emulação
 

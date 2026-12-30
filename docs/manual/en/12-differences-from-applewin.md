@@ -1,6 +1,6 @@
 # Differences from AppleWin
 
-The goal of the project is parity with the current AppleWin on all three platforms. This page is the honest list of what is still missing or different. It describes the state of this code in 0.3.0-alpha.1 and in the unreleased changes listed in the [CHANGELOG](../../../CHANGELOG.md) (in Portuguese). 0.3.0-alpha.1 is a development milestone, with no published packages. The numbers and the evidence are in the `docs/conformance` folder of the repository (see `relatorio-final.md` and `gaps-and-known-limitations.md`, both in Portuguese); here is what matters to people who use the program.
+The goal of the project is parity with the current AppleWin on all three platforms. This page is the honest list of what is still missing or different. It describes version 0.3.0-alpha.2, a pre-release with a package for Linux only; what is new is in the [CHANGELOG](../../../CHANGELOG.md) (in Portuguese). The numbers and the evidence are in the `docs/conformance` folder of the repository (see `relatorio-final.md` and `gaps-and-known-limitations.md`, both in Portuguese); here is what matters to people who use the program.
 
 ## What was measured against AppleWin
 
@@ -83,7 +83,7 @@ Limitations: the ThunderClock Plus exists in the library, but there is no way to
 ## Debugger
 
 - The keyboard shortcuts of the AppleWin debugger (arrows, Tab, Space to step, Shift+Space to step out of a subroutine, Ctrl+Space to step over, Ctrl+digits as bookmarks, mouse wheel, Home/End, Page Up/Down) exist. Ctrl+F11 as a step is an extension. The paging of long console output (`...press SPACE continue, ESC skip...`) was not ported: the console can be scrolled.
-- The command names and syntax are AppleWin's. `ME` (memory editor) is not implemented in AppleWin either. In this program, memory breakpoints do not see hard disk DMA, `TL` acts like `T`, and `CODE1`, `DATA1`, `SOURCE1`, `SOURCE2`, `BPEDIT` and `SYNC` are accepted with no effect (see "Debugger").
+- The command names and syntax are AppleWin's. `ME` (memory editor) is not implemented in AppleWin either. In this program, `TL` acts like `T`, and `CODE1`, `DATA1`, `SOURCE1`, `SOURCE2`, `BPEDIT` and `SYNC` are accepted with no effect (see "Debugger").
 
 ## Files and settings
 

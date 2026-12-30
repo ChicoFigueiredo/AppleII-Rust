@@ -116,6 +116,11 @@ impl Unit {
     }
 }
 
+/// Bytes of a DMA from `addr` up to the end of its page, at most `remaining`.
+fn page_chunk(addr: u16, remaining: usize) -> usize {
+    (0x100 - usize::from(addr & 0xFF)).min(remaining)
+}
+
 pub struct HardDiskCard {
     slot: u8,
     firmware: [u8; SLOT_ROM_SIZE],
@@ -425,6 +430,8 @@ impl HardDiskCard {
                     .as_ref()
                     .map_or(0, DiskImage::image_size) as u64;
         let mut done = false;
+        // A DMA breakpoint on the last chunk skips the busy time (Harddisk.cpp:784).
+        let mut hit = false;
         if ok {
             let u = &mut self.units[idx];
             let mut buf = [0u8; HD_BLOCK_SIZE];
@@ -434,19 +441,31 @@ impl HardDiskCard {
             {
                 u.buf = buf;
                 u.buf_ptr = 0;
-                // The MMU may map reads and writes to different memory: DMA writes as the CPU would.
+                // The MMU may map reads and writes to different memory: DMA writes as the CPU
+                // would, one page at a time.
                 done = true;
-                for (i, b) in buf.iter().enumerate() {
-                    if !ctx.dma_write(mem.wrapping_add(i as u16), *b) {
+                let (mut dst, mut rest) = (mem, &buf[..]);
+                while !rest.is_empty() {
+                    if !ctx.dma_writable(dst) {
+                        ctx.dma_refused(dst, true);
                         done = false;
                         break;
                     }
+                    let (chunk, next) = rest.split_at(page_chunk(dst, rest.len()));
+                    hit = ctx.dma_chunk(dst, chunk.len() as u16, true);
+                    for b in chunk {
+                        ctx.dma_write(dst, *b);
+                        dst = dst.wrapping_add(1);
+                    }
+                    rest = next;
                 }
             }
         }
         if done {
             self.unit_mut(idx).error = DEVICE_OK;
-            self.not_busy_cycle = now.wrapping_add(CYCLES_FOR_DMA_RW_BLOCK);
+            if !hit {
+                self.not_busy_cycle = now.wrapping_add(CYCLES_FOR_DMA_RW_BLOCK);
+            }
         } else {
             self.unit_mut(idx).error = DEVICE_IO_ERROR;
         }
@@ -484,14 +503,26 @@ impl HardDiskCard {
         }
         // Trap accesses that overlap I/O memory (GH#1007): the 512 bytes must not touch $C000-$CFFF.
         let end = mem as u32 + HD_BLOCK_SIZE as u32 - 1;
-        if (mem < 0xC000 && end >= 0xC000) || (mem >> 12) == 0xC {
-            ok = false;
-        }
         let mut buf = [0u8; HD_BLOCK_SIZE];
-        if ok {
-            for (i, b) in buf.iter_mut().enumerate() {
-                *b = ctx.dma_read(mem.wrapping_add(i as u16));
+        let mut hit = false;
+        if (mem < 0xC000 && end >= 0xC000) || (mem >> 12) == 0xC {
+            let at = if (mem >> 12) == 0xC { mem } else { 0xC000 };
+            ctx.dma_refused(at, false);
+            ok = false;
+        } else {
+            let (mut src, mut rest) = (mem, &mut buf[..]);
+            while !rest.is_empty() {
+                let len = page_chunk(src, rest.len());
+                let (chunk, next) = rest.split_at_mut(len);
+                hit = ctx.dma_chunk(src, len as u16, false);
+                for b in chunk {
+                    *b = ctx.dma_read(src);
+                    src = src.wrapping_add(1);
+                }
+                rest = next;
             }
+        }
+        if ok {
             ok = self.units[idx]
                 .image
                 .as_mut()
@@ -500,7 +531,9 @@ impl HardDiskCard {
         }
         if ok {
             self.units[idx].error = DEVICE_OK;
-            self.not_busy_cycle = now.wrapping_add(CYCLES_FOR_DMA_RW_BLOCK);
+            if !hit {
+                self.not_busy_cycle = now.wrapping_add(CYCLES_FOR_DMA_RW_BLOCK);
+            }
         } else {
             self.units[idx].error = DEVICE_IO_ERROR;
         }
@@ -605,6 +638,7 @@ impl HardDiskCard {
         let end_page = (mem.wrapping_add(status.len() as u16) >> 8) as u8;
         loop {
             if !ctx.dma_writable((page as u16) << 8) {
+                ctx.dma_refused((page as u16) << 8, true);
                 return BADCTL;
             }
             if page == end_page {

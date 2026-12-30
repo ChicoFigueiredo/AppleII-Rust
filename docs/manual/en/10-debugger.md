@@ -4,7 +4,7 @@ The debugger is a port of the AppleWin debugger (`Debugger/*.cpp`): command cons
 
 ## Entering and leaving
 
-- **F7** (the Debug button) enters the debugger, and **F7** again leaves it. If there are breakpoints, the program leaves in single-step mode (`stepping`).
+- **F7** (the Debug button) enters the debugger, and **F7** again leaves it. If there are breakpoints, the program leaves in single-step mode (`stepping`): the screen, the keyboard and the mouse go back to the Apple II, the **Debug** key stays lit, and the debugger comes back when a breakpoint stops the machine.
 - Inside the debugger, the keyboard goes to the console. Emulation stops.
 - **Ctrl+F11** runs one instruction.
 - Other ways out, which stay in stepping mode:
@@ -68,6 +68,10 @@ Values are hexadecimal. The evaluator accepts registers (`A`, `X`, `Y`, `PC`, `S
 
 Example: `R PC FA62` sets the program counter to $FA62; `G C600 D000,3000` runs in stepping mode until PC = $C600 or until the PC leaves the range $D000-$FFFF.
 
+## Going back in time
+
+While the debugger is in use, the program records what the machine does and you can go back. The commands are **AppleII-Rust extensions** (AppleWin does not have them): `STEPBACK [n]` and `REWIND [n]` go back `n` instructions (1 if omitted) and `REPLAY` runs again up to the newest point. For example, `BPMW 400`, `G` and, when it stops, `REWIND 100` (256 instructions: numbers are hexadecimal). The reach is "since you opened the debugger". Details and limits in [chapter 16](16-time-travel-debugging.md).
+
 ## Disassembler and mini-assembler
 
 `U address` disassembles. `A [address]` enters the mini-assembler; the following lines are instructions. `Z` and `X` mark bytes as data or code (`B` lists the data ranges). `DB`, `DW`, `ASC`, `DF` and `DA` define data (bytes, words, text, Applesoft floating point numbers, addresses). The assembler knows the 65C02 set when the CPU is a 65C02.
@@ -81,7 +85,7 @@ Breakpoints can be disabled and enabled again without losing their definition.
 | `BPX address[,len]` (or `BP`) | Stops when the PC is in the range |
 | `BPR register [op] value` | Stops when a register satisfies the comparison |
 | `BPA address[,len]` | "Smart" breakpoint: on `$C0xx`, an I/O one; elsewhere, PC and memory |
-| `BPM address[,len]` | Stops on any CPU access (read or write) to memory; hard disk DMA does not count |
+| `BPM address[,len]` | Stops on any access (read or write) to memory, by the CPU or by hard disk DMA |
 | `BPMR`, `BPMW` | Reads only, writes only |
 | `BPIO $C0xx` | Access to an I/O address |
 | `BPV line[,len]` | Vertical position of the video scanner (disables itself when hit) |
@@ -91,6 +95,8 @@ Breakpoints can be disabled and enabled again without losing their definition.
 | `BRK [0\|1\|2\|3\|all] [on\|off]` | Stops on BRK or invalid opcodes |
 | `BRKOP opcode` | Stops on an opcode |
 | `BRKINT [on\|off]` | Stops right after an interrupt |
+
+For hard disk DMA, reading a block writes to memory (`BPM` and `BPMW`) and writing a block reads from memory (`BPM` and `BPMR`). Only `=` breakpoints (an address or a range) count. The stop comes after the instruction that started the transfer, with one line per chunk hit, split at 256-byte pages (up to three per block): `HDD DMA to memory $2000-20FF` or `HDD DMA from memory ...`. If the chunk hit is the last one, the disk is not busy after the transfer, as in AppleWin. A transfer that falls on I/O (or, when reading, on ROM) always stops while the debugger is following execution, even with no breakpoint at that address: `HDD DMA to I/O memory or ROM at $C000` or `HDD DMA from I/O memory at $C000`.
 
 Comparison operators: `=` (equal), `!` (different), `<`, `>`, `<=` and `>=`. Registers: `A`, `X`, `Y`, `PC`, `S` and `P`.
 
