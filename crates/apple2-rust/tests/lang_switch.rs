@@ -142,6 +142,10 @@ fn windows_keep_their_state_across_a_change_of_language() {
     m.settle(&mut host);
     assert!(m.help.open);
     assert_eq!(place(&host, "Manual do AppleII-Rust").y, title.y);
+    assert_eq!(m.help.docs()[3].title, "Teclado e atalhos");
+    lang::isolate_thread(Lang::En);
+    assert_eq!(m.help.docs()[3].title, "Keyboard and shortcuts");
+    lang::isolate_thread(Lang::Pt);
     m.help.toggle();
 
     // the page of Configuration stays

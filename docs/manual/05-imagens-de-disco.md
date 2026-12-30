@@ -36,8 +36,8 @@ Os discos protegidos contra cópia que usam trilhas especiais só funcionam como
 ## Carregando imagens
 
 - **F3** (drive 1) e **F4** (drive 2) abrem o seletor de arquivos. Enquanto o seletor está aberto a emulação fica em pausa, para o som não gaguejar.
-- O menu do drive (botão direito sobre o botão, ou **Ctrl+F3** e **Ctrl+F4**) permite inserir uma imagem, inserir como **somente leitura** ("Insert disk image (read only)...": o disco entra com a proteção de gravação ligada, como a caixa "Open as Read Only" do AppleWin), ejetar, proteger contra gravação e trocar os drives.
-- **Arrastar e soltar** um arquivo de disco sobre a janela, como no AppleWin: solto sobre o botão do drive 2, vai para o drive 2; em qualquer outro lugar, para o drive 1. A Máquina reinicia (como se o botão Run fosse apertado) se o disco foi aceito, **exceto** quando o arquivo foi solto sobre o botão do drive 1. Um arquivo que não é disco só mostra o erro. Arquivos `.aws.yaml` carregam o save-state.
+- O menu do drive (botão direito sobre o botão, ou **Ctrl+F3** e **Ctrl+F4**) permite inserir uma imagem, inserir como **somente leitura** ("Inserir imagem (somente leitura)...": o disco entra com a proteção de gravação ligada, como a caixa "Open as Read Only" do AppleWin), ejetar, proteger contra gravação e trocar os drives.
+- **Arrastar e soltar** um arquivo de disco sobre a janela, como no AppleWin: solto sobre o botão do drive 2, vai para o drive 2; em qualquer outro lugar, para o drive 1. A Máquina reinicia (como se o botão Executar fosse apertado) se o disco foi aceito, **exceto** quando o arquivo foi solto sobre o botão do drive 1. Um arquivo que não é disco só mostra o erro. Arquivos `.star` e `.aws.yaml` carregam o save-state.
 - Na linha de comando: `-d1 arquivo.dsk -d2 outro.dsk` ou, para outros slots, `-s5d1 arquivo.dsk`. Um nome sem opção (como `apple2-rust jogo.dsk`) também insere o disco no drive 1.
 - **F5** troca os discos dos drives 1 e 2. Não faça isso durante um acesso ao disco: o programa do Apple pode travar e a imagem pode ser corrompida.
 
@@ -49,12 +49,12 @@ O que vale na hora e o que pede reinício segue o AppleWin (`ApplyConfigAfterClo
 |---|---|
 | Imagem de um Disk II (F3/F4, menu do drive, arrastar, página Slots) | Na hora, a Máquina continua rodando |
 | Ejetar, proteção contra gravação, trocar drives | Na hora |
-| Imagem de uma unidade de disco rígido de um controlador já no slot (menu do drive, seção "Hard disks") | Na hora (as unidades são ligadas e desligadas a quente) |
+| Imagem de uma unidade de disco rígido de um controlador já no slot (menu do drive, seção "Discos rígidos") | Na hora (as unidades são ligadas e desligadas a quente) |
 | Vídeo, entrada, som, velocidade, preferências, opções de mouse | Na hora |
 | Impressora virtual: modelo, papel, fita, cor, tabela, país e abrir a janela | Na hora, a partir do próximo Trabalho |
 | Modelo, CPU, taxa de atualização, uma Carta num slot, opções que montam a Carta (soquetes do Mockingboard, porta do SSC, Uthernet, tamanho da RamWorks, destino, Transporte e prazos da impressora, firmware) | Reinício |
 
-O reinício nunca é silencioso: a janela de configuração mostra a lista do que mudou e avisa "Restarting the emulator will reset the state of the emulated machine, causing you to lose any unsaved work". **Cancel** deixa a Máquina como estava. Só F2 e Ctrl+F2 reiniciam por ação direta sua.
+O reinício nunca é silencioso: a janela de configuração mostra a lista do que mudou e avisa "Reiniciar apaga o estado da máquina emulada, e o que não foi salvo se perde.". **Cancelar** deixa a Máquina como estava. Só F2 e Ctrl+F2 reiniciam por ação direta sua.
 
 A linha de status mostra, por drive, a trilha e o setor (`Drive 1: T 5 S11 jogo.dsk`). Como no AppleWin, o setor não vem do hardware: é o que a RWTS do DOS 3.3 ou do ProDOS diz estar lendo para aquele slot, e aparece como `S??` quando o sistema não é um deles (ou fala de outro slot).
 
@@ -64,9 +64,15 @@ Um disco WOZ que se identifica como de 13 setores (DOS 3.2) faz a Carta Disk II 
 
 ## Criando imagens
 
-A biblioteca de armazenamento sabe criar os mesmos tipos de imagem do AppleWin: um disquete padrão de 140 KB, 35 trilhas e 16 setores por trilha, vazio e sem boot (extensões `.dsk`, `.do`, `.nib` e `.woz`; sem extensão vale `.dsk`), e discos já formatados com DOS 3.3 ou ProDOS. Um disco ProDOS novo recebe `PRODOS`, `BASIC.SYSTEM`, `QUIT.SYSTEM` e `BITSY.BOOT`.
+No menu do drive, **Criar disco novo...** cria uma imagem, pede o nome do arquivo e, com **Criar e inserir**, a coloca no drive. Os tipos são:
 
-Nesta versão o seletor de arquivos da interface só abre imagens que já existem, e os itens "New ProDOS" e "New DOS 3.3" do menu de drive do AppleWin ainda não estão na interface. Veja "Diferenças em relação ao AppleWin". Se você passar na linha de comando o nome de uma imagem vazia ou inexistente, o comportamento é o da biblioteca: uma imagem em branco do tipo que a extensão indica.
+- **Disco de dados vazio**: vazio e sem boot, arquivo `.dsk`.
+- **Disco de sistema DOS 3.3**: arquivo `.dsk`, só em 140 KB.
+- **Disco ProDOS**: arquivo `.po`, com o volume `BLANK`. Os arquivos `PRODOS`, `BASIC.SYSTEM`, `QUIT.SYSTEM` e `BITSY.BOOT` só são copiados se você os marcar em **Configuração** > **Avançado** > **Novas imagens de disco**; de fábrica estão desmarcados.
+
+O disco vazio e o ProDOS também oferecem 800 KB, 5 MB e 32 MB. Esses tamanhos não cabem num drive de disquete: o arquivo é criado, e você o liga como disco rígido na seção **Discos rígidos** do mesmo menu.
+
+Um arquivo vazio (zero bytes) com a extensão `.dsk`, `.do`, `.nib` ou `.woz`, passado na linha de comando, vira uma imagem em branco desse tipo. Um nome que não existe não é criado.
 
 **Formatar de dentro do Apple.** O jeito clássico continua valendo: dê boot num disco mestre do DOS 3.3, troque para um disco vazio, escreva um programa de boot, por exemplo `10 PRINT CHR$(4);"CATALOG"`, e digite `INIT HELLO`. Isso grava o DOS 3.3 nas três primeiras trilhas e torna o disco bootável.
 
@@ -82,15 +88,15 @@ O controlador de disco rígido (HDC) vai tipicamente no slot 7, e cada Carta ace
 
 - O Apple tenta dar boot pelo slot 7 primeiro. Sem imagens ligadas ao HDC, tenta o slot 6. Para dar boot num disquete com o HDC ativo, segure Open Apple (//e) ou Shift (][ e ][+) durante o reset, ou digite `PR#6`.
 - Firmware padrão: ][, ][+ e //e original usam o modo bloco do ProDOS (até 4 unidades); //e Enhanced usa SmartPort (até 8 unidades). As opções `-s7 hdc-sp`, `hdc-bm2` e `hdc-bm4` forçam SmartPort e modo bloco com 2 ou 4 unidades; `-hdc-firmware-v1` e `-hdc-firmware-v2` escolhem a versão do firmware.
-- `-harddisknumblocks N` define o tamanho (em blocos de 512 bytes) das imagens criadas pelo HDC.
+- `-harddisknumblocks N` define o número de blocos (de 512 bytes) que o HDC informa ao ProDOS.
 - Não remova a Carta nem o disco enquanto o Apple grava.
 - O Copy ][+ 7.1 trava ao calcular blocos livres; isso é um erro do próprio programa, corrigido nas versões seguintes.
 
 ### Disco base do MS-DOS
 
-O programa traz um disco rígido base livre do MS-DOS para a [AD8088](06-cartas-por-slot.md#alf-ad8088). Na tela Máquinas, uma máquina com essa Carta e o disco rígido 1 vazio mostra o botão **Insert the MS-DOS disk** (**Colocar o disco do MS-DOS**). A máquina precisa da controladora de disco rígido (slot 7); sem ela, o botão fica apagado e diz o que falta. Um disco que você já colocou nunca é trocado.
+O programa traz um disco rígido base livre do MS-DOS para a [AD8088](06-cartas-por-slot.md#alf-ad8088). Na tela Máquinas, uma máquina com essa Carta e o disco rígido 1 vazio mostra o botão **Colocar o disco do MS-DOS**. A máquina precisa da controladora de disco rígido (slot 7); sem ela, o botão fica apagado e diz o que falta. Um disco que você já colocou nunca é trocado.
 
-Você trabalha numa cópia, o arquivo `msdos/MS-DOS.hdv` da pasta de dados do programa (no Linux, `~/.local/share/apple2-rust/`); com `-conf arquivo.toml`, ao lado desse arquivo. A cópia é criada quando a máquina é gravada (**Save**, **Use this machine** ou **Duplicate**), e **Cancel** não cria nada. Se o arquivo já existe, ele é usado como está e nunca é sobrescrito: é nele que ficam os seus arquivos. Para recomeçar do disco original, feche o programa e mude o nome do arquivo (ou apague-o): a cópia é feita de novo quando a máquina abrir.
+Você trabalha numa cópia, o arquivo `msdos/MS-DOS.hdv` da pasta de dados do programa (no Linux, `~/.local/share/apple2-rust/`); com `-conf arquivo.toml`, ao lado desse arquivo. A cópia é criada quando a máquina é gravada (**Salvar**, **Usar esta máquina** ou **Duplicar**), e **Cancelar** não cria nada. Se o arquivo já existe, ele é usado como está e nunca é sobrescrito: é nele que ficam os seus arquivos. Para recomeçar do disco original, feche o programa e mude o nome do arquivo (ou apague-o): a cópia é feita de novo quando a máquina abrir.
 
 ## Opções avançadas de formatação
 

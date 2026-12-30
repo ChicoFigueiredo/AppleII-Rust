@@ -9,11 +9,15 @@
 - **Disco base de MS-DOS 2.0 e impressora no DOS** (#137): `assets/msdos/msdos-base.hdv.gz` dá a partida direto em `C>` só com material MIT e um carregador próprio; `PRN`, `LPT1`, Ctrl-P e a INT 17h imprimem na impressora virtual com 8 bits (PC437), e o `PRINT` imprime em segundo plano ([docs/cartas/ad8088.md](docs/cartas/ad8088.md#disco-base)).
 - **MS-DOS 2.0 na AD8088**: o port "Reboot Camp '83" (terceiros, montado localmente) sobe até `C>` e roda programas; como obter e abrir em [docs/cartas/ad8088.md](docs/cartas/ad8088.md).
 - **Disco base do MS-DOS no programa** (#138): na tela Máquinas, a máquina com a AD8088 e o disco rígido 1 vazio oferece **Colocar o disco do MS-DOS** / **Insert the MS-DOS disk**. O programa trabalha numa cópia em `msdos/MS-DOS.hdv` na pasta de dados, criada ao gravar a máquina e nunca sobrescrita.
+- **Manual em inglês** (#134): a Ajuda (F1) abre no idioma da interface, com os mesmos 18 capítulos em [docs/manual/en](docs/manual/en/00-index.md), e o manual ilustrado da impressora também tem versão em inglês. O português foi revisto contra o código.
+- **`instalar.sh`**: compila e instala o programa no Linux, sem `sudo`, com ícone no menu e na área de trabalho; atualiza (`--atualizar`), instala um pacote pronto (`--pacote`) e desinstala (`--remover`).
+- README em inglês ([README.en.md](README.en.md)), e o README reescrito.
 
 ### Mudado
 - O que vem da linha de comando sobre o hardware (Cartas, discos, Modelo, 50/60 Hz) deixa de ser gravado no `settings.toml`: vale só para aquela execução.
 
 ### Corrigido
+- `install.sh` do pacote Linux não sobrescreve mais, ao atualizar, um disco de exemplo em que o usuário gravou.
 - Em compilação de depuração, o contador de ciclos estourava perto do limite de 64 bits (`extreme_counters_survive`); agora dá a volta, como na compilação de release (#124). Essa compilação passou a usar otimização leve, porque sem ela o emulador mal chegava a 1 MHz.
 - `-sN <carta>` apagava as opções salvas quando o slot já tinha aquela Carta (impressora, memória da AD8088, discos do Disk II) (#127).
 

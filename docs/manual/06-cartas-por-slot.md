@@ -1,6 +1,6 @@
 # Cartas por slot
 
-O Apple II tem sete Slots de expansão (1 a 7), o Slot 0 do ][ e do ][+ (para a Language Card) e, no //e, o Slot AUX. Cada Slot recebe uma Carta. Na linha de comando, `-sN nome` coloca uma Carta no slot N; na configuração, a aba de slots faz o mesmo. A tela **Machines** / **Máquinas** (primeira tecla da barra) mostra a placa-mãe com as Cartas nos slots, e dali também se coloca, troca ou tira uma Carta.
+O Apple II tem sete Slots de expansão (1 a 7), o Slot 0 do ][ e do ][+ (para a Language Card) e, no //e, o Slot AUX. Cada Slot recebe uma Carta. Na linha de comando, `-sN nome` coloca uma Carta no slot N; na configuração, a aba de slots faz o mesmo. A tela **Máquinas** (primeira tecla da barra) mostra a placa-mãe com as Cartas nos slots, e dali também se coloca, troca ou tira uma Carta.
 
 ## Onde cada Carta pode ficar
 
@@ -15,7 +15,7 @@ O Apple II tem sete Slots de expansão (1 a 7), o Slot 0 do ][ e do ][+ (para a 
 | Impressora paralela | `parallel` | 1 |
 | Super Serial Card | `ssc` | 1 |
 | Mouse | veja a configuração | 1 |
-| Saturn 128K | `saturn` | várias |
+| Saturn 128K | `saturn`, `saturn128` | várias |
 | Mockingboard C | veja a configuração | várias |
 | Phasor | veja a configuração | várias |
 | MegaAudio | `megaaudio` | várias |
@@ -44,7 +44,7 @@ Normalmente no slot 7. Até 8 unidades por Carta, em arquivos `.hdv`, `.po` ou `
 
 ## Impressora paralela
 
-Normalmente no slot 1. Tudo que o Apple imprime vai para um arquivo de texto (o nome é configurável); com `-use-real-printer` também é possível enviar para uma impressora real. Opções da Carta: o arquivo de saída, a conversão de codificação para clones (por exemplo MIK do Pravets 8 para ASCII), o filtro de caracteres não imprimíveis, o modo de acrescentar ao arquivo anterior e o tempo ocioso (10 segundos por padrão) após o qual o arquivo é fechado. A [impressora virtual](17-impressora-virtual.md) tem o próprio tempo ocioso (120 segundos por padrão) e o próprio Perfil: Epson LX-310 ou Epson JX-80 (colorida). Ao imprimir imagens numa impressora real você pode gastar dezenas de páginas; desligue o filtro e a conversão nesse caso.
+Normalmente no slot 1. Tudo que o Apple imprime vai para um arquivo de texto (o nome é configurável); com `-use-real-printer` também é possível enviar para uma impressora real (só no Windows). Opções da Carta: o arquivo de saída, a conversão de codificação para clones (por exemplo MIK do Pravets 8 para ASCII), o filtro de caracteres não imprimíveis, o modo de acrescentar ao arquivo anterior e o tempo ocioso (10 segundos por padrão) após o qual o arquivo é fechado. A [impressora virtual](17-impressora-virtual.md) tem o próprio tempo ocioso (120 segundos por padrão) e o próprio Perfil: Epson LX-310 ou Epson JX-80 (colorida). Ao imprimir imagens numa impressora real você pode gastar dezenas de páginas; desligue o filtro e a conversão nesse caso.
 
 ## Mouse (AppleMouse)
 
@@ -85,7 +85,7 @@ Na linha de comando: `-sN z80` ou `-sN softcard`.
 
 ## Cartas com processador próprio
 
-A SoftCard pede o barramento e para o 6502 enquanto o Z80 trabalha. As três Cartas abaixo têm uma **CPU autônoma**: o processador delas trabalha junto com o 6502. O AppleWin não tem nenhuma das três. Cada uma entra em qualquer slot de 1 a 7, uma de cada por Máquina. O programa não traz os discos de sistema delas.
+A SoftCard pede o barramento e para o 6502 enquanto o Z80 trabalha. As três Cartas abaixo têm uma **CPU autônoma**: o processador delas trabalha junto com o 6502. O AppleWin não tem nenhuma das três. Cada uma entra em qualquer slot de 1 a 7, uma de cada por Máquina. Dos sistemas delas, o programa só traz o disco base do MS-DOS, para a AD8088.
 
 As opções de cada uma se escolhem na configuração ou, na linha de comando, com `-sN-opt chave=valor`. As ROMs podem ser trocadas por um arquivo seu (`rom-<nome>`); se o arquivo for inválido, vale a ROM embutida.
 
@@ -106,14 +106,14 @@ Um coprocessador 8088 que roda o CP/M-86, o MS-DOS e os programas da ALF (por ex
 A PROM embutida é própria do projeto, **não é a original da ALF**, e pode ser trocada por um arquivo de 2 KB ou 4 KB (`rom-prom`).
 
 - **CP/M-86:** sobe até `C>`.
-- **MS-DOS 2.0:** é o port de terceiros "Reboot Camp '83". O programa traz um disco base livre do MS-DOS: na tela Máquinas, numa máquina com a AD8088 e o disco rígido 1 vazio, use **Insert the MS-DOS disk** (**Colocar o disco do MS-DOS**; veja [Disco rígido](05-imagens-de-disco.md#disco-base-do-ms-dos)). Nesse disco o DOS imprime na [impressora virtual](17-impressora-virtual.md) (`PRN`, `LPT1`, Ctrl-P), com uma Carta de impressora paralela na máquina. A imagem maior, com jogos e programas de terceiros, você monta no seu computador; nela a impressora do DOS não imprime.
+- **MS-DOS 2.0:** é o port de terceiros "Reboot Camp '83". O programa traz um disco base livre do MS-DOS: na tela Máquinas, numa máquina com a AD8088 e o disco rígido 1 vazio, use **Colocar o disco do MS-DOS** (veja [Disco rígido](05-imagens-de-disco.md#disco-base-do-ms-dos)). Nesse disco o DOS imprime na [impressora virtual](17-impressora-virtual.md) (`PRN`, `LPT1`, Ctrl-P), com uma Carta de impressora paralela na máquina. A imagem maior, com jogos e programas de terceiros, você monta no seu computador; nela a impressora do DOS não imprime.
 
 Como montar e abrir o MS-DOS e o que foi verificado: [AD8088](../cartas/ad8088.md).
 
 ## Relógios
 
 - **No-Slot Clock** (Dallas DS1216 SmartWatch): fica sob um chip de ROM do Apple II. Por padrão existe, e não atrapalha quando não é usado; `-no-nsc` o remove. Precisa de um driver de software (DOS e ProDOS); o driver passa a emular uma Thunderclock. No //e, os drivers que funcionam dependem de onde o chip está: soquete "CD" ou "CF" (todos os drivers), "EF" (nenhum driver conhecido) e ROM do slot (NS.CLOCK.SYSTEM). No ][ e ][+, o soquete "F8" ainda não funciona com o ProDOS-8 2.5.0a8.
-- **Relógio de slot (ThunderClock Plus e o relógio ROM do TK3000)**: um calendário uPD1990AC com 2K de firmware. No AppleWin esta Carta é só um esqueleto; aqui há uma implementação nova baseada no firmware original.
+- **Relógio de slot (ThunderClock Plus e o relógio ROM do TK3000)**: um calendário uPD1990AC com 2K de firmware. No AppleWin esta Carta é só um esqueleto; aqui há uma implementação nova baseada no firmware original. Ainda não há como escolhê-la na configuração nem na linha de comando.
 - No ProDOS, a ordem de carga dos drivers importa: o NS.CLOCK.SYSTEM encadeia o próximo driver e deve ser o primeiro; o ZIP.SYSTEM não encadeia e deve ficar por último.
 
 ## Uthernet I e II
@@ -142,7 +142,7 @@ Normalmente nos slots 3, 4 ou 5. Permite dois controles de Super Nintendo com to
 
 Uma Carta auxiliar de testes do depurador (como no AppleWin). O código de teste escreve numa fila de 32 entradas os acertos de breakpoint esperados; a cada acerto informado pelo depurador, uma entrada é comparada e a Carta levanta uma IRQ se houver divergência. É útil só para quem desenvolve ou testa o próprio depurador.
 
-## Game I/O Connector: dongles
+## Porta de jogos: dongles
 
 O conector de jogos interno aceita quatro dongles de proteção contra cópia: Southwestern Data Systems (SpeedStar), Dynatech/Cortechs (CodeWriter), Robocom (Robo 500/1000/1500, RoboCAD) e Hayden (Applesoft Compiler). Eles podem fixar o estado dos botões, interferir com a modificação da tecla Shift e com Cartas RGB. No ][ e ][+, um joystick selecionado continua conectado ao mesmo tempo que o dongle.
 

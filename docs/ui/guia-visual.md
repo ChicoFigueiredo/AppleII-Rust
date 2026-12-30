@@ -171,7 +171,7 @@ Não há negrito: as duas fontes têm um peso só. A hierarquia vem de tamanho, 
 `text_muted`) e do rótulo em maiúsculas. Onde o código usa `strong()`, passa a usar `heading` ou
 `label`. O corpo sobe de 12,5 pt (padrão do egui) para 14 pt porque a Ubuntu Light é fina; em
 14 pt ela mantém o contraste percebido nos dois temas. Altura de linha: 1,35 vezes o tamanho.
-Textos da interface continuam em inglês, com maiúscula só na primeira palavra ("Save state",
+Os textos da interface existem em português e inglês (issue #125, [textos.md](textos.md)); em inglês, com maiúscula só na primeira palavra ("Save state",
 não "Save State"), exceto nomes próprios e os rótulos `label`.
 
 ## 4. Espaço, raios e bordas
@@ -232,7 +232,8 @@ Janela de 1280x720 em 100%: a barra de 84 pt deixa 1196 x 694 para a tela, que e
 ocupa 1012 x 694 (1,81x) e em escala inteira 560 x 384 (1x).
 Com 1280x720 em 200% a área útil é de 640 x 360 pt: as teclas passam à altura compacta de
 26 pt com ícone de 20, somem o nome e o atalho (ficam no tooltip) e os espaços caem para 2 e 4;
-as 11 teclas ocupam 324 pt e cabem nos 334 disponíveis. Se ainda faltar, a barra rola. Janelas
+11 teclas ocupam 324 pt e cabem nos 334 disponíveis. Com a tecla Máquinas são 12, e os espaços
+encolhem mais (ver [`implementacao.md`](implementacao.md), seção 1). Se ainda faltar, a barra rola. Janelas
 limitam-se a `área - 16 pt` e rolam o corpo, mantendo título e rodapé fixos.
 
 ## 7. Movimento

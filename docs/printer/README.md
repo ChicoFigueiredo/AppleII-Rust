@@ -2,6 +2,8 @@
 
 A **Impressora virtual** recebe o que o Apple II imprime pela Carta de impressora (Generic Printer) e transforma em **Páginas** de pontos, como faria uma Epson de 9 agulhas: a **LX-310** (monocromática, padrão) ou a **JX-80** (colorida). Você acompanha a impressão na **Central de Impressoras**, salva em **PDF** e guarda tudo no **Arquivo de impressões**. O vocabulário segue o GLOSSARY.md (seção "Impressão"); a decisão de projeto está em [ADR 0008](../adr/0008-impressora-virtual-lx310.md).
 
+A interface tem português e inglês (**Configuração** > **Interface** > **Idioma**). Este guia cita os rótulos da Central em português e os das opções da Carta em inglês. O capítulo da impressora no manual existe nos [dois](../manual/17-impressora-virtual.md) [idiomas](../manual/en/17-virtual-printer.md).
+
 Documentos irmãos:
 
 - [../manual/impressora.html](../manual/impressora.html): manual ilustrado, com o Print Shop como exemplo (abra no navegador).
@@ -18,7 +20,7 @@ Documentos irmãos:
 
 1. Abra a configuração (**F8**), aba **Slots**.
 2. No **slot 1**, escolha **Printer** (Generic Printer).
-3. Aperte **...** ao lado da Carta para abrir as opções da impressora (veja abaixo).
+3. Aperte **Options...** (**Opções...**) ao lado da Carta para abrir as opções da impressora (veja abaixo).
 4. Confirme com **OK**. Mudar de Carta reinicia a Máquina (power-cycle), e o programa avisa antes.
 
 Pela linha de comando ou pelo `settings.toml` também funciona; o slot 1 é o costumeiro porque programas da época esperam a impressora ali.
@@ -27,7 +29,7 @@ Pela linha de comando ou pelo `settings.toml` também funciona; o slot 1 é o co
 
 | Opção | Efeito |
 |---|---|
-| **Printer profile** | **Epson LX-310** (padrão) ou **Epson JX-80 (colour)**; veja a seção 6. |
+| **Printer profile** | **Epson LX-310** (padrão) ou **Epson JX-80 (color)**; veja a seção 6. |
 | **Printer dump filename** | Arquivo de texto do AppleWin (`Printer.txt`). |
 | **Send output to** | **Virtual printer + file** (padrão), **File only** (como o AppleWin) ou **Virtual printer only**. |
 | **Transport** | **Automático** (padrão), **8 bits** ou **7 bits (AppleWin)**; veja a seção 4. |

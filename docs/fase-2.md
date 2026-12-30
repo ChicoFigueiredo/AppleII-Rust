@@ -1,5 +1,7 @@
 # Fase 2 — núcleo da Máquina (`apple2-core`)
 
+**Registro histórico:** a fase foi concluída; a situação atual está em [plano-final.md](plano-final.md).
+
 Spec acordado com o usuário em 2026-10-19. Vocabulário: [GLOSSARY.md](../GLOSSARY.md). Decisões de arquitetura: [ADR 0001](adr/0001-nucleo-headless-deterministico.md) e [ADR 0002](adr/0002-roms-embutidas.md).
 Referência C++: AppleWin `source/` (Memory.cpp, LanguageCard.cpp, Keyboard.cpp, Speaker.cpp, Joystick.cpp, NTSC.cpp, Video.cpp, SynchronousEventManager.cpp, Card.h, CardManager.cpp, Common.h).
 

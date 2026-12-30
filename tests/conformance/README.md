@@ -8,6 +8,7 @@ O harness é escrito no crate `crates/apple2-conformance`, binário `conformance
 
 | Pasta | Conteúdo |
 |---|---|
+| `cases/` | Casos declarativos (`*.toml`) que o harness executa |
 | `manifests/` | Manifestos de execução e o esquema `manifests/schema.json` |
 | `inputs/` | Entradas pequenas e geradas por nós (sequências de teclas, configurações de Máquina), e o índice das Fixtures externas (caminho, SHA-256, modelo, finalidade). `inputs/video/*.scene`: cenas determinísticas do diferencial de vídeo, geradas por `crates/apple2-video/examples/gen_scenes.rs` |
 | `reference-traces/` | Traces de referência v1 (CSV) gerados pelo AppleWin, com a origem e o SHA nos metadados |

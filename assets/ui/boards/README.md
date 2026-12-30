@@ -9,7 +9,7 @@ Modelo com as Cartas encaixadas e, ao lado, a Carta do slot escolhido em tamanho
 
 ## De onde vêm
 
-Os SVG desta pasta são **gerados** por [`tools/placas/desenhar.py`](../../tools/placas/desenhar.py)
+Os SVG desta pasta são **gerados** por [`tools/placas/desenhar.py`](../../../tools/placas/desenhar.py)
 (Python 3, sem dependências). Para mudar um desenho, mude o script e rode:
 
 ```sh

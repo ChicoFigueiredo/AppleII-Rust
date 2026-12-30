@@ -1249,9 +1249,6 @@ texts! {
     search_results(n: usize) =>
         "{n} result(s)",
         "{n} resultado(s)";
-    manual_untranslated =>
-        "The manual is not translated yet: it is shown in Portuguese.",
-        "O manual ainda não foi traduzido: aparece em português.";
 
     // ---- printer_window.rs
     center_title =>

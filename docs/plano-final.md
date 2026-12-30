@@ -19,6 +19,11 @@ Combinado com o usuário em 2026-10-19: Opus supervisiona e revisa, agentes Sonn
 | `apple2-printer` | Impressora virtual Epson LX-310 e JX-80 | extensão |
 | `apple2-config`, `apple2-savestate` | Configuração, linha de comando, máquinas salvas; save-state YAML | Configuration/, CmdLine, SaveState, Registry |
 | `apple2-debugger` | Debugger completo sem UI: disassembler, assembler, símbolos, breakpoints, console de comandos | Debugger/ |
+| `apple2-dap` (bin `apple2-rust-dap`) | Servidor Debug Adapter Protocol para o VS Code | extensão |
+| `apple2-rewind` | Depuração temporal: checkpoints, replay e passo para trás (biblioteca com testes, ainda não ligada ao programa) | extensão |
+| `apple2-lab` | Laboratório de Assembly: explicação de instruções e exercícios | extensão |
+| `apple2-rust-web` | Protótipo do frontend web (WASM) | extensão |
+| `apple2-conformance`, `apple2-bench` | Harness de conformidade e medição de desempenho | — |
 | `apple2-rust` (bin) | Frontend winit + wgpu + egui + cpal + gilrs: janela, toolbar, configuração, CLI, save-state YAML do AppleWin, UI do debugger | Windows/, Configuration/, CmdLine, SaveState, Registry, Frame* |
 
 ## Regras para os agentes
@@ -37,7 +42,7 @@ Combinado com o usuário em 2026-10-19: Opus supervisiona e revisa, agentes Sonn
 ## Situação em 29/12/2026
 
 - As ondas 1 e 2 estão na `main`. A única publicação no GitHub é a `v0.1.0` (20/10/2026). A `v0.3.0-alpha.1` é só uma tag, um marco de desenvolvimento sem pacotes publicados.
-- Depois das ondas entraram a impressora virtual, a interface redesenhada, as Cartas com processador próprio (épico #113, ainda aberto) e as máquinas salvas.
+- Depois das ondas entraram a impressora virtual, a interface redesenhada, as Cartas com processador próprio (épico #113, ainda aberto), as máquinas salvas, a interface em português e inglês e o disco base do MS-DOS.
 - O que falta está em [pendencias.md](pendencias.md).
 
 ## Auditoria de paridade e conformidade

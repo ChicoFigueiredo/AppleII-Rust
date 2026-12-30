@@ -18,7 +18,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 - macOS: tudo. Windows: DPI por monitor, áudio, gamepad, SmartScreen e GPU real (a suíte, o console e o pacote passaram numa VM Windows 11 em 28/12/2026). Roteiros em [conformance/manual-tests/plataformas.md](conformance/manual-tests/plataformas.md).
 - Hardware físico: gamepad, captura de mouse, som audível, serial real, pcap/Npcap, impressora, teclado regional. Roteiros em [conformance/manual-tests/](conformance/manual-tests/).
 - `release.yml`: os passos novos (SBOM, licenças, SHA256SUMS) nunca rodaram em CI. A CI só roda por ordem do dono.
-- 27 estados do corpus AppleWin-Test (imagens ausentes, rede, serial, hora real) e 133 issues upstream BLOCKED (40 abertas e 93 fechadas; 7 são P0) sem fixture ou sem Oráculo de frontend.
+- 27 estados do corpus AppleWin-Test (imagens ausentes, rede, serial, hora real) e 132 issues upstream BLOCKED (41 abertas e 91 fechadas; 6 são P0) sem fixture ou sem Oráculo de frontend.
 
 ## Impressora virtual
 
@@ -28,7 +28,7 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 
 ## Verificação que falta
 
-- Nenhuma das 1.115 issues do AppleWin está UNVERIFIED (487 PASS, 6 FAIL, 133 BLOCKED, 489 NOT_APPLICABLE). Os 849 resultados individuais são autoavaliação, sem amostra independente.
+- Nenhuma das 1.115 issues do AppleWin está UNVERIFIED (489 PASS, 6 FAIL, 132 BLOCKED, 488 NOT_APPLICABLE). Os 849 resultados individuais são autoavaliação, sem amostra independente.
 - Vídeo dos clones (Pravets, TK3000, Base64A, J-Plus), VidHD em ][ e ][+, SHR em PAL, INIT/FORMAT de disco, firmware de 13 setores, Disk II fora do slot 6.
 - Janela de configuração, menus e atalhos F1 a F12 só têm testes do próprio projeto.
 - Z80 comparado só com vetores de terceiros; o CP/M no sistema não foi comparado com o AppleWin.
@@ -37,7 +37,11 @@ Não há FAIL P0 nem P1 em issue. Restam 6 FAIL na matriz de issues e 5 no harne
 ## 0.3.0: o que falta
 
 - #116: Módulos de Carta. Falta o CA-05, medir o desempenho com a máquina ociosa (o cenário `cpu` oscilou de -10% a 0% com a máquina carregada). O épico #113 continua aberto.
-- Idiomas (#125): falta traduzir o manual da Ajuda para o inglês, os avisos do spool da impressora e os detalhes de erro que vêm dos outros crates.
+- Idiomas (#134, continuação da #125): o manual da Ajuda já tem versão em inglês (`docs/manual/en/`). Faltam os avisos do spool da impressora e o título automático dos Trabalhos, os detalhes de erro que vêm dos outros crates, o Tipo de vídeo na barra de estado e a conferência do PDF com folha de rosto em inglês.
+- Carta de mouse: "Show crosshairs in window's frame" e "Restrict mouse to Apple window" aparecem nas opções e são gravadas, mas nenhum código as usa.
+- Depuração temporal (`apple2-rewind`): a biblioteca passa nos testes dela, mas o programa não a usa; `REWIND`, `STEPBACK` e `REPLAY` não funcionam no depurador (F7).
+- `--help`: a linha de `-conf` só fala de INI (aceita também TOML e `.reg`) e faltam as opções próprias deste programa (`--headless-frames`, `--dump-screen`, `--type` e outras).
+- "Create new disk" do menu do drive: os tamanhos de 800 KB, 5 MB e 32 MB são criados e depois enviados ao drive de disquete, que não os aceita (visto no código, não executado). O certo é ligá-los como disco rígido.
 
 ## Cartas e emulação
 

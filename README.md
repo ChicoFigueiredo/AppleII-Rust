@@ -1,196 +1,155 @@
 # AppleII-Rust
 
-Reescrita em Rust do emulador de Apple II [AppleWin](https://github.com/AppleWin/AppleWin), com o objetivo de ter o mesmo comportamento em **Windows, Linux e macOS**. O núcleo da Máquina é headless e determinístico (sem janela, áudio nem relógio do computador), e o frontend usa `winit` + `wgpu` + `egui` + `cpal` + `gilrs`, sem dependência de SDL.
+**Português** · [English](README.en.md)
 
-É uma obra derivada do AppleWin, distribuída sob a **GPL-2.0-or-later** (veja [LICENSE](LICENSE)).
+Emulador de Apple II escrito em Rust, para **Linux, Windows e macOS**. É uma reescrita do [AppleWin](https://github.com/AppleWin/AppleWin), com o objetivo de ter o mesmo comportamento, e acrescenta o que ele não tem: placas com processador próprio (CP/M, OS-9 e MS-DOS), impressoras matriciais virtuais que geram PDF e máquinas salvas com nome.
 
-Repositórios: [GitHub](https://github.com/ChicoFigueiredo/AppleII-Rust) · [GitLab](https://gitlab.com/chico-figueiredo/opensourcechico/AppleII-Rust)
+| Máquinas e placas | MS-DOS na placa 8088 |
+|---|---|
+| ![Tela Máquinas, com o desenho da placa-mãe e da placa AD8088](docs/imagens/maquinas.png) | ![MS-DOS 2.11 no prompt C>](docs/imagens/ms-dos.png) |
 
-## O que é emulado
+**Versão atual do código: 0.3.0-alpha.1**, em desenvolvimento. A última release publicada, a v0.1.0, é bem mais antiga: para ter o que está descrito aqui, compile o código (abaixo). As novidades estão no [CHANGELOG](CHANGELOG.md).
 
-- Modelos: Apple ][, ][+, ][ J-Plus, //e, //e Enhanced e os clones Pravets 82/8M/8A, Base64A e TK3000 //e. O Apple I está fora do escopo até decisão explícita do dono (ver [ADR 0005](docs/adr/0005-apple-i-fora-do-escopo-ate-decisao.md)).
-- Vídeo: texto, lo-res, hi-res, double lo-res/hi-res, 80 colunas, monitores monocromáticos, NTSC, PAL e placas RGB.
-- Memória: Language Card, Saturn 128K, cartas AUX (80 colunas, Extended 80 colunas, RamWorks III).
-- Discos: Disk II (DSK, DO, PO, NIB, WOZ, 2MG, gzip/zip) e disco rígido (ProDOS, SmartPort).
-- Cartas: Mockingboard C, Phasor, SAM, SSC, impressora, mouse, Z80 SoftCard, relógios, Uthernet I e II, VidHD, 4Play, SNES MAX e dongles.
-- Depurador, save-states (YAML do AppleWin), captura de tela e colagem de texto.
-
-## Estado do projeto
-
-| Fase | Conteúdo | Estado |
-|------|----------|--------|
-| 0 | Repositório, workspace, licença, ROMs, remotes GitHub/GitLab | feito |
-| 1 | `apple2-cpu`: 6502 NMOS e 65C02 por ciclo, IRQ/NMI, decimal | feito (testes de Klaus Dormann) |
-| 2 | `apple2-core`: Máquina headless, memória, slots, teclado, alto-falante, porta de jogos | feito (todos os Modelos com ROM dão boot) |
-| 3 | `apple2-video`: todos os modos e monitores | feito |
-| 4 | `apple2-storage`: Disk II, imagens, HDD/SmartPort | feito |
-| 5 | `apple2-audio`: alto-falante, Mockingboard/Phasor, SSI263, SAM | feito |
-| 6 | `apple2-cards` e `apple2-hostio`: mouse, Z80, relógios, 4Play, SNES MAX, VidHD, SSC, impressora, Uthernet | feito |
-| 7 | `apple2-config` e `apple2-savestate`: configuração, linha de comando, YAML do AppleWin | feito |
-| 8 | `apple2-debugger`: depurador completo sem interface | feito |
-| 9 | `apple2-rust`: frontend (janela, barra, som, joystick, depurador na tela) | feito: todas as Cartas do AppleWin ligadas; diferenças em [docs/manual/12](docs/manual/12-diferencas-em-relacao-ao-applewin.md) |
-| 10 | Manual em português, ajuda no programa (F1), CONTRIBUTING | feito |
-| 11 | CI e empacotamento nas três plataformas | feito: CI e pacotes de release existem para Windows, Linux e macOS. Um CI verde não prova paridade com o AppleWin (veja "Conformidade e auditoria") |
-
-A lista honesta do que falta em relação ao AppleWin está em [docs/manual/12-diferencas-em-relacao-ao-applewin.md](docs/manual/12-diferencas-em-relacao-ao-applewin.md); o histórico de decisões fica em [docs/plano-final.md](docs/plano-final.md), [docs/pendencias.md](docs/pendencias.md) e [docs/adr](docs/adr).
-
-## Conformidade e auditoria
-
-"Feito" na tabela acima quer dizer que o código existe, não que a paridade com o AppleWin foi demonstrada. A verificação é medida contra o AppleWin num commit fixo, e cada item tem um Estado de verificação (`PASS` só com evidência). O índice, o baseline, as limitações conhecidas e a prontidão para release estão em [docs/conformance/README.md](docs/conformance/README.md).
-
-**Atualização de 28/12/2026.** A candidata `0.2.0-rc.1` foi refeita a partir da `main` e inclui a impressora virtual (LX-310 e JX-80). A suíte completa passou no Linux e num Windows 11 em máquina virtual; a conformidade com o AppleWin segue em 774 PASS e 5 Limitações aceitas ([relatório](docs/conformance/relatorio-final.md)). macOS e hardware físico continuam sem verificação.
-
-**Estado de conformidade (21/10/2026, release candidate para Linux `0.2.0-rc.1`, pré-lançamento).** A comparação executável é com o **fork do audetto (`a1e20c0`), cujo núcleo AppleWin é o `3e8054b`, 22 commits antes do `a8f0d1d`, com os patches `audetto-trace`, `audetto-audio`, `audetto-snesmax`, `audetto-ssc-rom` e `audetto-version`**; o `a8f0d1d` é a referência de código (testes que citam arquivo:linha). Contra esse fork: trace de CPU idêntico em quatro Modelos e mais de 10 milhões de vetores de hardware; 1.573 telas idênticas pixel a pixel, inclusive o Color Monitor PAL (#241); mais de 103 milhões de instruções de disco idênticas; 88 de 115 save-states reais importados com o mesmo fluxo de CPU em 100.000 ciclos (memória e vídeo não entram; 0 divergem; 27 não puderam ser comparados); eventos de áudio idênticos. Das 1.115 issues do AppleWin, 486 estão em PASS, 6 em FAIL (depurador e cursor de espera), 134 BLOCKED e 489 não se aplicam; não há FAIL P0 nem P1. **Os 486 PASS não valem o mesmo:** 147 comparam com o AppleWin rodando, 199 são testes que transcrevem o C++ do `a8f0d1d` com arquivo:linha, 5 são especificação (a2audit, vetores), 7 são fixture real e 128 são testes do próprio port. Por decisão do dono (ADR 0006), o PCM do Mockingboard e do alto-falante (5 casos) é **Limitação aceita** e continua FAIL nos relatórios (FAIL aceito, nunca PASS), e há **Divergências aprovadas** em relação ao AppleWin (impressora Pravets, `DebuggerAutoRun`, Alt+F2, tela cheia e seis comandos do depurador). Naquela data, Windows e macOS nativos e o hardware físico não tinham sido verificados. A nota de autoavaliação é 84 de 100; o [parecer independente](docs/conformance/parecer-independente.md) deu 77 e a recomendação objetiva é **alpha técnica** (o rótulo de release candidate para Linux, em pré-lançamento, é do dono); não é uma versão estável. Tudo, com provas e limitações, está no [relatório final de conformidade](docs/conformance/relatorio-final.md) e em [lacunas e limitações conhecidas](docs/conformance/gaps-and-known-limitations.md).
-
-## Baixar e compilar
-
-Instale o [Rust](https://rustup.rs) (versão estável recente) e o Git. Clone o repositório:
+## Instalar no Linux
 
 ```sh
 git clone https://github.com/ChicoFigueiredo/AppleII-Rust.git
 cd AppleII-Rust
+./instalar.sh
 ```
 
-### Linux
-
-Instale as dependências do sistema (Debian e Ubuntu):
+O script compila o programa e o instala só para o seu usuário, em `~/.local`, sem `sudo`, com ícone no menu e na área de trabalho. Ele precisa do [Rust](https://rustup.rs) e, no Debian e no Ubuntu, destes pacotes:
 
 ```sh
 sudo apt-get install pkg-config libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
 ```
 
-Em outras distribuições, instale os pacotes equivalentes de desenvolvimento do ALSA, udev, xkbcommon e Wayland. É preciso também um driver Vulkan (Mesa ou o da placa de vídeo).
+É preciso também um driver Vulkan (Mesa ou o da placa de vídeo). Outras opções:
+
+| Comando | O que faz |
+|---|---|
+| `./instalar.sh --atualizar` | traz a última versão do código, compila e instala por cima |
+| `./instalar.sh --pacote ARQUIVO` | instala um pacote `apple2-rust-*-linux-x64.tar.gz` pronto, sem compilar |
+| `./instalar.sh --sem-icone` | instala sem o ícone na área de trabalho |
+| `./instalar.sh --remover` | desinstala; a sua configuração e os seus arquivos ficam |
+
+## Windows e macOS
+
+No Windows, instale o Rust com o toolchain MSVC (Visual Studio Build Tools com "Desktop development with C++"). No macOS, rode `xcode-select --install` e instale o Rust. Depois, nos dois:
 
 ```sh
 cargo build --release
 ```
 
-### Windows
+O programa fica em `target/release/apple2-rust` (`apple2-rust.exe` no Windows). No Windows há também o `apple2-rust-console.exe`, o mesmo programa para usar no terminal com `>` ou `|`.
 
-Instale o Rust com o toolchain MSVC (Visual Studio Build Tools com "Desktop development with C++"). Depois:
-
-```sh
-cargo build --release
-```
-
-### macOS
-
-Instale as ferramentas de linha de comando (`xcode-select --install`) e o Rust. Depois:
+## Usar
 
 ```sh
-cargo build --release
-```
-
-O executável é `target/release/apple2-rust` (`apple2-rust.exe` no Windows). No Windows, o `apple2-rust.exe` de release é um programa gráfico (não abre console); para usar no terminal com `>` ou `|`, há o `apple2-rust-console.exe`, o mesmo programa no subsistema de console, que o pacote traz como `apple2-rust.com`. As versões publicadas (releases do GitHub) trazem arquivos prontos para as três plataformas, gerados pelo CI.
-
-### Dependências opcionais por sistema
-
-O executável publicado não precisa de nada além do sistema: ROMs, símbolos e o manual estão embutidos. Estes recursos são opcionais:
-
-| Recurso | Para quê | Estado no binário da release | Linux | Windows | macOS |
-|---|---|---|---|---|---|
-| `serialport` (feature de `apple2-rust`, ligada por padrão) | porta serial real na Super Serial Card | incluído | sem biblioteca extra para usar; o usuário precisa estar no grupo `dialout` (ou `uucp`) | portas COM; sem biblioteca extra | `/dev/cu.*`; sem biblioteca extra |
-| `pcap` (feature opcional, desligada) | Ethernet bruta do Uthernet I | **não incluído** (compile com `--features pcap`) | `libpcap-dev` para compilar; `libpcap` e privilégio de captura (root ou `setcap cap_net_raw,cap_net_admin`) para usar | Npcap (instalador, modo compatível com WinPcap) e o Npcap SDK para compilar; WinPcap antigo não serve | libpcap já vem no sistema; permissão de acesso a `/dev/bpf*` |
-| Uthernet II com sockets TCP e UDP | rede sem pcap | incluído | nada | nada | nada |
-| Gamepad | joystick do Apple II pelo controle | incluído (gilrs) | `libudev` | XInput/DirectInput do sistema | IOKit do sistema (não testado) |
-| Áudio | alto-falante, Mockingboard | incluído (cpal) | ALSA (`libasound2`); sem dispositivo o programa segue mudo | WASAPI | CoreAudio |
-
-Sem dispositivo de áudio ou sem gamepad o programa continua funcionando e avisa em `stderr`. O Wine não implementa o gamepad. Ao compilar com `pcap` no Windows, o Npcap precisa estar instalado também na máquina de quem executa.
-
-Os pacotes **não são assinados** (Authenticode no Windows) nem notarizados (macOS); veja [docs/conformance/platform/assinatura.md](docs/conformance/platform/assinatura.md).
-
-### Como publicar uma versão
-
-1. Aumente a versão em `[workspace.package]` do `Cargo.toml` da raiz.
-2. Abra um pull request para `main` com `[release]` no título (sem distinguir maiúsculas), feito pelo dono do repositório.
-3. Ao mesclar o PR, o workflow `Release` cria a tag `v<versão>` no commit de merge, gera os pacotes das três plataformas e publica a release (título e corpo do PR entram nas notas).
-
-Pull requests sem `[release]` nunca publicam. Se a tag já existir, o workflow falha: aumente a versão. A execução manual (Actions > Release > Run workflow) é um dry run: só compila e guarda os artefatos.
-
-Regras da release:
-
-- Versão com sufixo SemVer (`0.2.0-alpha.1`, `1.0.0-rc.1`) publica como **pre-release**; só `X.Y.Z` puro é release estável.
-- Antes de qualquer build, o job `verify` roda `cargo fmt --check`, `clippy -D warnings` e `cargo test --workspace --release` em Linux, Windows e macOS. Se algum falhar, nada é publicado.
-- A release traz os pacotes, o `SHA256SUMS`, a SBOM CycloneDX (`apple2-rust-<versão>.cdx.json`) e, dentro de cada pacote, `THIRD-PARTY-LICENSES.html`.
-- Para conferir um download: `sha256sum --check --ignore-missing SHA256SUMS`.
-
-Reprodução local do pacote Linux (sem CI): `tools/package/linux.sh` gera o pacote, a SBOM e o `SHA256SUMS` em `dist/` e testa o pacote extraído num diretório temporário. Requer `cargo install cargo-about --features cli cargo-cyclonedx`.
-
-## Executando
-
-```sh
-cargo run --release -p apple2-rust                      # janela vazia, Disk II no slot 6
-cargo run --release -p apple2-rust -- -d1 meu.dsk -power-on
-```
-
-Ou o executável direto:
-
-```sh
-apple2-rust -d1 dos33.dsk -d2 dados.dsk -power-on
+apple2-rust                                    # abre a última máquina usada
+apple2-rust -d1 dos33.dsk -d2 dados.dsk
 apple2-rust -model apple2p -s0 lc -50hz
 apple2-rust --headless-frames 300 --dump-screen boot.png   # sem janela, para testes
 ```
 
-Todas as opções de linha de comando estão em [docs/manual/08-linha-de-comando.md](docs/manual/08-linha-de-comando.md). As configurações ficam em `settings.toml` no diretório de configuração do sistema (`~/.config/apple2-rust` no Linux; quem usava o nome antigo `applewin-rs` tem o `settings.toml` copiado na primeira execução, sem apagar o original).
-
-## Teclado
+A pasta [assets/disks](assets/disks) traz um disco do DOS 3.3 e um do ProDOS para começar. As teclas principais:
 
 | Tecla | Ação |
 |---|---|
 | F1 | Abre o manual no programa |
-| F2 | Liga ou reinicia; Ctrl+F2 ou Ctrl+Pause = Ctrl+Reset |
-| F3, F4 | Escolhe o disco do drive 1 ou 2; Ctrl+F3 e Ctrl+F4 abrem o menu do drive |
-| F5 | Troca os discos dos drives |
-| F6 | Tela cheia (também Alt+Enter); Ctrl+F6 alterna janela 1x e 2x |
-| F7 | Depurador; Ctrl+F11 dá um passo |
+| F2 | Liga ou reinicia; Ctrl+F2 = Ctrl+Reset |
+| F3, F4 | Escolhe o disco do drive 1 ou 2 |
+| F6 | Tela cheia |
+| F7 | Depurador |
 | F8 | Configuração |
-| F9, Shift+F9 | Próximo e anterior modo de vídeo; Ctrl+Shift+F9 liga e desliga as linhas de varredura |
-| F10 | Chave da ROM de vídeo (//e) ou Caps Lock do Pravets 8A |
 | F11, F12 | Salva e carrega o estado |
-| Pause | Pausa |
-| Scroll Lock | Velocidade máxima |
-| Print Screen | Captura a tela em PNG |
-| Shift+Insert, Ctrl+Shift+V | Cola o texto da área de transferência (Ctrl+V vai para o Apple, como no AppleWin) |
-| Alt esquerdo, Alt direito | Open Apple e Solid Apple (botões 0 e 1) |
 
-O manual completo está em [docs/manual](docs/manual/00-indice.md) (em português), e também dentro do programa com F1. Para imprimir, veja o manual ilustrado [docs/manual/impressora.html](docs/manual/impressora.html) (baixe e abra no navegador), com um cartão do Print Shop em preto e em cores.
+O **manual completo** abre com F1, no idioma da interface, e está em [português](docs/manual/00-indice.md) e em [inglês](docs/manual/en/00-index.md). Há também um [manual ilustrado da impressora](docs/manual/impressora.html) (baixe e abra no navegador), com um cartão do Print Shop em preto e em cores.
 
-## Arquitetura
+## O que é emulado
 
-Workspace Cargo com um crate por responsabilidade. O núcleo não faz E/S do computador (ADR 0001): arquivos, rede, serial e relógio entram por traits implementadas nos crates de fora.
+- **Modelos:** Apple ][, ][+, ][ J-Plus, //e, //e Enhanced e os clones Pravets 82/8M/8A, Base64A e TK3000 //e. O Apple I está fora do escopo ([ADR 0005](docs/adr/0005-apple-i-fora-do-escopo-ate-decisao.md)).
+- **Vídeo:** texto, 80 colunas, lo-res, hi-res e double hi-res, em TV e monitor NTSC, PAL, monocromático e placas RGB.
+- **Memória:** Language Card, Saturn 128K, Extended 80 colunas e RamWorks III.
+- **Discos:** Disk II (DSK, DO, PO, NIB, WOZ, 2MG, inclusive em gzip e zip) e disco rígido (ProDOS e SmartPort).
+- **Placas do AppleWin:** Mockingboard, Phasor, SAM, Super Serial Card, impressora, mouse, Z80 SoftCard, relógios, Uthernet I e II, VidHD, 4Play, SNES MAX e outras.
+- **Placas com processador próprio, que o AppleWin não tem:** [PCPI Appli-Card](docs/cartas/appli-card.md) (Z80, CP/M), [The Mill](docs/cartas/the-mill.md) (6809, OS-9) e [ALF AD8088](docs/cartas/ad8088.md) (8088, CP/M-86 e MS-DOS). O disco do MS-DOS vem no programa.
+- **Impressoras virtuais:** Epson LX-310 e JX-80 (colorida), com prévia ao vivo, arquivo de impressões e PDF ([guia](docs/printer/README.md)).
+- **Ferramentas:** depurador completo, depuração pelo VS Code, captura de tela e estados salvos no formato do AppleWin.
+- **Interface** em português e inglês, com tema claro e escuro.
 
-| Crate | Conteúdo | Fonte AppleWin |
-|---|---|---|
-| `apple2-cpu` | 6502 e 65C02 | `CPU/` |
-| `apple2-core` | Máquina headless: memória, Language Card, slots, vídeo (estado), teclado, alto-falante, porta de jogos | `Memory`, `LanguageCard`, `CardManager`, `Keyboard`, `Joystick` |
-| `apple2-roms` | ROMs embutidas | `resource/`, `bin/` |
-| `apple2-video` | Renderizador NTSC/RGB/mono | `NTSC`, `RGBMonitor`, `Video` |
-| `apple2-storage` | Formatos de imagem, Disk II, HDD, SmartPort | `Disk*`, `Harddisk`, `ProDOS_*` |
-| `apple2-audio` | Alto-falante, Mockingboard/Phasor, SSI263, SAM | `Speaker`, `Mockingboard*`, `SSI263`, `SAM` |
-| `apple2-cards` | Mouse, Z80, relógios, 4Play, SNES MAX, VidHD, dongles | `MouseInterface`, `z80emu`, `FourPlay`, `SNESMAX`, `VidHD` |
-| `apple2-hostio` | SSC, impressora, Uthernet I e II | `SerialComms`, `ParallelPrinter`, `Uthernet*` |
-| `apple2-debugger` | Depurador sem interface | `Debugger/` |
-| `apple2-config` | Configuração, linha de comando, importação do Registro | `CmdLine`, `Registry`, `Configuration/` |
-| `apple2-savestate` | YAML `.aws.yaml` do AppleWin | `SaveState`, `YamlHelper` |
-| `apple2-rust` | Frontend: janela, barra, som, joystick, ajuda, depurador na tela | `Windows/` |
+## O que foi testado, e o que não foi
 
-O vocabulário do projeto está no [GLOSSARY.md](GLOSSARY.md).
+| Sistema | Situação em 29/12/2026 |
+|---|---|
+| Linux x86_64 | suíte completa e uso na janela |
+| Windows 11 | suíte completa e uso na janela, numa máquina virtual; falta PC físico (som, controles e placa de vídeo) |
+| macOS | não testado |
 
-## Testes
+"Igual ao AppleWin" aqui é medido, não presumido: o emulador é comparado com o AppleWin rodando (um fork para Linux, com o núcleo 22 commits atrás da referência de código). Dos 779 casos dessa comparação, 774 passam e 5 são limitações de som conhecidas e aceitas. Das 1.115 issues do AppleWin analisadas, 489 estão verificadas, e 147 delas por comparação direta com ele. O [parecer independente](docs/conformance/parecer-independente.md) de outubro deu nota 77 de 100 e classificou o projeto como **alpha técnica**.
+
+Os detalhes, com as provas, estão em [docs/conformance](docs/conformance/README.md). As diferenças em relação ao AppleWin estão no [capítulo 12 do manual](docs/manual/12-diferencas-em-relacao-ao-applewin.md), e o que falta fazer, em [docs/pendencias.md](docs/pendencias.md).
+
+## Por onde ler o código
+
+O núcleo não conhece janela, som, arquivo nem relógio do computador: dada a mesma entrada, o resultado é sempre o mesmo ([ADR 0001](docs/adr/0001-nucleo-headless-deterministico.md)). Tudo o que fala com o computador entra por traits, nos crates de fora. Um caminho para a primeira leitura:
+
+1. [`apple2-cpu`](crates/apple2-cpu/src/lib.rs): o 6502, ciclo a ciclo.
+2. [`machine.rs`](crates/apple2-core/src/machine.rs), no `apple2-core`: a máquina. Comece por `step` e `run_frame`.
+3. [`card.rs`](crates/apple2-core/src/card.rs): a trait `Card`, que toda placa implementa.
+4. [`apple2-cardkit`](crates/apple2-cardkit/src/lib.rs): o registro das placas. O [guia](docs/arquitetura-cartas.md) mostra como criar uma.
+5. [`emu.rs`](crates/apple2-rust/src/emu.rs) e [`app.rs`](crates/apple2-rust/src/app.rs), no `apple2-rust`: a thread de emulação e a janela.
+
+| Crate | O que faz |
+|---|---|
+| `apple2-cpu`, `apple2-cpu6809`, `apple2-cpu8088` | processadores: 6502 e 65C02, 6809 e 8088 |
+| `apple2-core` | a máquina: memória, slots, vídeo (estado), teclado, alto-falante |
+| `apple2-roms` | ROMs embutidas |
+| `apple2-video` | desenho da imagem: NTSC, PAL, RGB e monocromático |
+| `apple2-storage` | imagens de disco, Disk II e disco rígido |
+| `apple2-audio` | alto-falante, Mockingboard, Phasor, voz |
+| `apple2-cardkit` | descrição e registro único das placas |
+| `apple2-cards` | placas que não falam com o computador: mouse, Z80, relógios e outras |
+| `apple2-hostio` | placas que falam com o computador: serial, impressora, rede |
+| `apple2-printer` | impressoras virtuais, PDF e arquivo de impressões |
+| `apple2-config` | configuração e linha de comando |
+| `apple2-savestate` | estados salvos, no formato YAML do AppleWin |
+| `apple2-debugger`, `apple2-dap`, `apple2-rewind` | depurador, ligação com o VS Code e volta no tempo (esta, ainda não ligada ao programa) |
+| `apple2-lab` | laboratório de Assembly ([capítulo 14](docs/manual/14-laboratorio.md)) |
+| `apple2-conformance`, `apple2-bench` | comparação com o AppleWin e medição de desempenho |
+| `apple2-rust` | o programa: janela, barra, som, controles e telas (`winit`, `wgpu`, `egui`, `cpal`, `gilrs`) |
+| `apple2-rust-web` | protótipo para o navegador |
+
+Os termos do projeto estão no [glossário](GLOSSARY.md), e as decisões de arquitetura, em [docs/adr](docs/adr).
+
+## Desenvolver
 
 ```sh
+cargo run --release                                    # abre o emulador
 cargo test --workspace --release
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Os testes cobrem a CPU (suíte funcional de Klaus Dormann), o boot de cada Modelo até o prompt `]` ou `*`, os formatos de disco, o áudio, o depurador (com uma tela de referência) e os arquivos YAML. Os testes que medem tempo real do frontend (`crates/apple2-rust/tests/threaded.rs`) devem ser rodados em `--release`.
+Veja o [CONTRIBUTING.md](CONTRIBUTING.md), que explica também como portar um recurso do AppleWin e como uma versão é publicada. Os pacotes são descritos em [packaging/README.md](packaging/README.md); eles **não são assinados** ([detalhes](docs/conformance/platform/assinatura.md)).
 
-## Contribuindo
+### Dependências opcionais
 
-Veja o [CONTRIBUTING.md](CONTRIBUTING.md).
+ROMs, símbolos e o manual vão dentro do executável. O resto depende do sistema:
+
+| Recurso | Situação | O que precisa |
+|---|---|---|
+| Som | incluído | ALSA, WASAPI ou CoreAudio; sem dispositivo, o programa segue mudo |
+| Controles | incluído | `libudev` no Linux; nada no Windows; no macOS não foi testado |
+| Porta serial real (Super Serial Card) | incluído | no Linux, seu usuário no grupo `dialout` ou `uucp` |
+| Uthernet II com TCP e UDP | incluído | nada |
+| Ethernet bruta do Uthernet I | **desligado**: compile com `--features pcap` | libpcap (Linux e macOS) ou Npcap e o SDK dele (Windows), e permissão de captura |
+
+Repositórios: [GitHub](https://github.com/ChicoFigueiredo/AppleII-Rust) · [GitLab](https://gitlab.com/chico-figueiredo/opensourcechico/AppleII-Rust)
 
 ## Licença e créditos
 
-GPL-2.0-or-later, como o AppleWin. O AppleII-Rust deve tudo ao trabalho da equipe do AppleWin: Tom Charlesworth, Michael Pohoreski, Nick Westgate, Linards Ticmanis, Glenn Jones, Stannev, Ken Wessen, Sheldon Simms, Oliver Schmidt e todos os colaboradores listados em [docs/manual/13-creditos-e-licenca.md](docs/manual/13-creditos-e-licenca.md). Agradecimentos também às equipes do VICE e do FUSE, de cujos módulos o AppleWin se vale, e a Klaus Dormann pela suíte de testes de CPU.
+**GPL-2.0-or-later**, como o AppleWin, de quem esta é uma obra derivada (veja [LICENSE](LICENSE)). O disco do MS-DOS usa material sob licença MIT, descrito em [assets/msdos/LICENSES.md](assets/msdos/LICENSES.md).
 
-**Marcas.** Apple, Apple II, Apple //e e o logotipo da maçã colorida (usado no botão Ligar, como no AppleWin) são marcas da Apple Inc. Pravets, TK3000 e Base64A pertencem a seus respectivos donos. Este projeto não tem vínculo com nenhum deles. Os ícones em `assets/ui/` redesenham os bitmaps do AppleWin e seguem a mesma licença GPL.
+O AppleII-Rust deve tudo ao trabalho da equipe do AppleWin: Tom Charlesworth, Michael Pohoreski, Nick Westgate, Linards Ticmanis, Glenn Jones, Stannev, Ken Wessen, Sheldon Simms, Oliver Schmidt e todos os colaboradores listados nos [créditos](docs/manual/13-creditos-e-licenca.md). Agradecimentos também às equipes do VICE e do FUSE, de cujos módulos o AppleWin se vale, e a Klaus Dormann pela suíte de testes de CPU.
+
+**Marcas.** Apple, Apple II e Apple //e são marcas da Apple Inc. Pravets, TK3000 e Base64A pertencem a seus respectivos donos. Este projeto não tem vínculo com nenhum deles.

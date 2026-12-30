@@ -25,15 +25,15 @@ Algumas imagens `.po` na verdade têm setores na ordem DOS. Renomeie para `.do` 
 
 Algumas teclas dependem do AltGr (Alt direito), por exemplo `@` em teclado franco-canadense (AltGr+2) ou `[` em teclado italiano (AltGr+è). O Alt direito é também a Solid Apple (botão 1 do joystick). Alguns programas usam o botão ou Ctrl+@ (Lode Runner usa Ctrl+@ para ganhar vidas), e AppleLogo // e AppleWorks 5.1 têm problemas com teclados italianos.
 
-Como no AppleWin, o caractere que o layout define para AltGr + tecla (`@`, `[`, `/` no ABNT2...) é digitado normalmente, sem opção. Só as combinações sem caractere no layout (AltGr+A no layout americano) são descartadas por padrão; para que digitem a tecla base, use `-altgr-sends-wmchar` (ou marque "AltGr sends characters" na configuração).
+Como no AppleWin, o caractere que o layout define para AltGr + tecla (`@`, `[`, `/` no ABNT2...) é digitado normalmente, sem opção. Só as combinações sem caractere no layout (AltGr+A no layout americano) são descartadas por padrão; para que digitem a tecla base, use `-altgr-sends-wmchar` (ou marque "AltGr envia caracteres" na configuração).
 
 Se o uso duplo do AltGr impedir de digitar um caractere, a saída é a opção `-no-hook-alt` com o Joystick 1 em "Teclado (numérico)", usando `0` e `.` como Open Apple e Solid Apple.
 
 ## Sem som do alto-falante
 
-Verifique o volume mestre (configuração) e se `-m` ou `disable_sound` estão ligados. Em velocidade máxima o som é silenciado de propósito.
+Verifique o volume geral (configuração) e se `-m` ou `disable_sound` estão ligados. Em velocidade máxima o som é silenciado de propósito.
 
-## Compatibilidade na placa RGB e na "Color (RGB Card/Monitor)"
+## Compatibilidade na placa RGB e na "Colorido (Carta RGB/monitor)"
 
 - Dragon Wars: o bit 7 do double hi-res precisa ser invertido; use `-rgb-card-invert-bit7`.
 - Renegade: muda para 160x192 na tela de título e depois para preto e branco após o jogo.
@@ -45,7 +45,7 @@ Se a tela não for grande o bastante, o tamanho 2x (1120x768 mais a barra) não 
 
 ## A janela fica borrada em monitores 2K, 4K ou com escala de tela
 
-Use o escalonamento inteiro (opção "Integer scaling" na configuração) ou escolha uma escala de janela que seja um número inteiro. Em sistemas com escala fracionária (por exemplo 150%), o sistema redimensiona a janela inteira.
+Use o escalonamento inteiro (opção "Escala em números inteiros" na configuração) ou escolha uma escala de janela que seja um número inteiro. Em sistemas com escala fracionária (por exemplo 150%), o sistema redimensiona a janela inteira.
 
 ## O mouse não sai da janela
 

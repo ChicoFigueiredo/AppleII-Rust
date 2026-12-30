@@ -4,7 +4,7 @@ O depurador é um porte do depurador do AppleWin (`Debugger/*.cpp`): console de 
 
 ## Entrando e saindo
 
-- **F7** (botão Debug) entra no depurador e **F7** de novo sai. Se houver breakpoints, o programa sai em modo de "passo a passo" (`stepping`).
+- **F7** (botão Depurar) entra no depurador e **F7** de novo sai. Se houver breakpoints, o programa sai em modo de "passo a passo" (`stepping`).
 - Dentro do depurador, o teclado vai para o console. A emulação fica parada.
 - **Ctrl+F11** executa uma instrução.
 - Outras formas de sair, que continuam em modo passo a passo:
@@ -22,47 +22,55 @@ O depurador é um porte do depurador do AppleWin (`Debugger/*.cpp`): console de 
 | Tecla | Efeito |
 |---|---|
 | Caracteres | Digitam no console |
-| Enter | Executa o comando |
+| Enter | Executa o comando; com a linha vazia, alterna o console em tela cheia (como Ctrl+~) |
 | Backspace, Delete | Apagam o último caractere |
-| Seta para cima e para baixo | Histórico de comandos |
 | Esc | Limpa a linha de entrada |
-| Page Up, Page Down | Rolam a saída do console |
+| Seta para cima e para baixo, roda do mouse | Com a linha vazia, movem o cursor do disassembler (com Shift, de um em um byte) |
+| Seta para a direita | Vai ao alvo da instrução; com Shift ou Alt, volta ao PC; com Ctrl, põe o PC no cursor |
+| Seta para a esquerda | Vai ao endereço de retorno da pilha |
+| Ctrl+seta para baixo | Com a linha vazia, executa até o cursor |
+| Tab | Com a linha vazia, leva o cursor ao PC; Ctrl+Tab troca de janela |
+| Espaço, Ctrl+Espaço, Shift+Espaço | Com a linha vazia: um passo, passo por cima da sub-rotina, sair da sub-rotina |
+| Page Up, Page Down | Com a linha vazia, avançam uma página no disassembler; com texto na linha, rolam o console |
+| Home, End | Com a linha vazia, vão a $0000 e a $8000 |
+| Ctrl+0 a Ctrl+9 | Vai ao bookmark; com Shift, grava o bookmark no cursor |
 
-Esta versão tem apenas o console: as teclas de atalho do AppleWin que movem o cursor do disassembler (Tab, Espaço para dar um passo, Shift+Espaço para sair da sub-rotina, setas, Ctrl+setas) não existem. Os mesmos efeitos estão nos comandos `T`, `P`, `RTS`, `.`, `=`, `RET` e outros. Veja "Diferenças em relação ao AppleWin".
+Com o console em tela cheia, as setas para cima e para baixo, Page Up, Page Down, Home e End rolam a saída. Não há como repetir um comando anterior pelo teclado. Os comandos `T`, `P`, `RTS`, `.`, `=`, `RET` e outros fazem o mesmo que os atalhos.
 
 ## Disposição da tela
 
-A grade tem 80 colunas por 48 linhas. À esquerda fica o código desmontado (ou uma janela de dados); na primeira coluna de informações, os registradores, a pilha, os alvos, os ponteiros da página zero e os soft switches; na segunda, os breakpoints, as observações (watches), o scanner de vídeo e dois dumps de memória; embaixo, o console. Os comandos `WIN`, `CODE`, `CODE1`, `CODE2`, `DATA`, `DATA1`, `DATA2`, `CONSOLE`, `SOURCE1` e `SOURCE2` escolhem o que aparece, inclusive em tela cheia.
+A grade tem 80 colunas por 48 linhas. À esquerda fica o código desmontado (ou uma janela de dados); na primeira coluna de informações, os registradores, a pilha, os alvos, os ponteiros da página zero e os soft switches; na segunda, os breakpoints, as observações (watches), o scanner de vídeo e dois dumps de memória; embaixo, o console. Os comandos `WIN`, `CODE` (código), `DATA` (dados) e `CONSOLE` (console em tela cheia) escolhem o que aparece; `CODE2` e `DATA2` dividem a janela. `CODE1`, `DATA1`, `SOURCE1` e `SOURCE2` são aceitos, mas não mudam nada.
 
-**Soft switches.** Uma coluna resume o vídeo e a MMU. Os cinco primeiros mostram `$C050` (GR/TEXT), `$C052` (FULL/MIX), `$C054` (PAGE 1/2), `$C056` (LO/HIRES) e `$C05E` (DHGR/HGR), em vídeo inverso para o ativo. Os seguintes mostram `$C000` (80STORE), `$C002-$C005` (leitura e escrita de memória principal ou AUX), `$C00C` (80COL), `$C00E` (ALTCHARSET), `$C080` (Language Card, banco 2), `$C088` (banco 1 e, com `r`NN ou `s`NN, o banco RamWorks ou Saturn ativo).
+**Soft switches.** Uma coluna resume o vídeo e a MMU. Os cinco primeiros mostram `$C050` (GR/TEXT), `$C052` (FULL/MIX), `$C054` (PAGE 1/2), `$C056` (LO/HIRES) e `$C05E` (DHGR/HGR), em vídeo inverso para o ativo. Os seguintes mostram `$C000` (80STORE), `$C002-$C005` (leitura e escrita de memória principal ou AUX), `$C00C` (80COL), `$C00E` (ALTCHARSET) e a página zero e a pilha principais ou AUX. Os últimos mostram a Language Card: o banco (2 ou 1; com `r`NN, o banco RamWorks ativo) e se a leitura (LCR) e a escrita (LCW) vão para a RAM ou a ROM.
 
 ## Expressões e números
 
-Os valores são hexadecimais. O avaliador aceita registradores (`A`, `X`, `Y`, `PC`, `SP`, `P`), símbolos, `$` e `#` para valor literal, `@` para o conteúdo de uma posição, parênteses, `+ - * / & | ^ ~ %` e outros operadores, sempre avaliados da esquerda para a direita, sem precedência. Faixas usam `,` (endereço e tamanho) e `:` (início e fim). O comando `CALC` mostra o resultado de uma expressão.
+Os valores são hexadecimais. O avaliador aceita registradores (`A`, `X`, `Y`, `PC`, `S`, `P`), símbolos, `$` (não lê o que vem depois como registrador), `#` (valor literal), `( )` para a palavra guardada num endereço, `@` para o resultado de uma busca (`@1` é o primeiro) e os operadores `+ - * // % & | ^ !` (`//` divide, `!` inverte os bits), sempre avaliados da esquerda para a direita, sem precedência. Faixas usam `,` (endereço e tamanho) e `:` (início e fim). O comando `CALC` mostra o resultado de uma expressão.
 
 ## Execução
 
 | Comando | Efeito |
 |---|---|
-| `G [endereço] [skip,len]`, `GG` | Continua a execução até PC = endereço. Se o PC sair da faixa informada, volta ao passo a passo |
+| `G [endereço] [skip,len]`, `GG` | Continua a execução até PC = endereço. Se o PC sair da faixa informada, volta ao depurador |
 | `T` | Executa uma instrução (entra em sub-rotinas) |
 | `P` | Executa uma instrução passando por cima de sub-rotinas |
 | `RTS` | Executa até o retorno da sub-rotina atual |
-| `TL` | Rastreia com contagem de ciclos |
-| `TF arquivo` | Grava o rastreamento em arquivo |
+| `TL` | Como `T` |
+| `TF [arquivo]` | Começa a gravar o rastreamento em arquivo (`Trace.txt`); repita para parar |
 | `R registrador valor` | Altera um registrador |
 | `JSR endereço` | Chama uma sub-rotina |
 | `NOP` | Troca a instrução atual por NOP |
 | `IN $C0xx`, `OUT $C0xx valor` | Lê e escreve portas de I/O |
 | `KEY` | Envia uma tecla ao Apple |
-| `CYCLES`, `RCC` | Contador de ciclos |
+| `CYCLES abs\|rel\|part`, `RCC` | Modo do contador de ciclos e zerar a contagem parcial |
 | `LBR`, `PROFILE`, `BENCHMARK` | Último desvio, perfil e benchmark |
+| `DISK` | Consulta e controla os drives do Disk II (`INFO`, `SLOT`, `EJECT`, `PROTECT`) |
 
 Exemplo: `R PC FA62` põe o contador de programa em $FA62; `G C600 D000,3000` roda em passo a passo até PC = $C600 ou até o PC sair da faixa $D000-$FFFF.
 
 ## Disassembler e mini-assembler
 
-`U [endereço]` desmonta. `A [endereço]` entra no mini-assembler; as linhas seguintes são instruções. `Z` e `X` marcam bytes como dados ou código (`B` lista os intervalos de dados). `DB`, `DW`, `ASC`, `DF` e `DA` definem dados (bytes, palavras, texto, números de ponto flutuante do Applesoft, endereços). O assembler conhece o conjunto 65C02 quando a CPU é um 65C02.
+`U endereço` desmonta. `A [endereço]` entra no mini-assembler; as linhas seguintes são instruções. `Z` e `X` marcam bytes como dados ou código (`B` lista os intervalos de dados). `DB`, `DW`, `ASC`, `DF` e `DA` definem dados (bytes, palavras, texto, números de ponto flutuante do Applesoft, endereços). O assembler conhece o conjunto 65C02 quando a CPU é um 65C02.
 
 ## Breakpoints
 
@@ -72,14 +80,14 @@ Os breakpoints podem ser desativados e reativados sem perder a definição.
 |---|---|
 | `BPX endereço[,len]` (ou `BP`) | Para quando o PC está na faixa |
 | `BPR registrador [op] valor` | Para quando um registrador satisfaz a comparação |
-| `BPA registrador [op] valor` | Breakpoint "inteligente" |
-| `BPM endereço[,len]` | Para em qualquer acesso (leitura ou escrita) a memória, inclusive DMA do disco rígido |
+| `BPA endereço[,len]` | Breakpoint "inteligente": em `$C0xx`, de I/O; fora dali, de PC e de memória |
+| `BPM endereço[,len]` | Para em qualquer acesso (leitura ou escrita) da CPU à memória; o DMA do disco rígido não conta |
 | `BPMR`, `BPMW` | Apenas leituras, apenas escritas |
 | `BPIO $C0xx` | Acesso a um endereço de I/O |
 | `BPV linha[,len]` | Posição vertical do scanner de vídeo (desativa-se ao acertar) |
 | `BPD #`, `BPE #`, `BPC #` | Desativa, ativa, remove (`BPC *` remove todos) |
 | `BPL` | Lista |
-| `BPSAVE`, `BPEDIT`, `BPCHANGE` | Salva, edita, altera |
+| `BPSAVE`, `BPCHANGE` | Salva e altera (`BPEDIT` é aceito, sem efeito) |
 | `BRK [0\|1\|2\|3\|all] [on\|off]` | Para em BRK ou opcodes inválidos |
 | `BRKOP opcode` | Para num opcode |
 | `BRKINT [on\|off]` | Para logo depois de uma interrupção |
@@ -109,11 +117,13 @@ BPM S3/7/L1/D800
 | `MT1`, `MT2` | Texto Apple |
 | `MEB endereço valor...` | Escreve bytes |
 | `MEW endereço valor...` | Escreve palavras |
-| `M origem,tamanho destino` | Move memória |
+| `M destino origem,tamanho` | Move memória |
+| `MC destino origem,tamanho` | Compara duas regiões |
 | `F endereço,tamanho valor` | Preenche memória |
 | `S`, `SH` | Procura texto ou valores hexadecimais; `@` mostra os resultados |
 | `BLOAD`, `BSAVE` | Carrega e grava uma região em arquivo |
 | `ME` | Editor de memória: não implementado, como no AppleWin |
+| `TSAVE` | Grava o texto da tela do Apple em arquivo |
 
 Os arquivos são lidos e gravados no diretório do depurador (`PWD` mostra, `CD` muda).
 
@@ -123,7 +133,7 @@ Os arquivos são lidos e gravados no diretório do depurador (`PWD` mostra, `CD`
 
 ## Símbolos
 
-Um símbolo é um nome ligado a um endereço. O depurador lê tabelas de símbolos em arquivos de texto, uma linha por símbolo no formato `ENDEREÇO NOME`, com `;` para comentários (formatos de saída dos assemblers ACME e Merlin). São nove tabelas independentes, cada uma ativável à parte:
+Um símbolo é um nome ligado a um endereço. O depurador lê tabelas de símbolos em arquivos de texto, uma linha por símbolo no formato `ENDEREÇO NOME` ou, como no assembler ACME, `NOME = $ENDEREÇO`, com `;` para comentários. São nove tabelas independentes, cada uma ativável à parte:
 
 | Tabela | Arquivo |
 |---|---|
@@ -135,14 +145,14 @@ Um símbolo é um nome ligado a um endereço. O depurador lê tabelas de símbol
 | DOS33 | `A2_DOS33.SYM2` |
 | PRODOS | `A2_PRODOS.SYM` |
 
-As tabelas MAIN, BASIC e DOS33 vêm embutidas no programa.
+As tabelas MAIN, BASIC e DOS33 vêm embutidas no programa. Na partida só são carregadas MAIN, BASIC, DOS33 e User1.
 
 | Comando | Efeito |
 |---|---|
 | `SYM` | Quantidade de símbolos nas tabelas |
 | `SYM símbolo` ou `SYM endereço` | Procura nas tabelas |
 | `SYM nome = endereço` | Define ou altera um símbolo da tabela do usuário |
-| `SYMMAIN`, `SYMBASIC`, `SYMASM`, `SYMUSER`, `SYMUSER2`, `SYMSRC`, `SYMSRC2`, `SYMDOS33`, `SYMPRODOS` | Procura numa tabela; `LOAD` recarrega e `CLEAR` esvazia |
+| `SYMMAIN`, `SYMBASIC`, `SYMASM`, `SYMUSER`, `SYMUSER2`, `SYMSRC`, `SYMSRC2`, `SYMDOS33`, `SYMPRODOS` | Procura numa tabela; `LOAD` recarrega, `SAVE` grava e `CLEAR` esvazia |
 | `SYMINFO`, `SYMLIST` | Resumo e procura em várias tabelas |
 
 ## Bookmarks
@@ -155,7 +165,7 @@ As tabelas MAIN, BASIC e DOS33 vêm embutidas no programa.
 
 ## Cores e configuração
 
-`COLOR`, `MONO`, `BW`, `HCOLOR`, `FONT`, `DISASM`, `NTSC`, `SAVE` e `LOAD` mostram, alteram, salvam e carregam as cores e as opções de exibição do depurador. `ECHO`, `PRINT`, `PRINTF`, `LOG`, `RUN arquivo` (executa um script de comandos), `STARTUP`, `SOURCE` e `SYNC` completam o conjunto. A opção de linha de comando `-debugger-auto-run arquivo` executa um script ao entrar no depurador.
+`COLOR`, `MONO`, `BW`, `HCOLOR`, `FONT`, `DISASM`, `NTSC`, `SAVE` e `LOAD` mostram, alteram, salvam e carregam as cores e as opções de exibição do depurador. `ECHO`, `PRINT`, `PRINTF`, `LOG`, `RUN arquivo` (executa um script de comandos), `STARTUP` (recarrega os símbolos da partida) e `SOURCE` (lê uma listagem de assembly) completam o conjunto; `SYNC` é aceito, sem efeito, e `FONT` não se aplica. Na partida, o depurador executa o `DebuggerAutoRun.txt` do seu diretório; a opção de linha de comando `-debugger-auto-run arquivo` executa outro script no lugar dele.
 
 ## Ajuda interna
 

@@ -51,7 +51,7 @@ Você também pode dar o código em Assembly com `--asm` (use `\n` para separar 
 
 ### Mudando os registradores
 
-As opções `--a`, `--x`, `--y`, `--sp` e `--p` dão o valor inicial dos registradores, e `--mem ENDERECO=BYTES` coloca bytes na memória (endereço sempre em hexa). Isso importa porque o custo e o efeito de uma instrução dependem deles. Veja o *page crossing*:
+As opções `--a`, `--x`, `--y`, `--sp` e `--p` dão o valor inicial dos registradores, e `--mem ENDERECO=BYTES` coloca bytes na memória (endereço sempre em hexa). Isso importa porque o custo e o efeito de uma instrução dependem deles. Veja o page crossing:
 
 ```
 apple2-lab explain "BD F0 03" --x 0x10
@@ -96,6 +96,8 @@ Saída (Markdown):
 | 2 | $0802 | 18 | `CLC` | 2 | 05 | 00 | 00 | FF | ..-..... |  |
 | 3 | $0803 | 69 07 | `ADC #$07` | 2 | **05 -> 0C** | 00 | 00 | FF | ..-..... |  |
 | 4 | $0805 | 8D 00 03 | `STA $0300` | 4 | 0C | 00 | 00 | FF | ..-..... | $0300: $00->$0C |
+
+4 instrução(ões), 10 ciclos. Em negrito: o que mudou (`antes -> depois`).
 ```
 
 O que **mudou** aparece em negrito, no formato `antes -> depois`. A última coluna mostra as escritas na memória.

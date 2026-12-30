@@ -307,7 +307,7 @@ PNG: `discos-*.png`.
 ## 6. Central de Impressoras (`printer_window.rs`, `printer_panels.rs`, `printer_hub.rs`)
 
 PNG: `central-de-impressoras-*.png`. Janela nativa própria de 960 x 720; textos em português,
-como hoje. Aplicar o mesmo `theme` ao contexto egui dela. Mínimo sugerido 720 x 480.
+como hoje (desde a #125, também em inglês). Aplicar o mesmo `theme` ao contexto egui dela. Mínimo sugerido 720 x 480.
 
 - **Faixa de estado** (`printer_panels.rs:168-193`): altura 36, `fill = rail`. À esquerda o
   LED de 12 e `Impressora {estado}` em `heading`, detalhe em `text_muted`. À direita os pares

@@ -109,6 +109,5 @@ cursor em verde fósforo, três teclas castanhas e a lâmpada de ligado. Dele sa
 ## Teste
 
 `cargo test -p apple2-rust --test icons` valida e renderiza os ícones de `Icon::ALL` em
-24/48/128 px; com `ICONS_OUT=<dir>` salva PNGs e uma folha de contato. Os arquivos novos
-(`save-state`, `load-state`, `page-*`, `print-*`, `nav-*`, `zoom-*`, `fit-width`, `dlg-*`,
-`eject`, `lock`, `folder`) entram no teste quando forem acrescentados a `Icon`.
+24/48/128 px; com `ICONS_OUT=<dir>` salva PNGs e uma folha de contato. Todos os arquivos
+listados acima estão em `Icon::ALL`.

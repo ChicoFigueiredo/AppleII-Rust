@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Printer manual</title>
+<meta name="claude:search" content="Illustrated manual of the AppleII-Rust virtual printer. Shows, with real screens, how to turn on the Epson LX-310 or the color Epson JX-80, set up The New Print Shop, create a card, print, choose the paper and save as PDF. Step-by-step guide and tutorial for printing on an Apple II emulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15101c);--ink:light-dark(#17111f,#f1ecf7);--soft:light-dark(#5b5266,#b9aeca);
+--line:light-dark(#d9d2e2,#3b3049);--tint:light-dark(#e6f3e6,#1d2a20);--hero:light-dark(#6a1fb8,#34105e);
+--acc:light-dark(#b8400c,#ff9d6b);--key:light-dark(#17111f,#f1ecf7);--keyt:light-dark(#ffffff,#15101c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Pixelify Sans","Atkinson Hyperlegible",monospace;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.4vw,52px)}h2{font-size:clamp(28px,3.6vw,38px)}
+h3{font-size:19px;line-height:1.25;margin:0 0 6px}
+p{margin:0 0 14px;max-width:66ch}a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+.band{padding:clamp(32px,4.5vw,64px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.hero{background:var(--hero);color:#fff}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero p{font-size:18px;margin-top:18px}
+.hero figure{margin:0;box-shadow:14px 14px 0 rgba(0,0,0,.28)}
+nav{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+nav a{flex:none;padding:12px 12px;text-decoration:none;font-size:16px}
+nav a:hover,nav a:focus-visible{background:var(--hero);color:#fff}
+.tint{background:var(--tint)}
+.lead{color:var(--soft);margin-top:12px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px 28px;margin:28px 0 0;padding:0;list-style:none}
+.steps img{width:100%;border:1px solid var(--line);margin-bottom:12px;background:#000}
+.steps p{font-size:16px;margin:0}
+kbd{font:700 14px/1 "Atkinson Hyperlegible",Verdana,sans-serif;background:var(--key);color:var(--keyt);padding:3px 7px;white-space:nowrap}
+.wide{margin:28px 0 0}.wide img{border:1px solid var(--line);width:100%}
+figcaption{font-size:15px;color:var(--soft);margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px;align-items:start;margin-top:28px}
+.papers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:28px;align-items:end}
+.papers img{border:1px solid var(--line);background:#fff}.papers figure{margin:0}
+table{border-collapse:collapse;width:100%;margin-top:24px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}
+.warn{border:2px solid var(--acc);padding:14px 18px;margin:24px 0 0;max-width:none}
+.warn b{color:var(--acc)}
+pre{overflow-x:auto;background:#17111f;color:#e9f7e6;padding:16px;font:16px/1.5 "DejaVu Sans Mono",Consolas,monospace;margin:14px 0}
+.sw{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:1px solid var(--line)}
+dl{margin:24px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px 36px}
+dt{font-weight:700}dd{margin:4px 0 0;font-size:16px}
+ol.fold{padding-left:22px;max-width:60ch}ol.fold li{margin-bottom:8px}
+a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(max-width:760px){.hero .in{grid-template-columns:minmax(0,1fr)}.papers{gap:12px}}
+@media(max-width:600px){.papers{grid-template-columns:minmax(0,1fr)}.papers figure{max-width:320px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l) ": ";font-weight:700}}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="in">
+<div><h1>Printer manual</h1>
+<p>How to print from the Apple II on virtual paper and save it as PDF, in black or in color. The example is a card made with The New Print Shop.</p>
+<p>In short: turn on the printer in slot 1, choose the same printer inside the program, print and click <b>Save PDF…</b></p></div>
+<figure><img src="../imagens/impressora/cartao-colorido.png" alt="Card printed in color by the virtual Epson JX-80, with the bottle, the border and the text Feliz 2027"></figure>
+</div></header>
+<nav aria-label="Sections"><a href="#which-printer">Which printer</a><a href="#turn-on">Turn on</a><a href="#setup">Print Shop</a><a href="#card">Card</a><a href="#colors">Colors</a><a href="#print">Print</a><a href="#paper">Paper</a><a href="#other-programs">Other programs</a><a href="#problems">Problems</a><a href="../impressora.html" lang="pt-BR" hreflang="pt-BR" style="margin-left:auto;opacity:.75">Português</a></nav>
+
+<section class="band" id="which-printer"><div class="in">
+<h2>Choose the printer</h2>
+<p class="lead">Both use the same card in slot 1. The choice in the emulator and the choice in Print Shop must match.</p>
+<table class="stack"><thead><tr><th></th><th>Epson LX-310</th><th>Epson JX-80</th></tr></thead><tbody>
+<tr><td data-l="Item">Colors</td><td data-l="LX-310">One: black, blue or purple ribbon</td><td data-l="JX-80">Seven: black, magenta, cyan, violet, yellow, red and green</td></tr>
+<tr><td data-l="Item">In Print Shop, choose</td><td data-l="LX-310"><b>Epson LX 80/86/90/800</b></td><td data-l="JX-80"><b>Epson JX 80 (C)</b></td></tr>
+<tr><td data-l="Item">Good for</td><td data-l="LX-310">Listings, text, black cards</td><td data-l="JX-80">Color cards, posters and banners</td></tr>
+</tbody></table>
+<p class="warn"><b>If they do not match:</b> with the LX-310 in the emulator, a color card comes out entirely in the ribbon color. With the JX-80 in the emulator and “Epson LX” in Print Shop, everything comes out black.</p>
+</div></section>
+
+<section class="band tint" id="turn-on"><div class="in">
+<h2>Turn the printer on</h2>
+<div class="two"><div>
+<ol class="fold">
+<li>Press <kbd>F8</kbd> and open the <b>Slots</b> page.</li>
+<li>In <b>slot 1</b>, choose <b>Printer</b>.</li>
+<li>Click <b>Options...</b> next to the slot and, under <b>Printer profile:</b>, select <b>Epson LX-310</b> or <b>Epson JX-80 (color)</b>.</li>
+<li>Choose the paper under <b>Paper</b>.</li>
+<li>Confirm with <b>OK</b>. If the card has just been installed, the Apple II restarts.</li>
+</ol>
+<p>Once it is installed, you can also change the printer and the paper on the Printer Center bar, without restarting the Apple II.</p>
+<p>Leave the destination at <b>Virtual printer + file</b> and the transport at <b>Automatic</b>: these are the defaults and work for Print Shop and for BASIC.</p>
+</div>
+<figure class="wide" style="margin:0"><img src="../imagens/impressora/opcoes-placa.png" alt="Printer card options with the choice of model, paper and ribbon"><figcaption>The card options, with the JX-80 selected.</figcaption></figure></div>
+</div></section>
+
+<section class="band" id="setup"><div class="in">
+<h2>Set up Print Shop</h2>
+<p class="lead">You only need to do this once: the choice is saved on the floppy. Work with copies of your disks, not write protected.</p>
+<p>Insert the program disk, side A, in drive 1 (<kbd>F3</kbd>) and side B in drive 2 (<kbd>F4</kbd>). Boot with <kbd>F2</kbd>.</p>
+<ol class="steps">
+<li><img src="../imagens/impressora/menu-setup.png" alt="Main menu with Setup or Convert highlighted"><h3>Open Setup or Convert</h3><p>Move down with <kbd>↓</kbd> and press <kbd>Return</kbd>. Then go into <b>Printer Setup</b> and <b>Printer</b>.</p></li>
+<li><img src="../imagens/impressora/setup-epson-lx.png" alt="Printer list with Epson LX 80/86/90/800 highlighted"><h3>For the LX-310: Epson LX 80/86/90/800</h3><p>Change pages with <kbd>→</kbd> until you get to the Epson printers.</p></li>
+<li><img src="../imagens/impressora/setup-lista-jx.png" alt="Printer list with Epson JX 80 (C)"><h3>For the JX-80: Epson JX 80 (C)</h3><p>The <b>(C)</b> means color. The line with <b>(M)</b> is the same printer in black.</p></li>
+<li><img src="../imagens/impressora/setup-placa.png" alt="Card list with Apple II Parallel highlighted"><h3>Card: Apple II Parallel</h3><p>Under <b>Interface Card</b>. Do not use Apple Super Serial, which is the first in the list.</p></li>
+<li><img src="../imagens/impressora/setup-jx-pronto.png" alt="Summary: Epson JX 80 (C), Apple II Parallel, slot 1"><h3>Slot 1 and Done</h3><p>Check the summary. <b>Test Printer</b> prints a welcome message, if you want to test first.</p></li>
+<li><img src="../imagens/impressora/setup-salvar.png" alt="Setup screen with Save and Exit highlighted"><h3>Save and Exit</h3><p>Without this step the choice is lost when you turn the computer off.</p></li>
+</ol></div></section>
+
+<section class="band tint" id="card"><div class="in">
+<h2>Create the card</h2>
+<p class="lead">The example has a border, a large picture, a title on the front and three lines inside. The text of the card is in Portuguese.</p>
+<ol class="steps">
+<li><img src="../imagens/impressora/menu-cartao.png" alt="Main menu with Greeting Card highlighted"><h3>Greeting Card</h3><p>Then choose <b>Design Your Own</b> to start a blank card.</p></li>
+<li><img src="../imagens/impressora/dobra.png" alt="Choice between Side Fold and Top Fold"><h3>The fold</h3><p><b>Side Fold</b> opens sideways, like a book. <b>Top Fold</b> opens upwards.</p></li>
+<li><img src="../imagens/impressora/pede-disco.png" alt="The program asks for the disk with borders"><h3>Swap disks when asked</h3><p>Program disk, side B, in drive 1 and the data disk in drive 2. Then press any key.</p></li>
+<li><img src="../imagens/impressora/borda.png" alt="Border list with DOUBLE highlighted"><h3>Border</h3><p>While <b>Browsing</b>, <kbd>Space</kbd> shows the border before you choose it. In the example: DOUBLE.</p></li>
+<li><img src="../imagens/impressora/layout.png" alt="Layouts with Large Centered highlighted"><h3>Graphics: where the picture goes</h3><p><b>Large Centered</b> puts one large picture in the middle.</p></li>
+<li><img src="../imagens/impressora/figura.png" alt="Picture list with BUBBLY highlighted and the bottle in the preview"><h3>The picture</h3><p>In the example: BUBBLY. When asked about customizing the layout, answer <kbd>N</kbd>.</p></li>
+<li><img src="../imagens/impressora/fonte.png" alt="Font list with AMADOR highlighted"><h3>The font</h3><p>Under <b>Message</b>, choose the font. <kbd>Space</kbd> shows a sample.</p></li>
+<li><img src="../imagens/impressora/mensagem.png" alt="Editor with FELIZ 2027 above the bottle"><h3>The front text</h3><p>Type it and leave with <kbd>Esc</kbd>, confirming with <kbd>Y</kbd>.</p></li>
+<li><img src="../imagens/impressora/dentro.png" alt="Editor with the text inside the card"><h3>Inside</h3><p>Repeat for the inside. The <kbd>↑</kbd> <kbd>↓</kbd> arrows change lines.</p></li>
+</ol>
+<p class="warn"><b>Accented letters:</b> the Print Shop fonts are the English ones, without ç or ã.</p>
+</div></section>
+
+<section class="band" id="colors"><div class="in">
+<h2>Choose the colors</h2>
+<p class="lead">Only with the JX-80. The Color item appears in the menu when Setup has a printer marked with (C).</p>
+<ol class="steps">
+<li><img src="../imagens/impressora/menu-cor.png" alt="Card front menu with the Color item"><h3>Go into Color</h3><p>Do this on the front, before moving on to <b>Inside</b>. The inside has its own Color.</p></li>
+<li><img src="../imagens/impressora/cores-frente.png" alt="Red border, blue text, green picture"><h3>Space changes the color</h3><p><kbd>↑</kbd> <kbd>↓</kbd> choose the part of the card, <kbd>Space</kbd> changes the color and <kbd>Return</kbd> confirms.</p></li>
+<li><img src="../imagens/impressora/cores-dentro.png" alt="Inside text in purple"><h3>The inside too</h3><p>In the example, the inside text is purple. <b>Clear</b> lets the paper show.</p></li>
+</ol>
+<p style="margin-top:26px">Print Shop's “Red” comes out magenta and its “Blue” comes out cyan: that is the ink the program asks the printer for. In the example you can see it in the border and in FELIZ 2027.</p>
+<p>The printer has four inks and makes the others by passing twice over the same place, as with a real ribbon:</p>
+<p><span class="sw" style="background:#ffde1e"></span>yellow + <span class="sw" style="background:#46a5dc"></span>cyan = <span class="sw" style="background:#46901a"></span>green<br><span class="sw" style="background:#ffde1e"></span>yellow + <span class="sw" style="background:#d7328c"></span>magenta = <span class="sw" style="background:#d72c10"></span>red<br><span class="sw" style="background:#46a5dc"></span>cyan + <span class="sw" style="background:#d7328c"></span>magenta = <span class="sw" style="background:#3b2079"></span>violet</p>
+</div></section>
+
+<section class="band tint" id="print"><div class="in">
+<h2>Print and save the PDF</h2>
+<p class="lead">The Printer Center screenshots here were taken with the interface in Portuguese. The captions give the Portuguese label in the image and the English one.</p>
+<ol class="steps">
+<li><img src="../imagens/impressora/imprimir.png" alt="Print or Save menu with PRINT highlighted"><h3>Print or Save, then PRINT</h3><p>Under <b>Give Yourself Credit</b> you can sign the back, if you like.</p></li>
+<li><img src="../imagens/impressora/imprimindo.png" alt="Print Shop progress bar with the word Thinking"><h3>Wait for Thinking</h3><p>The program is as slow as it was back then. <kbd>Ctrl+3</kbd> puts the Apple II at maximum speed and <kbd>Ctrl+1</kbd> goes back to normal.</p></li>
+<li><img src="../imagens/impressora/central-recorte.png" alt="Salvar PDF, Salvar RAW, Concluir trabalho and Cancelar trabalho buttons (Save PDF, Save RAW, Finish job, Cancel job)"><h3>Click Save PDF…</h3><p>“Salvar PDF…” in the image. Give it a title and click <b>Choose file…</b> The Printer Center opens by itself at the first byte. If it does not, use the <b>Printer</b> button on the toolbar.</p></li>
+</ol>
+<figure class="wide" style="max-width:860px"><img src="../imagens/impressora/central.png" alt="Printer Center with the color card on the sheet"><figcaption>The Printer Center with the card in a single job.</figcaption></figure>
+<div class="two"><div><h3>When printing ends</h3><p>The job closes by itself after 120 seconds of Apple II time with nothing received. To close it at once, click <b>Finish job</b> (“Concluir trabalho” in the image). Do this between two cards so that each one gets its own PDF.</p></div>
+<div><h3>Nothing is lost</h3><p>Every printout stays in the <b>Print archive</b> (“Arquivo de impressões” in the image). From there you can reprint on another paper or another printer without going back to Print Shop, and the original is kept.</p></div></div>
+<figure class="wide"><img src="../imagens/impressora/reimprimir.png" alt="Print archive with the versions and the printer, paper and ribbon selectors for reprinting"><figcaption>“Reimprimir” (Reprint) creates a new version of the same job.</figcaption></figure>
+</div></section>
+
+<section class="band" id="paper"><div class="in">
+<h2>Choose the paper</h2>
+<p class="lead">The paper applies to the next job. To change one that has already been printed, reprint it from the Print archive.</p>
+<div class="papers">
+<figure><img src="../imagens/impressora/papel-zebrado.png" alt="Card on a green-bar form with tractor holes and perforation"><figcaption><b>Green-bar continuous form</b><br>Continuous, with holes and perforation.</figcaption></figure>
+<figure><img src="../imagens/impressora/papel-carta.png" alt="Card on plain Letter paper"><figcaption><b>Letter</b><br>Plain sheet, no perforation. It is the size Print Shop was made for.</figcaption></figure>
+<figure><img src="../imagens/impressora/papel-a4.png" alt="Card on an A4 sheet"><figcaption><b>A4</b><br>How it would come out on an ordinary sheet in Brazil.</figcaption></figure>
+</div>
+<div class="two"><div><h3>From the PDF to a real card</h3>
+<ol class="fold"><li>Print the PDF at <b>actual size (100%)</b>, on one side only.</li><li>Fold the sheet in half, taking the top half to the back. The text that was upside down is now upright, on the inside.</li><li>Fold it in half again, sideways, with the front facing out.</li></ol></div>
+<figure style="margin:0"><img style="border:1px solid var(--line);max-width:300px;width:100%" src="../imagens/impressora/folha-colorida.png" alt="Whole sheet: inside text upside down at the top left, cover at the bottom right"><figcaption>The sheet before folding: cover at the bottom right, inside at the top left.</figcaption></figure>
+<div><h3>New or worn ribbon</h3><p>A worn ribbon leaves the dots uneven and lighter, as on a printer that has worked a lot. It only changes the look, never the position.</p></div></div>
+</div></section>
+
+<section class="band tint" id="other-programs"><div class="in">
+<h2>Other programs</h2>
+<div class="two"><div><h3>BASIC</h3><p>Turn the printer on with <b>PR#1</b> and go back to the screen with <b>PR#0</b>.</p>
+<pre>PR#1
+LIST
+PR#0</pre></div>
+<div><h3>Color text in BASIC</h3><p>With the JX-80 selected, send <b>ESC r</b> and the color number. Use <b>CHR$(114)</b> in place of the “r”: with Caps Lock on, it would become “R”, which is another command. The colors are 0 black, 1 magenta, 2 cyan, 3 violet, 4 yellow, 5 red, 6 green.</p>
+<pre>10 PR#1
+20 PRINT CHR$(27);CHR$(114);CHR$(5);
+30 PRINT "FELIZ 2027"
+40 PRINT CHR$(27);CHR$(114);CHR$(0);
+50 PR#0</pre></div>
+<div><h3>AppleWorks and dBase II</h3><p>Choose an <b>Epson</b> printer (FX or MX), <b>Apple parallel</b> interface, slot 1. They print in black on both printers.</p></div>
+<div><h3>Other color programs</h3><p>Look in the program's menu for <b>Epson JX-80</b>. The color Apple ImageWriter II does not exist in the emulator yet: it uses another card and other commands.</p></div></div>
+</div></section>
+
+<section class="band" id="problems"><div class="in">
+<h2>If something goes wrong</h2>
+<dl>
+<div><dt>The color card came out all black</dt><dd>The emulator's printer is set to LX-310. Reprint the job from the Print archive with the JX-80; you do not need to make the card again.</dd></div>
+<div><dt>The Color item does not appear in Print Shop</dt><dd>Setup has a printer without (C). Do it again with Epson JX 80 (C) and finish with Save and Exit.</dd></div>
+<div><dt>Nothing reaches the Printer Center</dt><dd>Check that slot 1 has Printer and that Setup says Apple II Parallel, slot 1.</dd></div>
+<div><dt>Two cards in the same PDF</dt><dd>Click Finish job between one printout and the next.</dd></div>
+<div><dt>The picture has gaps or the text comes out as symbols</dt><dd>Set Transport back to Automatic in the card options.</dd></div>
+<div><dt>The program does not save the Setup</dt><dd>The disk is write protected. Use an unprotected copy.</dd></div>
+</dl>
+<p style="margin-top:32px">The ink shades, the dot size and the look of the paper are approximate. The printer's font is our own design and may differ from the real Epson. The Print Shop disks do not come with the emulator.</p>
+</div></section>
+</body></html>

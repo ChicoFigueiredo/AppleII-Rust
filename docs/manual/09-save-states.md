@@ -4,8 +4,8 @@ Um save-state guarda o estado completo da Máquina num arquivo, a qualquer momen
 
 ## Como usar
 
-- **F11**, ou o botão **Save state** da barra, salva o estado.
-- **F12**, ou o botão **Load state**, carrega o estado. Ctrl+F12 também.
+- **F11**, ou o botão **Salvar** da barra, salva o estado.
+- **F12**, ou o botão **Carregar**, carrega o estado. Ctrl+F12 também.
 - Um arquivo de save-state arrastado para a janela, ou passado com `-load-state arquivo`, também é carregado.
 - A configuração tem o nome do arquivo de estado atual (`savestate_filename`) e a opção de salvar o estado ao sair (`save_state_on_exit`).
 
@@ -13,9 +13,9 @@ Antes de salvar, as trilhas de disco modificadas são gravadas na imagem.
 
 ## O que é guardado
 
-O estado inclui o Modelo, a memória principal e a AUX (80 colunas, Extended 80 colunas, RamWorks III), a Language Card do slot 0 ou do //e, a Saturn 128K, os soft switches, o teclado, o alto-falante, a porta de jogos, o escalonador de eventos e as Cartas dos slots (Disk II mesmo durante uma leitura ou escrita, disco rígido, Mockingboard e Phasor, SAM, mouse, Z80 SoftCard, impressora, SSC, No-Slot Clock, Uthernet e Uthernet II, 4Play, SNES MAX, VidHD e o dongle do conector de jogos).
+O estado inclui o Modelo, a memória principal e a AUX (80 colunas, Extended 80 colunas, RamWorks III), a Language Card do slot 0 ou do //e, a Saturn 128K, os soft switches, o teclado, o alto-falante, a porta de jogos, o escalonador de eventos e as Cartas dos slots (Disk II mesmo durante uma leitura ou escrita, disco rígido, Mockingboard e Phasor, SAM, mouse, Z80 SoftCard, impressora, SSC, No-Slot Clock, Uthernet e Uthernet II, 4Play, SNES MAX, VidHD e o dongle do conector de jogos; e também a PCPI Appli-Card, The Mill e a ALF AD8088, com a CPU e a memória de cada uma).
 
-Ainda não entram: a ROM F8 do Freeze, a ROM F8 alternativa, a ROM alternativa e a ROM de vídeo alternativa.
+Ainda não entram: a ROM F8 do Freeze, a ROM F8 alternativa, a ROM alternativa e a ROM de vídeo alternativa. As ROMs das Cartas com processador próprio também não: vale a da configuração atual.
 
 ## Exemplo: guardar um programa BASIC
 
@@ -38,11 +38,11 @@ Se o programa mudar o nome digitado e o resultado já existir, ele pergunta ante
 
 ## Salvar estado ao sair
 
-A opção "Save State On Exit" grava e reabre sozinha o **arquivo de estado atual**, que por padrão é `SaveState.aws.yaml` no diretório atual, ou o nome da imagem de disco rígido ou disquete inserida, no diretório dela.
+A opção **Salvar o estado ao sair** grava e reabre sozinha o **arquivo de estado atual**, que por padrão é `SaveState.aws.yaml` no diretório atual, ou o nome da imagem de disco rígido ou disquete inserida, no diretório dela.
 
 - Um arquivo `.star` salvo ou carregado (pelo diálogo, por `-load-state` ou arrastado) **não** vira o arquivo atual: é um ponto de retomada que o programa não sobrescreve sozinho. Ao sair, o estado vai para o arquivo atual, e é ele que reabre.
 - Um arquivo `.aws.yaml` escolhido no diálogo ou passado em `-load-state` passa a ser o atual, como no AppleWin.
-- Para que um `.star` seja o arquivo atual, informe-o no campo "Filename" das configurações (página Advanced).
+- Para que um `.star` seja o arquivo atual, informe-o no campo **Arquivo:** das configurações (página **Avançado**). Com um disco inserido, isso só vale se o arquivo estiver na mesma pasta do disco.
 
 ## Confirmação e erros
 

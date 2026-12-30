@@ -10,6 +10,10 @@ Este documento avalia os Gates de prontidão (G0 a G3) e a nota pela rubrica Ver
 
 A candidata foi refeita a partir da `main`, com a impressora virtual, e a suíte completa passou no Linux e num Windows 11 em VM; números no [relatório final](relatorio-final.md#reavaliação-de-28122026-candidata-refeita-com-a-impressora-virtual). Os Gates abaixo não mudam de estado: o G1 continua dependendo da CI e do macOS, o G2 da matriz de componentes e dos 7 P0 sem aceite, e o G3 do G2. O restante deste documento é a avaliação de 21/10/2026.
 
+## Atualização de 29/12/2026
+
+A `main` recebeu a tag `v0.3.0-alpha.1` (marco de desenvolvimento, sem pacotes), e a interface nova foi conferida num Windows 11 em VM ([relatório](platform/relatorio-plataformas.md)). Os Gates não foram reavaliados; o que está aberto está em [pendencias.md](../pendencias.md).
+
 ## Estado atual
 
 Data: 2026-10-21. SHA avaliado: `469bf941deab932ab228169a7ffebddae1fc6854` (`main`), mais a conversão da #1396 em Divergência aprovada (teste novo, sem mudar código de emulação), a revisão do parecer independente (coluna `tipo_oraculo`, #1490 de PASS a BLOCKED, um teste reforçado) e os documentos desta entrega. Esta é a reavaliação depois da #241 corrigida, das seis Divergências aprovadas do depurador e da ADR 0006 ([divergências aprovadas e limitações aceitas](../adr/0006-divergencias-aprovadas-pelo-dono.md)). Ambiente: Linux x86_64 (Ubuntu 26.04.1, `rustc 1.98.1`). Números e relatórios: [relatorio-final.md](relatorio-final.md).

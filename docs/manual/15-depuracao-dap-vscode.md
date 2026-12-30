@@ -10,7 +10,7 @@ O adaptador cria e controla a própria Máquina. Ele não se liga à janela do e
 cargo build --release -p apple2-dap
 ```
 
-O executável fica em `target/release/apple2-rust-dap`. A pasta `tools/vscode-apple2-rust/` tem uma extensão mínima, que não é publicada. Para usá-la, abra a pasta no VS Code e pressione F5, ou copie a pasta para `~/.vscode/extensions`. A configuração `applewin.adapterPath` aponta para o executável.
+O executável fica em `target/release/apple2-rust-dap`. A pasta `tools/vscode-apple2-rust/` tem uma extensão mínima, que não é publicada. Para usá-la, abra a pasta no VS Code e pressione F5, ou copie a pasta para `~/.vscode/extensions`. A configuração `apple2-rust.adapterPath` aponta para o executável.
 
 ## launch.json
 

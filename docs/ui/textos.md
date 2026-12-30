@@ -1,6 +1,6 @@
 # Textos da interface (issue #125)
 
-669 textos, cada um com um método em `crates/apple2-rust/src/lang.rs` (os dois idiomas lado a lado).
+672 textos, cada um com um método em `crates/apple2-rust/src/lang.rs` (os dois idiomas lado a lado).
 A tabela é por arquivo que usa o texto.
 
 - `{nome}` é um valor preenchido em tempo de execução; `\n` é quebra de linha e `\t` é tabulação.
@@ -414,7 +414,7 @@ Cuidados:
 | `ribbon_colon` | settings/options.rs | Ribbon: | Fita: |
 | `ribbon_new_cfg` | settings/options.rs | New | Nova |
 | `ribbon_worn_cfg` | settings/options.rs | Worn | Usada |
-| `ribbon_color` | settings/options.rs | Ribbon color: | Cor da fita: |
+| `ribbon_colour` | settings/options.rs | Ribbon color: | Cor da fita: |
 | `ink_black` | settings/options.rs | Black | Preto |
 | `ink_blue` | settings/options.rs | Blue | Azul |
 | `ink_purple` | settings/options.rs | Purple | Roxo |
@@ -557,7 +557,6 @@ Cuidados:
 | `manual_title` | help.rs | AppleII-Rust manual | Manual do AppleII-Rust |
 | `search_manual` | help.rs | Search the manual... | Buscar no manual... |
 | `search_results` | help.rs | {n} result(s) | {n} resultado(s) |
-| `manual_untranslated` | help.rs | The manual is not translated yet: it is shown in Portuguese. | O manual ainda não foi traduzido: aparece em português. |
 
 ## printer_window.rs
 
@@ -607,7 +606,7 @@ Cuidados:
 | `no_printer_card` | printer_panels.rs | No Generic Printer card is sending to the virtual printer | Sem Carta Generic Printer enviando à impressora virtual |
 | `printer_colon` | printer_panels.rs | Printer: | Impressora: |
 | `paper_colon` | printer_panels.rs | Paper: | Papel: |
-| `color_colon` | printer_panels.rs | Color: | Cor: |
+| `colour_colon` | printer_panels.rs | Color: | Cor: |
 | `table_colon` | printer_panels.rs | Table: | Tabela: |
 | `country_colon` | printer_panels.rs | Country: | País: |
 | `insert_printer_card` | printer_panels.rs | Put a Generic Printer card (virtual printer) in a slot. | Insira uma Carta Generic Printer (impressora virtual) num slot. |
@@ -622,7 +621,7 @@ Cuidados:
 | `jobs_heading` | printer_panels.rs | Jobs | Trabalhos |
 | `no_jobs` | printer_panels.rs | No print jobs. | Nenhum Trabalho de impressão. |
 | `archive_id` | printer_panels.rs | Archive id: {id} | Id no Arquivo: {id} |
-| `ink_color` | printer_panels.rs | color | colorida |
+| `ink_colour` | printer_panels.rs | color | colorida |
 | `job_options` | printer_panels.rs | {model}, {paper}, {ribbon} ribbon, {ink}, {table}/{country} | {model}, {paper}, fita {ribbon}, {ink}, {table}/{country} |
 | `archive_heading` | printer_panels.rs | Print archive | Arquivo de impressões |
 | `archive_count` | printer_panels.rs | {n} job(s); nothing is deleted unless you ask | {n} Trabalho(s); nada é apagado sem o seu pedido |
@@ -842,8 +841,8 @@ Cuidados:
 | apple2-storage, apple2-savestate, sistema operacional | textos de erro anexados a avisos (`{e}`) | vêm prontos |
 | apple2-rust-web | frontend web | fora do #125 |
 
-## Manual (CA-04, depois)
+## Manual
 
-`docs/manual`: 18 arquivos `.md`, cerca de 19.600 palavras (117 KB), mais `impressora.html`
-(19 KB). Os maiores: diferenças para o AppleWin (2.700 palavras), configuração (2.400) e
-Cartas por slot (1.800). Em inglês, a Ajuda mostra o manual em português com um aviso.
+O manual da Ajuda não passa pelo `lang.rs`: são dois conjuntos de arquivos, `docs/manual/*.md`
+(português) e `docs/manual/en/*.md` (inglês), embutidos pelas listas `MANUAL` e `MANUAL_EN` de
+`help.rs`. A Ajuda mostra o do idioma em uso. O `impressora.html` tem a versão `en/printer.html`.
