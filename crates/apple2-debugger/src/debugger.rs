@@ -242,6 +242,12 @@ pub struct Debugger {
     pub font_spacing: u8,
     /// `NTSC SAVE` dumps the Color TV table instead of the monitor one.
     pub ntsc_color_tv: bool,
+    /// The frontend serves `REWIND`/`STEPBACK`/`REPLAY` (see [`crate::timetravel`]).
+    pub time_travel: bool,
+    /// Left by those commands for the frontend to take.
+    pub time_request: Option<crate::timetravel::TimeRequest>,
+    /// Scripts run so far (`RUN`): one may mix memory writes and execution.
+    pub scripts_run: u64,
 }
 
 impl Default for Debugger {
@@ -319,6 +325,9 @@ impl Debugger {
             disk_slot: 6,
             font_spacing: 0,
             ntsc_color_tv: false,
+            time_travel: false,
+            time_request: None,
+            scripts_run: 0,
         }
     }
 
@@ -407,6 +416,19 @@ impl Debugger {
         self.output_view = None;
         self.asm_active = false;
         self.console.set_prompt('>');
+    }
+
+    /// The machine jumped in time: forget what belonged to the instruction that was about to
+    /// run, stop at the prompt and put the cursor on the new PC.
+    pub fn after_time_travel(&mut self, m: &Machine) {
+        self.mode = RunMode::Debug;
+        self.steps = 0;
+        self.force_single_step_next = false;
+        self.hit_id = None;
+        self.pre_hit.clear();
+        self.lbr = None;
+        self.shared.log.borrow_mut().clear();
+        self.goto(m, m.cpu().pc);
     }
 
     /// `DebugExitDebugger`: with breakpoints or a trace file active the emulation keeps being

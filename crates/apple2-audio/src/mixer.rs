@@ -52,6 +52,16 @@ impl Mixer {
         self.last_cycles = 0;
     }
 
+    /// Time jumped (state load, rewind): drop what is pending and continue at `cycles`.
+    pub fn skip_to(&mut self, cycles: u64) {
+        self.clock = self.bus.clock();
+        self.events.clear();
+        self.speaker.reset();
+        self.speaker.skip_to(self.clock.complete_frames(cycles));
+        self.bus.take_dac();
+        self.last_cycles = cycles;
+    }
+
     /// Stereo samples (`L, R, L, R...`, `-1.0..=1.0`) for the time since the previous call, given
     /// the machine's current Cycle count and the speaker toggles since the previous call
     /// (absolute cycles, oldest first). Call after running the machine so the cards have caught
@@ -60,11 +70,7 @@ impl Mixer {
         let clock = self.bus.clock();
         if clock != self.clock || cycles < self.last_cycles {
             // New audio format or the machine went back in time (state load): restart cleanly.
-            self.clock = clock;
-            self.events.clear();
-            self.speaker.reset();
-            self.speaker.skip_to(clock.complete_frames(cycles));
-            self.bus.take_dac();
+            self.skip_to(cycles);
         }
         self.last_cycles = cycles;
 

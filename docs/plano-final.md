@@ -20,7 +20,7 @@ Combinado com o usuário em 2026-10-19: Opus supervisiona e revisa, agentes Sonn
 | `apple2-config`, `apple2-savestate` | Configuração, linha de comando, máquinas salvas; save-state YAML | Configuration/, CmdLine, SaveState, Registry |
 | `apple2-debugger` | Debugger completo sem UI: disassembler, assembler, símbolos, breakpoints, console de comandos | Debugger/ |
 | `apple2-dap` (bin `apple2-rust-dap`) | Servidor Debug Adapter Protocol para o VS Code | extensão |
-| `apple2-rewind` | Depuração temporal: checkpoints, replay e passo para trás (biblioteca com testes, ainda não ligada ao programa) | extensão |
+| `apple2-rewind` | Depuração temporal: checkpoints, replay e passo para trás (`REWIND`, `STEPBACK` e `REPLAY` no depurador) | extensão |
 | `apple2-lab` | Laboratório de Assembly: explicação de instruções e exercícios | extensão |
 | `apple2-rust-web` | Protótipo do frontend web (WASM) | extensão |
 | `apple2-conformance`, `apple2-bench` | Harness de conformidade e medição de desempenho | — |

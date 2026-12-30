@@ -281,6 +281,11 @@ pub trait Card {
         0
     }
 
+    /// The machine is re-executing instructions it already ran (rewind/replay). While on, a card
+    /// with effects outside the machine (printer, serial, network) must not repeat them nor read
+    /// from the world.
+    fn set_replaying(&mut self, _on: bool) {}
+
     /// Snapshot of the card's state (see the module docs).
     fn save(&self) -> Vec<u8> {
         Vec::new()

@@ -79,6 +79,9 @@ impl Debugger {
             return upd::CONSOLE_DISPLAY;
         }
         let name = raw[0].text.clone();
+        if let Some(u) = self.time_command(&raw) {
+            return u;
+        }
         let mut found = find_command(&name);
         let nlen = name.chars().count();
         let mut override_cmd: Option<Cmd> = None;

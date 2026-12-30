@@ -10,7 +10,7 @@
 //! transmission takes the baud-rate-dependent frame time instead of completing instantly, which
 //! the real ACIA does and AppleWin only gets for COM ports (`EV_TXEMPTY`).
 
-use crate::serial::{LineConfig, Parity, SerialBackend, StopBits};
+use crate::serial::{LineConfig, ModemStatus, Parity, SerialBackend, StopBits};
 use apple2_core::card::{CardCtx, EXPANSION_ROM_SIZE, SLOT_ROM_SIZE};
 use apple2_core::{Card, IrqSource};
 use std::collections::VecDeque;
@@ -130,6 +130,8 @@ pub struct SuperSerialCard {
     dtr: bool,
     rts: bool,
     rx: VecDeque<u8>,
+    /// Rewind replay: the port is left alone.
+    replaying: bool,
 }
 
 impl SuperSerialCard {
@@ -158,6 +160,7 @@ impl SuperSerialCard {
             dtr: false,
             rts: false,
             rx: VecDeque::new(),
+            replaying: false,
         };
         c.internal_reset();
         c
@@ -250,7 +253,8 @@ impl SuperSerialCard {
 
     /// `CheckComm` (:212): opens the transport on first use.
     fn check_comm(&mut self) -> bool {
-        if self.backend.is_active() {
+        // A replay assumes the port was open, as it was the first time.
+        if self.replaying || self.backend.is_active() {
             return true;
         }
         if self.backend.open() {
@@ -276,7 +280,7 @@ impl SuperSerialCard {
     /// Pulls bytes from the backend; a new byte raises the receive IRQ if enabled
     /// (`CommTcpSerialReceive`, :376-396).
     fn poll(&mut self, ctx: &mut CardCtx) {
-        if !self.backend.is_active() {
+        if self.replaying || !self.backend.is_active() {
             return;
         }
         let before = self.rx.len();
@@ -288,7 +292,7 @@ impl SuperSerialCard {
     }
 
     fn comm_receive(&mut self, ctx: &mut CardCtx) -> u8 {
-        if !self.check_comm() {
+        if self.replaying || !self.check_comm() {
             return 0;
         }
         self.poll(ctx);
@@ -308,7 +312,7 @@ impl SuperSerialCard {
             return ST_DSR | ST_DCD | ST_TX_EMPTY;
         }
         self.poll(ctx);
-        let modem = self.backend.modem_status();
+        let modem = self.modem_status();
         let mut irq = 0;
         if self.tx_irq_enabled {
             if self.tx_irq_pending {
@@ -338,7 +342,11 @@ impl SuperSerialCard {
         if self.command & CMD_TX_MASK == CMD_TX_IRQ_DIS_RTS_HIGH {
             return; // transmitter disabled: discard (:742)
         }
-        if self.backend.can_send() {
+        if self.replaying {
+            // Same card timing as the first run, nothing sent.
+            self.tx_empty = false;
+            ctx.schedule(TOKEN_TX_DONE, self.frame_cycles());
+        } else if self.backend.can_send() {
             let mut data = value;
             if self.byte_size < 8 {
                 data &= !(1 << self.byte_size);
@@ -363,7 +371,7 @@ impl SuperSerialCard {
                     _ => (0, 0),
                 };
                 let sw2_5 = !self.dip.linefeed as u8;
-                let cts = if self.check_comm() && self.backend.modem_status().cts {
+                let cts = if self.check_comm() && self.modem_status().cts {
                     0
                 } else {
                     1
@@ -380,8 +388,7 @@ impl SuperSerialCard {
         if let Some(v) = write {
             if v != self.command {
                 self.update_command_reg(v);
-                let line = self.line_config();
-                self.backend.configure(&line);
+                self.configure();
             }
         }
         self.command
@@ -394,11 +401,25 @@ impl SuperSerialCard {
         if let Some(v) = write {
             if v != self.control {
                 self.update_control_reg(v);
-                let line = self.line_config();
-                self.backend.configure(&line);
+                self.configure();
             }
         }
         self.control
+    }
+
+    fn configure(&mut self) {
+        if !self.replaying {
+            let line = self.line_config();
+            self.backend.configure(&line);
+        }
+    }
+
+    fn modem_status(&mut self) -> ModemStatus {
+        if self.replaying {
+            ModemStatus::default()
+        } else {
+            self.backend.modem_status()
+        }
     }
 
     /// The AppleWin view of the card state (see [`SscSnapshot`]).
@@ -481,8 +502,14 @@ impl Card for SuperSerialCard {
         Some(&self.rom)
     }
 
+    fn set_replaying(&mut self, on: bool) {
+        self.replaying = on;
+    }
+
     fn reset(&mut self, _power_cycle: bool, ctx: &mut CardCtx) {
-        self.backend.close();
+        if !self.replaying {
+            self.backend.close();
+        }
         self.internal_reset();
         ctx.set_irq(IrqSource::Ssc, false);
         ctx.cancel(TOKEN_TX_DONE);

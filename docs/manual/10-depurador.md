@@ -68,6 +68,10 @@ Os valores são hexadecimais. O avaliador aceita registradores (`A`, `X`, `Y`, `
 
 Exemplo: `R PC FA62` põe o contador de programa em $FA62; `G C600 D000,3000` roda em passo a passo até PC = $C600 ou até o PC sair da faixa $D000-$FFFF.
 
+## Voltar no tempo
+
+Enquanto o depurador está em uso, o programa grava o que a Máquina faz e você pode voltar. Os comandos são **extensões do AppleII-Rust** (o AppleWin não os tem): `STEPBACK [n]` e `REWIND [n]` voltam `n` instruções (1 se omitido) e `REPLAY` reexecuta até o ponto mais novo. Por exemplo, `BPMW 400`, `G` e, quando parar, `REWIND 100` (256 instruções: os números são hexadecimais). O alcance é "desde que você abriu o depurador". Detalhes e limites no [capítulo 16](16-depuracao-temporal.md).
+
 ## Disassembler e mini-assembler
 
 `U endereço` desmonta. `A [endereço]` entra no mini-assembler; as linhas seguintes são instruções. `Z` e `X` marcam bytes como dados ou código (`B` lista os intervalos de dados). `DB`, `DW`, `ASC`, `DF` e `DA` definem dados (bytes, palavras, texto, números de ponto flutuante do Applesoft, endereços). O assembler conhece o conjunto 65C02 quando a CPU é um 65C02.

@@ -54,6 +54,22 @@ pub trait NetworkBackend: Send {
 #[derive(Default)]
 pub struct NullNetwork;
 
+/// Puts `backend` aside (`on`) or brings it back, leaving a [`NullNetwork`] in its place so a
+/// rewind replay neither sends nor receives.
+pub(crate) fn park(
+    backend: &mut Box<dyn NetworkBackend>,
+    parked: &mut Option<Box<dyn NetworkBackend>>,
+    on: bool,
+) {
+    if !on {
+        if let Some(real) = parked.take() {
+            *backend = real;
+        }
+    } else if parked.is_none() {
+        *parked = Some(std::mem::replace(backend, Box::new(NullNetwork)));
+    }
+}
+
 impl NetworkBackend for NullNetwork {
     fn transmit(&mut self, _frame: &[u8]) {}
 

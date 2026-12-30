@@ -392,6 +392,9 @@ pub struct Machine {
     /// CPU.cpp g_irqOnLastOpcodeCycle / g_irqDefer1Opcode.
     irq_on_last_opcode_cycle: bool,
     irq_defer_1_opcode: bool,
+    /// Instructions (or interrupt entries) executed by this value. Not machine state: it is not
+    /// saved and only counts up (the rewind Timeline reads it).
+    steps: u64,
 }
 
 impl Machine {
@@ -465,6 +468,7 @@ impl Machine {
             nmi_line: false,
             irq_on_last_opcode_cycle: false,
             irq_defer_1_opcode: false,
+            steps: 0,
         };
         m.reset();
         Ok(m)
@@ -844,8 +848,22 @@ impl Machine {
         !(self.irq_on_last_opcode_cycle && !self.irq_defer_1_opcode)
     }
 
+    /// Calls to [`Machine::step`] so far (both the 6502 and a card that owns the CPU).
+    pub fn steps(&self) -> u64 {
+        self.steps
+    }
+
+    /// Tells every card that a replay of already executed instructions starts or ends
+    /// ([`Card::set_replaying`]).
+    pub fn set_replaying(&mut self, on: bool) {
+        for c in self.board.slots.cards.iter_mut().flatten() {
+            c.set_replaying(on);
+        }
+    }
+
     /// Executes one instruction (or interrupt entry); returns the cycles it took.
     pub fn step(&mut self) -> u32 {
+        self.steps = self.steps.wrapping_add(1);
         if let Some(n) = self.step_alt_cpu() {
             return n;
         }

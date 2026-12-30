@@ -114,7 +114,7 @@ O núcleo não conhece janela, som, arquivo nem relógio do computador: dada a m
 | `apple2-printer` | impressoras virtuais, PDF e arquivo de impressões |
 | `apple2-config` | configuração e linha de comando |
 | `apple2-savestate` | estados salvos, no formato YAML do AppleWin |
-| `apple2-debugger`, `apple2-dap`, `apple2-rewind` | depurador, ligação com o VS Code e volta no tempo (esta, ainda não ligada ao programa) |
+| `apple2-debugger`, `apple2-dap`, `apple2-rewind` | depurador, ligação com o VS Code e volta no tempo |
 | `apple2-lab` | laboratório de Assembly ([capítulo 14](docs/manual/14-laboratorio.md)) |
 | `apple2-conformance`, `apple2-bench` | comparação com o AppleWin e medição de desempenho |
 | `apple2-rust` | o programa: janela, barra, som, controles e telas (`winit`, `wgpu`, `egui`, `cpal`, `gilrs`) |
