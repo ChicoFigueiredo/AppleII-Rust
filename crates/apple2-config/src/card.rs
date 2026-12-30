@@ -513,9 +513,6 @@ mod opt_paths {
     }
 }
 
-fn yes() -> bool {
-    true
-}
 fn rw3_default() -> u16 {
     16
 }
